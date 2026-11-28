@@ -130,7 +130,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
 
   let isOpen = false;
   let isWaiting = false;
-  let chatHistory = []; // Stores the conversation memory
+  let chatHistory = [];
 
   function toggleChat() {
     isOpen = !isOpen;
@@ -151,7 +151,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     }
 
     addMessage(question, 'user');
-    chatHistory.push({ role: 'user', text: question }); // Save to memory
+    chatHistory.push({ role: 'user', text: question });
     if (!prefilledQuestion) input.value = ''; 
     
     isWaiting = true;
@@ -178,6 +178,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         };
       } else if (mode === 'directory' && directoryData) {
         contextData = {
+          directory: directoryData.directory, // <-- ADDED THIS
           nicheDisplay: directoryData.nicheDisplay,
           locationDisplay: directoryData.locationDisplay,
           listings: directoryData.listings || []
@@ -192,12 +193,12 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
         relatedDirectories: mode === 'directory' ? relatedDirectories : null,
-        chatHistory: chatHistory.slice(-4) // Send last 4 messages for context
+        chatHistory: chatHistory.slice(-4)
       });
 
       const botResponse = result.data.answer || 'I could not process your question.';
       addMessage(botResponse, 'bot');
-      chatHistory.push({ role: 'bot', text: botResponse }); // Save AI response to memory
+      chatHistory.push({ role: 'bot', text: botResponse });
     } catch (error) {
       console.error('FAQ error:', error);
       addMessage('I am having trouble connecting. Please try again.', 'bot');
@@ -219,12 +220,17 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     const bubble = document.createElement('div');
     bubble.className = 'message-bubble';
     
-    // Parse Markdown bold and newlines, then set innerHTML for clickable links
     let formattedText = text
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\n/g, '<br>');
       
     bubble.innerHTML = formattedText;
+    
+    // FIX: Force all links to open safely in the same window
+    const links = bubble.querySelectorAll('a');
+    links.forEach(link => {
+      link.setAttribute('target', '_self'); 
+    });
     
     if (sender === 'user') {
       div.appendChild(bubble);
