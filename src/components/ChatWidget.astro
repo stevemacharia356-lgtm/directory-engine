@@ -26,7 +26,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     </div>
     
     <div id="chatMessages" class="chat-messages">
-      <!-- Initial Greeting will be injected by JS -->
+      <!-- Messages will be injected by JS -->
     </div>
 
     <div class="chat-input-area">
@@ -117,28 +117,27 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   const messages = document.getElementById('chatMessages');
   const typing = document.getElementById('chatTyping');
 
-  // UNIQUE STORAGE KEY FOR THIS PAGE
+  // UNIQUE STORAGE KEY
   const contextKey = mode === 'directory' ? `chat_${mode}_${directoryData.directory}` : 
                      mode === 'listing' ? `chat_${mode}_${listingData.slug}` : 
                      'chat_homepage';
   
-  // EXPIRATION SETTING: 3 Hours (3 * 60 * 60 * 1000 milliseconds)
+  // EXPIRATION: 3 Hours
   const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000; 
 
   let isOpen = false;
   let isWaiting = false;
   let chatHistory = [];
 
-  // LOAD HISTORY AND CHECK EXPIRY
+  // LOAD HISTORY IMMEDIATELY
   function loadHistory() {
     const savedData = localStorage.getItem(contextKey);
     if (!savedData) return [];
 
     try {
       const parsed = JSON.parse(savedData);
-      // Check if 3 hours have passed
       if (Date.now() - parsed.timestamp > CHAT_EXPIRY_MS) {
-        localStorage.removeItem(contextKey); // Delete expired chat
+        localStorage.removeItem(contextKey);
         return [];
       }
       return parsed.history || [];
@@ -147,12 +146,8 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     }
   }
 
-  // SAVE HISTORY WITH TIMESTAMP
   function saveHistory() {
-    const data = {
-      timestamp: Date.now(),
-      history: chatHistory
-    };
+    const data = { timestamp: Date.now(), history: chatHistory };
     localStorage.setItem(contextKey, JSON.stringify(data));
   }
 
@@ -167,11 +162,12 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   toggle.addEventListener('click', toggleChat);
   closeBtn.addEventListener('click', toggleChat);
 
-  // Initialize Chat
+  // INITIALIZE CHAT
   function initChat() {
     messages.innerHTML = ''; 
     
     if (chatHistory.length === 0) {
+      // No history: Show Greeting
       let greeting = '';
       if (mode === 'homepage') {
         greeting = 'Hello! I am the <strong>Kedirectory Global Assistant</strong>. <br /><br />Ask me to find a specific business, compare prices, or locate a service anywhere in Kenya!';
@@ -180,10 +176,9 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       } else {
         greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${businessName}</strong>.<br /><br />Ask me anything about their services, location, or hours!`;
       }
-      // We don't save the initial greeting to history, it's just UI
       addMessageToDOM(greeting, 'bot');
     } else {
-      // Re-render past messages from history
+      // History exists: Render it
       chatHistory.forEach(msg => {
         addMessageToDOM(msg.text, msg.role === 'bot' ? 'bot' : 'user');
       });
@@ -199,7 +194,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       windowEl.style.display = 'flex';
     }
 
-    // Add to history and save
+    // Add user message to history & DOM
     chatHistory.push({ role: 'user', text: question });
     saveHistory();
     addMessageToDOM(question, 'user');
@@ -245,12 +240,12 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
         relatedDirectories: mode === 'directory' ? relatedDirectories : null,
-        chatHistory: chatHistory.slice(-5) // Send last 5 messages for context
+        chatHistory: chatHistory.slice(-5)
       });
 
       const botResponse = result.data.answer || 'I could not process your question.';
       
-      // Add AI response to history and save
+      // Add AI message to history & DOM
       chatHistory.push({ role: 'bot', text: botResponse });
       saveHistory();
       addMessageToDOM(botResponse, 'bot');
@@ -314,6 +309,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     }
   });
 
-  // Load history on page load
+  // Load history on script execution
   initChat();
 </script>
