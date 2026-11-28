@@ -94,6 +94,29 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     .chat-toggle svg { width: 22px; height: 22px; }
     .chat-window { width: calc(100vw - 32px); bottom: 80px; height: 80vh; }
   }
+
+  /* Styling for clickable links inside the chat */
+  .message-bubble a {
+    color: #0066cc;
+    font-weight: 600;
+    text-decoration: underline;
+    transition: color 0.2s;
+  }
+  .message-bubble a:hover {
+    color: #004999;
+  }
+  
+  /* Styling for tel: and wa.me links to look like buttons */
+  .message-bubble a[href^="tel:"],
+  .message-bubble a[href^="https://wa.me"] {
+    display: inline-block;
+    background: #f0f4ff;
+    padding: 4px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+    border: 1px solid #b3d4ff;
+    margin-top: 4px;
+  }
 </style>
 
 <script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories }}>
@@ -147,6 +170,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
           summary: listingData.summary || '',
           phoneDisplay: listingData.phoneDisplay || listingData.phone || '',
           phone: listingData.phone || '',
+          whatsapp: listingData.whatsapp || '',
           faqs: listingData.faqs || [],
           blog: listingData.blog || null,
           nicheSpecific: listingData.nicheSpecific || {}
@@ -191,6 +215,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     const bubble = document.createElement('div');
     bubble.className = 'message-bubble';
     
+    // Parse Markdown bold and newlines, then set innerHTML for clickable links
     let formattedText = text
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\n/g, '<br>');
