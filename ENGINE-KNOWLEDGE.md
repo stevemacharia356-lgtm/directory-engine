@@ -1,4 +1,4 @@
-# KNOWLEDGE.md — KEDIRECTORY ENGINE V1.9.2 (COMPLETE)
+# KNOWLEDGE.md — KEDIRECTORY ENGINE V1.9.3 (COMPLETE)
 
 ## PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -45,17 +45,14 @@ Original 5: Guesthouse, Hotel, Apartment, School, Health.
 Now supports ANY niche via dynamic Gemini fields and layout from dashboard.
 Custom field definitions and layouts are saved to Firestore (`nicheFields/{nicheSlug}`) and loaded dynamically.
 
-## AI ASSISTANT CHAT WIDGET (V2.4 - PURE AI SEMANTIC SEARCH)
+## AI ASSISTANT CHAT WIDGET (V2.7 - PERSISTENT & CONVERSATIONAL)
 - **Feature:** Floating chat widget on Listing, Directory, and Homepage.
 - **UI:** Built with `ChatWidget.astro`. Renders Markdown and uses a modern bubble layout.
-- **AI Engine:** **DeepSeek is the Primary AI** (for intelligent reasoning), **Gemini is the Fallback**.
-- **Listing Mode:** Reads ONLY the specific listing's data. Uses DeepSeek to analyze amenities and FAQs to answer complex questions.
-- **Directory Mode:** Reads ALL listings in the directory AND related directories. Uses DeepSeek as a COMPARISON ENGINE (e.g., "Which is cheapest?", "Who has WiFi?").
-- **Homepage Mode (Pure Semantic):** 
-  1. Fetches the entire `system/semantic_index` JSON "Brain" file from Firestore.
-  2. Passes the ENTIRE JSON to DeepSeek. 
-  3. DeepSeek reads the index like a human, understands intent (e.g., "cheap place to sleep" = "Budget Guesthouse"), and outputs the exact URL.
-  4. **Cost:** Practically $0.00 due to DeepSeek's Context Caching.
+- **AI Engine:** **DeepSeek is the Primary AI**, **Gemini is the Fallback**.
+- **Persistence:** The chat history is saved to **`localStorage`** with a **3-hour expiration**. If the user leaves the page, clicks a link, or closes the tab and returns within 3 hours, the conversation is perfectly restored.
+- **Memory:** The last 5 messages are sent to the backend (`chatHistory`) so the AI understands follow-up questions (e.g., "What is their contact?").
+- **Clickable Links:** The AI strictly formats business names, phone numbers (`tel:`), and WhatsApp links as clickable HTML buttons.
+- **The Director Rule (Monetization Ready):** In the Directory mode, if a user asks for contacts, it lists ONLY the first 3 (Premium slots) and provides a clickable link to "View Full Directory" with the full absolute URL.
 
 ## DYNAMIC FOOTER (V1.6)
 - **Listing & Business Pages:** Shows the specific business's phone number and WhatsApp.
@@ -102,7 +99,7 @@ src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer
 src/components/LocationIntro.astro — Truncated location description with Read More toggle
-src/components/ChatWidget.astro — AI Assistant widget (Listing, Directory, Homepage modes)
+src/components/ChatWidget.astro — AI Assistant widget (Persistent localStorage + Clickable links + Memory)
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
 src/components/ListingFaqs.astro — Listing-level FAQ accordion
 src/components/BlogArticle.astro — Renders the Gemini-generated blog article on listing/business pages
