@@ -1,4 +1,4 @@
-# KNOWLEDGE.md — KEDIRECTORY ENGINE V1.9.1 (COMPLETE)
+# KNOWLEDGE.md — KEDIRECTORY ENGINE V1.9.2 (COMPLETE)
 
 ## PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -22,41 +22,44 @@ Bing Webmaster Tools: verified
 
 ## AI LAYOUT ENGINE (V1.8) — THE CORE
 The Engine is now **100% driven by AI-generated layouts** stored in Firestore (`nicheFields/{nicheSlug}`).
-- **Dynamic Directory Cards:** Cards are rendered based on the `directoryCard` array (e.g., `["thumbnail", "name", "priceCategory", "amenities"]`). This makes cards compact and scannable (UX Rule #9).
-- **Dynamic Listing Pages:** The `[slug].astro` page is a pure renderer. It loops through the `listingPage` array (e.g., `[hero, decision_facts, details_table, photos, deep_content]`) and renders each section in the exact order Gemini designed.
+- **Dynamic Directory Cards:** Cards are rendered based on the `directoryCard` array.
+- **Dynamic Listing Pages:** The `[slug].astro` page is a pure renderer. It loops through the `listingPage` array.
 - **Unknown Means No:** If a field is empty or null, that section is hidden entirely.
-- **Fallback:** If an AI layout is missing, the Engine uses a `defaultLayout` fallback so nothing breaks.
-- **Helper Function:** `getNicheFieldDefs()` in `src/lib/firestore.ts` now returns BOTH `fields` and `layout`.
+- **Fallback:** If an AI layout is missing, the Engine uses a `defaultLayout` fallback.
+- **Helper Function:** `getNicheFieldDefs()` in `src/lib/firestore.ts` returns BOTH `fields` and `layout`.
 
 ## GLOBAL HOMEPAGE AI (V1.9)
-- **Homepage Design:** Modern, compact hero section with a prominent AI Search Bar (`src/pages/index.astro`).
-- **Search Logic:** When a user types a question in the homepage search bar and hits "Ask AI" (or presses Enter), a custom event (`open-ai-chat`) is dispatched.
-- **Chat Widget Integration:** The `ChatWidget.astro` listens for this event, opens the chat window, and automatically sends the query to the backend in `homepage` mode.
-- **Manual Browse:** The large grid of directories was removed to make the homepage fast. Users now browse via the collapsible "Browse by Location or Category" accordion.
+- **Homepage Design:** Modern, compact hero section with a prominent AI Search Bar.
+- **Search Logic:** Dispatches an `open-ai-chat` custom event.
+- **Chat Widget Integration:** `ChatWidget.astro` listens for this event and sends the query to the backend in `homepage` mode.
+- **Manual Browse:** Users browse via the collapsible "Browse by Location or Category" accordion.
 
 ## PROGRESSIVE DISCLOSURE (V1.8)
-Following UX Rule #29:
-- **Location Description:** On the Directory page, long descriptions are truncated to 3 lines with a custom "Read More" toggle (`LocationIntro.astro`).
-- **Business Summary:** On the Listing page, long summaries are truncated to 3 lines with a "Read More" toggle in the Hero section.
+- **Location Description:** Truncated to 3 lines with a custom "Read More" toggle.
+- **Business Summary:** Truncated to 3 lines with a "Read More" toggle in the Hero section.
 - **Internal Linking:** All cross-linking sections are inside `<details>` tags at the bottom of the page.
-- **Global FAQs (V1.8, commit 6a18100):** `GlobalFaq.astro` renders directory-level FAQs as a native `<details>` accordion — white card, animated +/× icon, no JS. The component does NOT render its own heading or section wrapper; the parent page (`[directory]/index.astro`) owns the `<h2>❓ Frequently Asked Questions</h2>` and wraps it in `<section id="faq">`. This avoids a duplicate header and provides an in-page anchor for the TOC.
+- **Global FAQs (V1.8):** `GlobalFaq.astro` renders directory-level FAQs as a native `<details>` accordion. The parent page owns the `<h2>❓ Frequently Asked Questions</h2>` and wraps it in `<section id="faq">`.
 
 ## NICHES (UNLIMITED — DYNAMIC)
 Original 5: Guesthouse, Hotel, Apartment, School, Health.
 Now supports ANY niche via dynamic Gemini fields and layout from dashboard.
-Custom field definitions and layouts are saved to Firestore (`nicheFields/{nicheSlug}`) and loaded dynamically so they never regenerate on edit.
+Custom field definitions and layouts are saved to Firestore (`nicheFields/{nicheSlug}`) and loaded dynamically.
 
-## AI ASSISTANT CHAT WIDGET (V1.9)
+## AI ASSISTANT CHAT WIDGET (V2.2 - HYBRID SEARCH)
 - **Feature:** Floating chat widget on Listing, Directory, and Homepage.
 - **UI:** Built with `ChatWidget.astro`. Renders Markdown and uses a modern bubble layout.
-- **Listing Mode:** Reads ONLY the specific listing's data. If no answer, it tells the user to call the business's phone number.
-- **Directory Mode:** Reads ALL listings in the directory AND related directories (other categories in that location).
-- **Homepage Mode:** Reads ALL directories in the database to match natural language queries (e.g., "guest house" matches "Guesthouses").
-- **Firebase:** `BaseLayout.astro` loads Firebase SDK and initializes with the public API key.
+- **Listing Mode:** Reads ONLY the specific listing's data. Uses DeepSeek for intelligent reasoning.
+- **Directory Mode:** Reads ALL listings in the directory AND related directories. Uses DeepSeek to compare prices/amenities.
+- **Homepage Mode (Hybrid Search):** 
+  1. Fetches the `system/semantic_index` JSON "Brain" file.
+  2. JS `Array.filter()` scans for keyword matches (Fast & Free).
+  3. If matches exist, ONLY those matches are sent to DeepSeek.
+  4. If no matches, the full JSON index is sent to DeepSeek for semantic intent reasoning.
+- **Architecture:** DeepSeek is the Primary AI. Gemini is the Fallback.
 
 ## DYNAMIC FOOTER (V1.6)
 - **Listing & Business Pages:** Shows the specific business's phone number and WhatsApp.
-- **Directory & Home Pages:** Shows a "Kedirectory Helpline" button. Clicking it opens a secure modal with your number (Base64 encoded to prevent scraping).
+- **Directory & Home Pages:** Shows a "Kedirectory Helpline" button. Clicking it opens a secure modal with your number (Base64 encoded).
 
 ## INTERNAL LINKING MESH (V1.6)
 - Directory, Listing, Homepage, and Business pages all have collapsible internal linking sections to spread SEO authority.
@@ -78,7 +81,6 @@ Budget, Mid-range, Premium, Luxury — displayed on public pages. Exact numeric 
 - Dark navy footer with white text
 - Collapsible blog reviews, collapsible internal linking
 - Blue amenity pills, green price badges
-- **Homepage:** Clean, modern hero with AI search bar. Large directory grid removed for speed and discovery focus.
 
 ## JSON-LD SCHEMAS
 - Directory pages: LocalBusiness per listing, ItemList, FAQPage, BreadcrumbList
@@ -86,10 +88,11 @@ Budget, Mid-range, Premium, Luxury — displayed on public pages. Exact numeric 
 - Business pages: LocalBusiness, FAQPage, Article
 - All schemas include addressCountry: "KE"
 
-## DATA INTEGRITY & SEO (V1.9.1)
+## DATA INTEGRITY & SEO (V1.9.2)
 - **URL/Data Sync Rule:** When changing a Firestore document ID (e.g., renaming a directory slug), you MUST also update the internal `directory` field inside the document data to match the new ID.
-- **Why:** Astro uses the internal `directory` field to generate links on the homepage and sitemap. If the document ID and internal field mismatch (e.g., ID is `guesthouse-premium-hindi` but the `directory` field is `guesthouse-hindi`), the build will generate broken 404 links.
+- **Why:** Astro uses the internal `directory` field to generate links on the homepage and sitemap. If the document ID and internal field mismatch, the build will generate broken 404 links.
 - **Ghost Documents:** Any directory with an empty `listings` array is considered a "ghost" and is safely skipped by the build process (`firestore.ts`) to prevent `JSON.parse` crashes.
+- **Trailing Slash Rule:** All directory and listing URLs MUST end with a trailing slash (`/`). Ensure `firebase.json` has `"trailingSlash": true` to prevent Google Search Console from reporting "Redirect error" on URLs without the slash.
 
 ## ALL FILES
 src/lib/registry.ts — Regex patterns per niche
@@ -137,7 +140,7 @@ tsconfig.json — TypeScript config
 - Images direct upload, client-side compression
 - Markdown parsed at data fetch time
 - Geo meta tags on all pages
-- HTML cache max-age=0 must-revalidate
+- HTML cache no-cache, no-store, must-revalidate
 - Blog reviews collapsible via <details>
 - Photo galleries with lightbox
 - Locked contact buttons for free listings
