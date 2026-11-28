@@ -45,17 +45,17 @@ Original 5: Guesthouse, Hotel, Apartment, School, Health.
 Now supports ANY niche via dynamic Gemini fields and layout from dashboard.
 Custom field definitions and layouts are saved to Firestore (`nicheFields/{nicheSlug}`) and loaded dynamically.
 
-## AI ASSISTANT CHAT WIDGET (V2.2 - HYBRID SEARCH)
+## AI ASSISTANT CHAT WIDGET (V2.4 - PURE AI SEMANTIC SEARCH)
 - **Feature:** Floating chat widget on Listing, Directory, and Homepage.
 - **UI:** Built with `ChatWidget.astro`. Renders Markdown and uses a modern bubble layout.
-- **Listing Mode:** Reads ONLY the specific listing's data. Uses DeepSeek for intelligent reasoning.
-- **Directory Mode:** Reads ALL listings in the directory AND related directories. Uses DeepSeek to compare prices/amenities.
-- **Homepage Mode (Hybrid Search):** 
-  1. Fetches the `system/semantic_index` JSON "Brain" file.
-  2. JS `Array.filter()` scans for keyword matches (Fast & Free).
-  3. If matches exist, ONLY those matches are sent to DeepSeek.
-  4. If no matches, the full JSON index is sent to DeepSeek for semantic intent reasoning.
-- **Architecture:** DeepSeek is the Primary AI. Gemini is the Fallback.
+- **AI Engine:** **DeepSeek is the Primary AI** (for intelligent reasoning), **Gemini is the Fallback**.
+- **Listing Mode:** Reads ONLY the specific listing's data. Uses DeepSeek to analyze amenities and FAQs to answer complex questions.
+- **Directory Mode:** Reads ALL listings in the directory AND related directories. Uses DeepSeek as a COMPARISON ENGINE (e.g., "Which is cheapest?", "Who has WiFi?").
+- **Homepage Mode (Pure Semantic):** 
+  1. Fetches the entire `system/semantic_index` JSON "Brain" file from Firestore.
+  2. Passes the ENTIRE JSON to DeepSeek. 
+  3. DeepSeek reads the index like a human, understands intent (e.g., "cheap place to sleep" = "Budget Guesthouse"), and outputs the exact URL.
+  4. **Cost:** Practically $0.00 due to DeepSeek's Context Caching.
 
 ## DYNAMIC FOOTER (V1.6)
 - **Listing & Business Pages:** Shows the specific business's phone number and WhatsApp.
@@ -89,10 +89,10 @@ Budget, Mid-range, Premium, Luxury — displayed on public pages. Exact numeric 
 - All schemas include addressCountry: "KE"
 
 ## DATA INTEGRITY & SEO (V1.9.2)
-- **URL/Data Sync Rule:** When changing a Firestore document ID (e.g., renaming a directory slug), you MUST also update the internal `directory` field inside the document data to match the new ID.
-- **Why:** Astro uses the internal `directory` field to generate links on the homepage and sitemap. If the document ID and internal field mismatch, the build will generate broken 404 links.
-- **Ghost Documents:** Any directory with an empty `listings` array is considered a "ghost" and is safely skipped by the build process (`firestore.ts`) to prevent `JSON.parse` crashes.
-- **Trailing Slash Rule:** All directory and listing URLs MUST end with a trailing slash (`/`). Ensure `firebase.json` has `"trailingSlash": true` to prevent Google Search Console from reporting "Redirect error" on URLs without the slash.
+- **URL/Data Sync Rule:** When changing a Firestore document ID, you MUST also update the internal `directory` field inside the document data to match the new ID.
+- **Why:** Astro uses the internal `directory` field to generate links. If mismatched, the build generates broken 404 links.
+- **Ghost Documents:** Any directory with an empty `listings` array is considered a "ghost" and is safely skipped by the build.
+- **Trailing Slash Rule:** All URLs MUST end with a trailing slash (`/`). Ensure `firebase.json` has `"trailingSlash": true`.
 
 ## ALL FILES
 src/lib/registry.ts — Regex patterns per niche
@@ -106,17 +106,17 @@ src/components/ChatWidget.astro — AI Assistant widget (Listing, Directory, Hom
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
 src/components/ListingFaqs.astro — Listing-level FAQ accordion
 src/components/BlogArticle.astro — Renders the Gemini-generated blog article on listing/business pages
-src/components/TableOfContents.astro — Collapsible "On this page" menu (anchors: #faq, etc.)
+src/components/TableOfContents.astro — Collapsible "On this page" menu
 src/components/MapFacade.astro — Lazy-loaded map facade
 src/components/WrittenDirections.astro — Text directions block on listing pages
 src/components/PhoneButton.astro — Call button
 src/components/WhatsAppButton.astro — WhatsApp button
 src/components/niches/GenericListing.astro — Generic card for custom niches
-src/components/niches/GuesthouseListing.astro — Per-niche card renderer (Guesthouse)
-src/components/niches/HotelListing.astro — Per-niche card renderer (Hotel)
-src/components/niches/ApartmentListing.astro — Per-niche card renderer (Apartment)
-src/components/niches/SchoolListing.astro — Per-niche card renderer (School)
-src/components/niches/HealthListing.astro — Per-niche card renderer (Health)
+src/components/niches/GuesthouseListing.astro — Per-niche card renderer
+src/components/niches/HotelListing.astro — Per-niche card renderer
+src/components/niches/ApartmentListing.astro — Per-niche card renderer
+src/components/niches/SchoolListing.astro — Per-niche card renderer
+src/components/niches/HealthListing.astro — Per-niche card renderer
 src/pages/index.astro — Homepage with AI search bar and collapsible Browse sections
 src/pages/about.astro — About page
 src/pages/privacy.astro — Privacy page
