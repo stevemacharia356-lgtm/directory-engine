@@ -26,18 +26,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     </div>
     
     <div id="chatMessages" class="chat-messages">
-      <div class="chat-message bot">
-        <div class="avatar bot-avatar">AI</div>
-        <div class="message-bubble">
-          {mode === 'homepage' ? (
-            <>Hello! I am the <strong>Kedirectory Global Assistant</strong>. <br /><br />Ask me to find a specific business, compare prices, or locate a service anywhere in Kenya!</>
-          ) : mode === 'directory' ? (
-            <>Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>{directoryData?.nicheDisplay} in {directoryData?.locationDisplay}</strong>.<br /><br />Ask me to compare prices, find a specific amenity, or recommend a place!</>
-          ) : (
-            <>Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>{businessName}</strong>.<br /><br />Ask me anything about their services, location, or hours!</>
-          )}
-        </div>
-      </div>
+      <!-- Initial Greeting will be injected by JS -->
     </div>
 
     <div class="chat-input-area">
@@ -128,9 +117,46 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   const messages = document.getElementById('chatMessages');
   const typing = document.getElementById('chatTyping');
 
+  // UNIQUE STORAGE KEY FOR THIS PAGE
+  const contextKey = mode === 'directory' ? `chat_${mode}_${directoryData.directory}` : 
+                     mode === 'listing' ? `chat_${mode}_${listingData.slug}` : 
+                     'chat_homepage';
+  
+  // EXPIRATION SETTING: 3 Hours (3 * 60 * 60 * 1000 milliseconds)
+  const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000; 
+
   let isOpen = false;
   let isWaiting = false;
   let chatHistory = [];
+
+  // LOAD HISTORY AND CHECK EXPIRY
+  function loadHistory() {
+    const savedData = localStorage.getItem(contextKey);
+    if (!savedData) return [];
+
+    try {
+      const parsed = JSON.parse(savedData);
+      // Check if 3 hours have passed
+      if (Date.now() - parsed.timestamp > CHAT_EXPIRY_MS) {
+        localStorage.removeItem(contextKey); // Delete expired chat
+        return [];
+      }
+      return parsed.history || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // SAVE HISTORY WITH TIMESTAMP
+  function saveHistory() {
+    const data = {
+      timestamp: Date.now(),
+      history: chatHistory
+    };
+    localStorage.setItem(contextKey, JSON.stringify(data));
+  }
+
+  chatHistory = loadHistory();
 
   function toggleChat() {
     isOpen = !isOpen;
@@ -141,6 +167,29 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   toggle.addEventListener('click', toggleChat);
   closeBtn.addEventListener('click', toggleChat);
 
+  // Initialize Chat
+  function initChat() {
+    messages.innerHTML = ''; 
+    
+    if (chatHistory.length === 0) {
+      let greeting = '';
+      if (mode === 'homepage') {
+        greeting = 'Hello! I am the <strong>Kedirectory Global Assistant</strong>. <br /><br />Ask me to find a specific business, compare prices, or locate a service anywhere in Kenya!';
+      } else if (mode === 'directory') {
+        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${directoryData?.nicheDisplay} in ${directoryData?.locationDisplay}</strong>.<br /><br />Ask me to compare prices, find a specific amenity, or recommend a place!`;
+      } else {
+        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${businessName}</strong>.<br /><br />Ask me anything about their services, location, or hours!`;
+      }
+      // We don't save the initial greeting to history, it's just UI
+      addMessageToDOM(greeting, 'bot');
+    } else {
+      // Re-render past messages from history
+      chatHistory.forEach(msg => {
+        addMessageToDOM(msg.text, msg.role === 'bot' ? 'bot' : 'user');
+      });
+    }
+  }
+
   async function sendMessage(prefilledQuestion = null) {
     const question = prefilledQuestion || input.value.trim();
     if (!question || isWaiting) return;
@@ -150,8 +199,11 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       windowEl.style.display = 'flex';
     }
 
-    addMessage(question, 'user');
+    // Add to history and save
     chatHistory.push({ role: 'user', text: question });
+    saveHistory();
+    addMessageToDOM(question, 'user');
+
     if (!prefilledQuestion) input.value = ''; 
     
     isWaiting = true;
@@ -178,7 +230,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         };
       } else if (mode === 'directory' && directoryData) {
         contextData = {
-          directory: directoryData.directory, // <-- ADDED THIS
+          directory: directoryData.directory,
           nicheDisplay: directoryData.nicheDisplay,
           locationDisplay: directoryData.locationDisplay,
           listings: directoryData.listings || []
@@ -193,15 +245,19 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
         relatedDirectories: mode === 'directory' ? relatedDirectories : null,
-        chatHistory: chatHistory.slice(-4)
+        chatHistory: chatHistory.slice(-5) // Send last 5 messages for context
       });
 
       const botResponse = result.data.answer || 'I could not process your question.';
-      addMessage(botResponse, 'bot');
+      
+      // Add AI response to history and save
       chatHistory.push({ role: 'bot', text: botResponse });
+      saveHistory();
+      addMessageToDOM(botResponse, 'bot');
+
     } catch (error) {
       console.error('FAQ error:', error);
-      addMessage('I am having trouble connecting. Please try again.', 'bot');
+      addMessageToDOM('I am having trouble connecting. Please try again.', 'bot');
     }
 
     isWaiting = false;
@@ -209,7 +265,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     messages.scrollTop = messages.scrollHeight;
   }
 
-  function addMessage(text, sender) {
+  function addMessageToDOM(text, sender) {
     const div = document.createElement('div');
     div.className = 'chat-message ' + sender;
 
@@ -226,7 +282,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       
     bubble.innerHTML = formattedText;
     
-    // FIX: Force all links to open safely in the same window
     const links = bubble.querySelectorAll('a');
     links.forEach(link => {
       link.setAttribute('target', '_self'); 
@@ -258,4 +313,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       sendMessage(question);
     }
   });
+
+  // Load history on page load
+  initChat();
 </script>
