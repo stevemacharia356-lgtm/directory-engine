@@ -130,6 +130,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
 
   let isOpen = false;
   let isWaiting = false;
+  let chatHistory = []; // Stores the conversation memory
 
   function toggleChat() {
     isOpen = !isOpen;
@@ -150,6 +151,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     }
 
     addMessage(question, 'user');
+    chatHistory.push({ role: 'user', text: question }); // Save to memory
     if (!prefilledQuestion) input.value = ''; 
     
     isWaiting = true;
@@ -157,7 +159,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     messages.scrollTop = messages.scrollHeight;
 
     try {
-      // Using the global firebase instance loaded by BaseLayout
       const functions = firebase.functions();
       const askAssistant = functions.httpsCallable('askDirectoryAssistant');
 
@@ -190,10 +191,13 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         mode: mode,
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
-        relatedDirectories: mode === 'directory' ? relatedDirectories : null
+        relatedDirectories: mode === 'directory' ? relatedDirectories : null,
+        chatHistory: chatHistory.slice(-4) // Send last 4 messages for context
       });
 
-      addMessage(result.data.answer || 'I could not process your question.', 'bot');
+      const botResponse = result.data.answer || 'I could not process your question.';
+      addMessage(botResponse, 'bot');
+      chatHistory.push({ role: 'bot', text: botResponse }); // Save AI response to memory
     } catch (error) {
       console.error('FAQ error:', error);
       addMessage('I am having trouble connecting. Please try again.', 'bot');
