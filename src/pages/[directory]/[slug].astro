@@ -26,7 +26,6 @@ export async function getStaticPaths() {
   
   for (const dirSlug of slugs) {
     const data = await getDirectoryData(dirSlug);
-    // Strict safety check: ensure data exists AND has a directory/nicheSlug
     if (data && data.directory && data.nicheSlug && data.listings) {
       let relatedData = { sameNiche: [], sameLocation: [] };
       try {
@@ -36,7 +35,6 @@ export async function getStaticPaths() {
       }
       
       for (const listing of data.listings) {
-        // Strict safety check: ensure listing is valid before pushing
         if (!listing || !listing.slug) continue;
         
         const otherListings = data.listings.filter((l: any) => l && l.slug !== listing.slug);
@@ -52,17 +50,16 @@ export async function getStaticPaths() {
 }
 
 const { directoryData, listing, relatedData, otherListings } = Astro.props;
-const { nicheDisplay, locationDisplay, nicheLayout, nicheFieldDefs } = directoryData;
+const { nicheDisplay, locationDisplay, nicheLayout } = directoryData;
 const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
-const isVerified = listing.verified === true;
+const isClaimed = listing.verified === true;
 const gallery = listing.gallery || [];
 
 const sameNiche = relatedData?.sameNiche || [];
 const sameLocation = relatedData?.sameLocation || [];
 const siblingListings = otherListings || [];
 
-// Default layout (for original 5 niches or if AI layout is missing)
 const defaultLayout = {
   listingPage: [
     { section: "hero", fields: [] },
@@ -75,7 +72,6 @@ const defaultLayout = {
   ]
 };
 
-// Use AI layout if it exists, otherwise use default
 const layout = nicheLayout?.listingPage || defaultLayout.listingPage;
 
 const dirLabel = directoryData.categoryTag 
@@ -104,7 +100,6 @@ gallery.forEach((cat: any) => {
   }
 });
 
-// On This Page Menu
 const tocSections = [
   { id: 'hero', label: 'Overview' },
   { id: 'photos', label: 'Photos' },
@@ -114,7 +109,6 @@ const tocSections = [
   { id: 'deep_content', label: 'FAQs & Review' }
 ];
 
-// Helper function to format camelCase keys into readable text
 function formatLabel(str: string) {
   if (!str) return '';
   const result = str.replace(/([A-Z])/g, ' $1');
@@ -145,7 +139,6 @@ function formatLabel(str: string) {
   />
 
   <main>
-    {/* On This Page Menu */}
     <TableOfContents sections={tocSections} />
 
     {layout.map((section: any) => {
@@ -157,13 +150,22 @@ function formatLabel(str: string) {
               <img src={listing.thumbnail} alt={listing.thumbnailAlt} width="800" height="400" loading="eager" style="border-radius:0; width:100%; max-height:400px; object-fit:cover;" />
             )}
             <div style="padding:1.25rem;">
-              <h1 style="font-size:1.8rem; margin-bottom:0.5rem; line-height:1.3;">
+              <h1 style="font-size:1.8rem; margin-bottom:0.5rem; line-height:1.3; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
                 {listing.name}
-                {isVerified && <span style="background:#1a7a3a; color:white; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.8rem; margin-left:0.5rem; vertical-align:middle;">✓ Verified</span>}
+                {isClaimed ? (
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="#0066cc" aria-label="Claimed">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                  </svg>
+                ) : (
+                  <span style="background:#f59e0b; color:white; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.8rem; font-weight:600;">Unclaimed</span>
+                )}
               </h1>
-              <p style="font-weight:bold; font-size:1.1rem; color:#1a7a3a; margin:0.5rem 0; background:#e8f4e8; display:inline-block; padding:0.3rem 0.9rem; border-radius:20px;">
-                {listing.priceCategory || `KSh ${listing.priceNumeric?.toLocaleString('en-KE')}`}
-              </p>
+              
+              {!isClaimed && (
+                <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:0.75rem; border-radius:8px; font-size:0.9rem; margin-bottom:1rem;">
+                  <strong>Notice:</strong> This page was created by Kedirectory and is awaiting claim by the business owner. If you are the owner, please contact us to claim this listing.
+                </div>
+              )}
               
               {listing.summary && (
                 <div style="margin-top:0.75rem;">
@@ -192,7 +194,7 @@ function formatLabel(str: string) {
 
       // 2. PRIMARY ACTIONS
       if (section.section === 'primary_actions') {
-        return isVerified ? (
+        return isClaimed ? (
           <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0;">
             <PhoneButton phone={listing.phone} display={listing.phoneDisplay} />
             <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} />
@@ -201,7 +203,7 @@ function formatLabel(str: string) {
           <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0; position:relative; opacity:0.6;">
             <span style="background:#28a745; color:white; padding:0.75rem 1.5rem; border-radius:4px; font-weight:bold; min-width:150px; text-align:center; pointer-events:none;">📞 Call</span>
             <span style="background:#25D366; color:white; padding:0.75rem 1.5rem; border-radius:4px; font-weight:bold; min-width:150px; text-align:center; pointer-events:none;">💬 WhatsApp</span>
-            <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:#333; color:white; padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; font-weight:600;">🔒 Contact for Verified Businesses</span>
+            <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:#333; color:white; padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; font-weight:600;">🔒 Contact for Claimed Businesses</span>
           </div>
         );
       }
@@ -209,7 +211,7 @@ function formatLabel(str: string) {
       // 3. PHOTOS
       if (section.section === 'photos') {
         if (gallery.length === 0) return null;
-        return isVerified ? (
+        return isClaimed ? (
           <section id="photos" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
             <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">📸 Photo Gallery</h2>
             <p style="color:#666; font-size:0.9rem; margin:0.5rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
@@ -230,7 +232,7 @@ function formatLabel(str: string) {
         ) : (
           <section id="photos" style="background:#f8f8f8; padding:1.25rem; border-radius:12px; margin:0.75rem 0; text-align:center; position:relative; opacity:0.6;">
             <h2 style="margin-top:0; font-size:1.3rem;">📸 Photo Gallery</h2>
-            <p style="margin:0.5rem 0;">More photos available for Verified Businesses</p>
+            <p style="margin:0.5rem 0;">More photos available for Claimed Businesses</p>
             <span style="display:inline-block; background:#333; color:white; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.8rem;">🔒 Locked</span>
           </section>
         );
@@ -239,8 +241,6 @@ function formatLabel(str: string) {
       // 4. DECISION FACTS
       if (section.section === 'decision_facts') {
         const fields = section.fields || [];
-        
-        // Filter out booleans and empty arrays before checking if hasData
         const validFields = fields.filter((f: string) => {
           const v = niche?.[f];
           return v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && !(Array.isArray(v) && v.length === 0);
@@ -267,8 +267,6 @@ function formatLabel(str: string) {
       // 5. DETAILS TABLE
       if (section.section === 'details_table') {
         const fields = section.fields || [];
-        
-        // Filter out booleans and empty values
         const validFields = fields.filter((f: string) => {
           const v = niche?.[f];
           return v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && !(Array.isArray(v) && v.length === 0);
@@ -295,11 +293,8 @@ function formatLabel(str: string) {
               
               {validFields.map((fieldKey: string) => {
                 const value = niche[fieldKey];
-                if (Array.isArray(value)) return null; // Arrays are handled in Decision Facts
-                
-                // Format camelCase key into readable text (e.g. orderLeadTime -> Order Lead Time)
+                if (Array.isArray(value)) return null;
                 const displayLabel = formatLabel(fieldKey);
-                
                 return <p style="margin:0.35rem 0;"><strong>{displayLabel}:</strong> {value}</p>;
               })}
             </div>
@@ -312,11 +307,11 @@ function formatLabel(str: string) {
         return (
           <div id="location" style="margin:0.75rem 0;">
             <WrittenDirections directions={listing.directions} />
-            {isVerified ? (
+            {isClaimed ? (
               <MapFacade lat={listing.coordinates.lat} lng={listing.coordinates.lng} name={listing.name} />
             ) : (
               <div style="margin-top:0.75rem; padding:1rem; background:#f8f8f8; border-radius:10px; text-align:center; position:relative; opacity:0.6;">
-                <p style="margin:0; font-weight:600;">🗺️ Map available for Verified Businesses</p>
+                <p style="margin:0; font-weight:600;">🗺️ Map available for Claimed Businesses</p>
                 <span style="display:inline-block; margin-top:0.5rem; background:#333; color:white; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.8rem;">🔒 Locked</span>
               </div>
             )}
@@ -372,9 +367,6 @@ function formatLabel(str: string) {
                 {siblingListings.slice(0, 6).map((other: any) => (
                   <a href={`/${directoryData.directory}/${other.slug}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #e0e6ff; color:#003d80; text-decoration:none; border-radius:10px; font-weight:600; font-size:0.95rem;">
                     🏠 {other.name}
-                    <div style="font-size:0.8rem; color:#666; font-weight:400; margin-top:0.25rem;">
-                      {other.priceCategory || `KSh ${other.priceNumeric?.toLocaleString('en-KE')}`}
-                    </div>
                   </a>
                 ))}
               </div>
