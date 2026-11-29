@@ -114,7 +114,7 @@ function sanitizeHtml(html: string): string {
 
 function validateListing(listing: any, directorySlug: string): Listing | null {
   try {
-    if (!listing.id || !listing.name || !listing.slug || typeof listing.priceNumeric !== 'number') {
+    if (!listing.id || !listing.name || !listing.slug) {
       console.warn(`Skipping malformed listing in ${directorySlug}: missing required fields`);
       return null;
     }
@@ -145,14 +145,15 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
     
     const data = doc.data() as DirectoryData;
     
-    // SAFETY NET: If the document is broken (missing fields), skip it instead of crashing the build
+    // ULTIMATE SAFETY NET: Only require directory and nicheSlug
     if (!data || !data.directory || !data.nicheSlug) {
-      console.warn(`Skipping broken/empty document in Firestore: ${directory}`);
+      console.warn(`Skipping ghost/broken document in Firestore: ${directory}`);
       return null;
     }
     
     if (data.status !== 'published') return null;
     
+    // Ensure listings is always an array, even if empty
     if (!data.listings || !Array.isArray(data.listings)) {
       data.listings = [];
     }
@@ -160,9 +161,6 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
     data.listings = data.listings
       .map(listing => validateListing(listing, directory))
       .filter((listing): listing is Listing => listing !== null);
-    
-    // If the document is empty, skip it
-    if (data.listings.length === 0) return null;
     
     for (const listing of data.listings) {
       if (listing.blog && listing.blog.body) {
