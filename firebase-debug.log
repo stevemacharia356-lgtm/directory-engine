@@ -1,0 +1,266 @@
+[debug] [2026-11-29T18:23:55.316Z] ----------------------------------------------------------------------
+[debug] [2026-11-29T18:23:55.327Z] Command:       C:\nvm4w\nodejs\node.exe C:\Users\stevehungi\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --debug
+[debug] [2026-11-29T18:23:55.328Z] CLI Version:   15.25.1
+[debug] [2026-11-29T18:23:55.329Z] Platform:      win32
+[debug] [2026-11-29T18:23:55.329Z] Node Version:  v22.12.0
+[debug] [2026-11-29T18:23:55.331Z] Detected Agent: unknown
+[debug] [2026-11-29T18:23:55.332Z] Time:          Sun Nov 29 2026 21:23:55 GMT+0300 (East Africa Time)
+[debug] [2026-11-29T18:23:55.332Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-11-29T18:24:00.489Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-11-29T18:24:00.490Z] > authorizing via signed-in user (stevemacharia356@gmail.com)
+[debug] [2026-11-29T18:24:00.491Z] [iam] checking project directory-engine-7a41f for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2026-11-29T18:24:00.527Z] Checked if tokens are valid: false, expires at: 1795975102096
+[debug] [2026-11-29T18:24:00.528Z] Checked if tokens are valid: false, expires at: 1795975102096
+[debug] [2026-11-29T18:24:00.531Z] > refreshing access token with scopes: []
+[debug] [2026-11-29T18:24:00.541Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-11-29T18:24:00.542Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-11-29T18:24:02.209Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-11-29T18:24:02.210Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-11-29T18:24:02.360Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/directory-engine-7a41f:testIamPermissions [none]
+[debug] [2026-11-29T18:24:02.361Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/directory-engine-7a41f:testIamPermissions  x-goog-user-project=directory-engine-7a41f
+[debug] [2026-11-29T18:24:02.364Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/directory-engine-7a41f:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-11-29T18:24:03.684Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/directory-engine-7a41f:testIamPermissions 200
+[debug] [2026-11-29T18:24:03.685Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/directory-engine-7a41f:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-11-29T18:24:03.690Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:03.690Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:03.692Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/directory-engine-7a41f [none]
+[debug] [2026-11-29T18:24:04.669Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/directory-engine-7a41f 200
+[debug] [2026-11-29T18:24:04.669Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/directory-engine-7a41f {"projectId":"directory-engine-7a41f","projectNumber":"411515509449","displayName":"directory-engine","name":"projects/directory-engine-7a41f","resources":{"hostingSite":"directory-engine-7a41f"},"state":"ACTIVE","labels":{"firebase":"enabled","firebase/storage-default-bucket":"created"},"etag":"1_e88abca8-0717-4fc7-853f-e8f596f951c1"}
+[info] 
+[info] === Deploying to 'directory-engine-7a41f'...
+[info] 
+[info] i  deploying hosting 
+[debug] [2026-11-29T18:24:04.686Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:04.687Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:04.688Z] >>> [apiv2][query] GET https://firebasehosting.googleapis.com/v1beta1/projects/directory-engine-7a41f/sites/directory-engine-7a41f [none]
+[debug] [2026-11-29T18:24:06.920Z] <<< [apiv2][status] GET https://firebasehosting.googleapis.com/v1beta1/projects/directory-engine-7a41f/sites/directory-engine-7a41f 200
+[debug] [2026-11-29T18:24:06.921Z] <<< [apiv2][body] GET https://firebasehosting.googleapis.com/v1beta1/projects/directory-engine-7a41f/sites/directory-engine-7a41f {"name":"projects/directory-engine-7a41f/sites/directory-engine-7a41f","defaultUrl":"https://directory-engine-7a41f.web.app","type":"DEFAULT_SITE"}
+[debug] [2026-11-29T18:24:06.930Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:06.931Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:06.938Z] >>> [apiv2][query] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions [none]
+[debug] [2026-11-29T18:24:06.939Z] >>> [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions {"status":"CREATED","labels":{"deployment-tool":"cli-firebase"}}
+[debug] [2026-11-29T18:24:08.619Z] <<< [apiv2][status] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions 200
+[debug] [2026-11-29T18:24:08.620Z] <<< [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions {"name":"projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca","status":"CREATED","config":{},"labels":{"deployment-tool":"cli-firebase"}}
+[info] i  hosting[directory-engine-7a41f]: beginning deploy... 
+[info] i  hosting[directory-engine-7a41f]: found 25 files in dist 
+[debug] [2026-11-29T18:24:08.675Z] [hosting] uploading with 200 concurrency
+[debug] [2026-11-29T18:24:09.037Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:09.037Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:09.042Z] [hosting] hash cache [ZGlzdA] stored for 25 files
+[debug] [2026-11-29T18:24:09.043Z] [hosting][hash queue][FINAL] {"max":336,"min":307,"avg":311.00000000000006,"active":0,"complete":25,"success":25,"errored":0,"retried":0,"total":25,"elapsed":349}
+[debug] [2026-11-29T18:24:09.045Z] >>> [apiv2][query] POST https://firebasehosting.googleapis.com/v1beta1/projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca:populateFiles [none]
+[debug] [2026-11-29T18:24:09.046Z] >>> [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca:populateFiles {"files":{"/favicon.ico":"f46cf247afc9a8403dc26959e42351be4ba8c0aae027f4564a28fb995e673cff","/.prerender/chunks/_virtual_astro_session-driver_BWWe3pKI.mjs":"1f23c2685dd97713765c99045106dbcb77a4e7c6b1659d606b5c9eb9312e83df","/favicon.svg":"414229a88bd58b376471b2ea9bd2e94ee40a1de3867c9aea1f65f4a522265819","/.prerender/chunks/_virtual_astro_server-island-manifest_BhTW5IeR.mjs":"777deeaf575ed4b4872be32f9dec77e277b6f4f47b4be44df68020c0edb7abab","/.prerender/chunks/_noop-middleware_D5dhqGDj.mjs":"3cec247f711a24d8857f28fb915b981e1a74f207eaa689b4ef740389cb6bee61","/.prerender/chunks/_slug__DLhQU_nl.mjs":"e76b3479454e561c86e451d5ea93efaaa62b943d58eacb877e8bd43fc5fed35b","/.prerender/chunks/_business__DJX0D4gx.mjs":"f0da7a83135c69cd3c3795129c324b420917f37bf42cc914a0f916601cdf84b3","/.prerender/chunks/WhatsAppButton_D7tzH7Ll.mjs":"6152d28b8b1afbcc41b4adfd6c2580d15fea1af023196121262137c1f2eb57d7","/.prerender/chunks/TableOfContents_CRg5jDcr.mjs":"c77b109b4b33ab84f8dee87bf2c98903448ef4d8a0e2415277e243ffa910885d","/.prerender/chunks/rolldown-runtime_D8jQpDG7.mjs":"2614f2652befc923ef67bcc718c618c5f182dfa791f439e844e44294160cea53","/.prerender/chunks/robots_DD1LtuZm.mjs":"c50d7cbfe6ee5b35ac07241ab77b3cf6df38b10e6e7d09f039b59083214d7eb6","/.prerender/chunks/privacy_jQTybWl3.mjs":"3693027256ca68a2bf75087af255b76a0e986987e0300f821611034e48021b9c","/.prerender/chunks/noop-entrypoint_CxXy0p4B.mjs":"0cd0c9d4b7407cc39b14be96d1c152f473328e522a163dd111e7261447a9b9fa","/.prerender/chunks/sitemap_DgxL8dOa.mjs":"5dd8c9ad5dec6c7f9d7130ae2e53383501af53aa7e3e6e72183ecb787d6ab436","/.prerender/chunks/MapFacade_C21nBMFz.mjs":"4bf009ccf2d082104924cc2d8a9830b0b090024d3e9d2ef1d4e74fce77a97925","/.prerender/chunks/index_DsAV5lok.mjs":"4ad0fd5d6d597b92d2e563f5d388757a2c34dbed3bbb4ee24616d66e9f7fc232","/.prerender/chunks/index_nuhcgcRm.mjs":"f2c00beb01ee1cf3ef6295f4867ca2ebf0eefff719d5df2063ad5fcded710215","/.prerender/chunks/Footer_dI19E_j7.mjs":"45d5542c016d3b539b600454171cd745dc138cb89d248fb7bcd831a0984b6a96","/.prerender/chunks/firestore_pyXz6wiC.mjs":"1cb440ed6b45e5b4275d69e8924fc3bd16a1589216a173678e45e25a3d313ac4","/.prerender/chunks/about_WMZGGZx9.mjs":"d303fdbba2fc1b2319a52912bd44649d0499820079376440eea8cea4540ff165","/.prerender/chunks/ChatWidget_BMWAsRnv.mjs":"bbbe19df22161bee15bca61181eaaefa87784b95c6b0b50949d0be7b4fa799ff","/.prerender/chunks/404_DRti1WxT.mjs":"703ce4b90f68186f944422b39a75727bb28a9e87fb299938c687905e50f5d525","/.prerender/chunks/BaseLayout_DjHae_z3.mjs":"591c730b5b6fdcd786f27911491640d7f64f7a84c33778322a68d78343871330","/.prerender/chunks/server_CjtLLYpj.mjs":"11f62b9d6a2ad2f3e448a558303980a15e7fd7441287427cd540f5ddbcc38670","/.prerender/prerender-entry.wIPHczV2.mjs":"fb9fa3905e1d018ca592cc769b05d7677aae1a71dacb8016a615efa790f2692c"}}
+[debug] [2026-11-29T18:24:10.046Z] <<< [apiv2][status] POST https://firebasehosting.googleapis.com/v1beta1/projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca:populateFiles 200
+[debug] [2026-11-29T18:24:10.047Z] <<< [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca:populateFiles {"uploadRequiredHashes":["45d5542c016d3b539b600454171cd745dc138cb89d248fb7bcd831a0984b6a96","11f62b9d6a2ad2f3e448a558303980a15e7fd7441287427cd540f5ddbcc38670","0cd0c9d4b7407cc39b14be96d1c152f473328e522a163dd111e7261447a9b9fa","1f23c2685dd97713765c99045106dbcb77a4e7c6b1659d606b5c9eb9312e83df","591c730b5b6fdcd786f27911491640d7f64f7a84c33778322a68d78343871330","1cb440ed6b45e5b4275d69e8924fc3bd16a1589216a173678e45e25a3d313ac4","2614f2652befc923ef67bcc718c618c5f182dfa791f439e844e44294160cea53","3693027256ca68a2bf75087af255b76a0e986987e0300f821611034e48021b9c","d303fdbba2fc1b2319a52912bd44649d0499820079376440eea8cea4540ff165","c77b109b4b33ab84f8dee87bf2c98903448ef4d8a0e2415277e243ffa910885d","3cec247f711a24d8857f28fb915b981e1a74f207eaa689b4ef740389cb6bee61","703ce4b90f68186f944422b39a75727bb28a9e87fb299938c687905e50f5d525","4bf009ccf2d082104924cc2d8a9830b0b090024d3e9d2ef1d4e74fce77a97925","fb9fa3905e1d018ca592cc769b05d7677aae1a71dacb8016a615efa790f2692c","c50d7cbfe6ee5b35ac07241ab77b3cf6df38b10e6e7d09f039b59083214d7eb6","bbbe19df22161bee15bca61181eaaefa87784b95c6b0b50949d0be7b4fa799ff","f0da7a83135c69cd3c3795129c324b420917f37bf42cc914a0f916601cdf84b3","4ad0fd5d6d597b92d2e563f5d388757a2c34dbed3bbb4ee24616d66e9f7fc232","e76b3479454e561c86e451d5ea93efaaa62b943d58eacb877e8bd43fc5fed35b","f2c00beb01ee1cf3ef6295f4867ca2ebf0eefff719d5df2063ad5fcded710215","5dd8c9ad5dec6c7f9d7130ae2e53383501af53aa7e3e6e72183ecb787d6ab436","777deeaf575ed4b4872be32f9dec77e277b6f4f47b4be44df68020c0edb7abab","6152d28b8b1afbcc41b4adfd6c2580d15fea1af023196121262137c1f2eb57d7"],"uploadUrl":"https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files"}
+[debug] [2026-11-29T18:24:10.053Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.054Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.056Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.057Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.062Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.063Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.065Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.066Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.068Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.068Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.070Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.074Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.076Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.076Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.078Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.079Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.081Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.085Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.087Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.087Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.089Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.089Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.091Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.092Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.096Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.097Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.099Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.099Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.101Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.102Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.104Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.106Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.109Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.109Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.111Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.112Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.113Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.114Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.116Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.119Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.121Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.122Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.124Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.125Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.127Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.129Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:10.132Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/45d5542c016d3b539b600454171cd745dc138cb89d248fb7bcd831a0984b6a96 [none]
+[debug] [2026-11-29T18:24:10.133Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/45d5542c016d3b539b600454171cd745dc138cb89d248fb7bcd831a0984b6a96 [stream]
+[debug] [2026-11-29T18:24:10.137Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/11f62b9d6a2ad2f3e448a558303980a15e7fd7441287427cd540f5ddbcc38670 [none]
+[debug] [2026-11-29T18:24:10.138Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/11f62b9d6a2ad2f3e448a558303980a15e7fd7441287427cd540f5ddbcc38670 [stream]
+[debug] [2026-11-29T18:24:10.144Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/0cd0c9d4b7407cc39b14be96d1c152f473328e522a163dd111e7261447a9b9fa [none]
+[debug] [2026-11-29T18:24:10.145Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/0cd0c9d4b7407cc39b14be96d1c152f473328e522a163dd111e7261447a9b9fa [stream]
+[debug] [2026-11-29T18:24:10.149Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1f23c2685dd97713765c99045106dbcb77a4e7c6b1659d606b5c9eb9312e83df [none]
+[debug] [2026-11-29T18:24:10.151Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1f23c2685dd97713765c99045106dbcb77a4e7c6b1659d606b5c9eb9312e83df [stream]
+[debug] [2026-11-29T18:24:10.156Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/591c730b5b6fdcd786f27911491640d7f64f7a84c33778322a68d78343871330 [none]
+[debug] [2026-11-29T18:24:10.157Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/591c730b5b6fdcd786f27911491640d7f64f7a84c33778322a68d78343871330 [stream]
+[debug] [2026-11-29T18:24:10.160Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1cb440ed6b45e5b4275d69e8924fc3bd16a1589216a173678e45e25a3d313ac4 [none]
+[debug] [2026-11-29T18:24:10.161Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1cb440ed6b45e5b4275d69e8924fc3bd16a1589216a173678e45e25a3d313ac4 [stream]
+[debug] [2026-11-29T18:24:10.165Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/2614f2652befc923ef67bcc718c618c5f182dfa791f439e844e44294160cea53 [none]
+[debug] [2026-11-29T18:24:10.166Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/2614f2652befc923ef67bcc718c618c5f182dfa791f439e844e44294160cea53 [stream]
+[debug] [2026-11-29T18:24:10.169Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3693027256ca68a2bf75087af255b76a0e986987e0300f821611034e48021b9c [none]
+[debug] [2026-11-29T18:24:10.169Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3693027256ca68a2bf75087af255b76a0e986987e0300f821611034e48021b9c [stream]
+[debug] [2026-11-29T18:24:10.174Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/d303fdbba2fc1b2319a52912bd44649d0499820079376440eea8cea4540ff165 [none]
+[debug] [2026-11-29T18:24:10.175Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/d303fdbba2fc1b2319a52912bd44649d0499820079376440eea8cea4540ff165 [stream]
+[debug] [2026-11-29T18:24:10.177Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c77b109b4b33ab84f8dee87bf2c98903448ef4d8a0e2415277e243ffa910885d [none]
+[debug] [2026-11-29T18:24:10.178Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c77b109b4b33ab84f8dee87bf2c98903448ef4d8a0e2415277e243ffa910885d [stream]
+[debug] [2026-11-29T18:24:10.180Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3cec247f711a24d8857f28fb915b981e1a74f207eaa689b4ef740389cb6bee61 [none]
+[debug] [2026-11-29T18:24:10.183Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3cec247f711a24d8857f28fb915b981e1a74f207eaa689b4ef740389cb6bee61 [stream]
+[debug] [2026-11-29T18:24:10.186Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/703ce4b90f68186f944422b39a75727bb28a9e87fb299938c687905e50f5d525 [none]
+[debug] [2026-11-29T18:24:10.186Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/703ce4b90f68186f944422b39a75727bb28a9e87fb299938c687905e50f5d525 [stream]
+[debug] [2026-11-29T18:24:10.189Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4bf009ccf2d082104924cc2d8a9830b0b090024d3e9d2ef1d4e74fce77a97925 [none]
+[debug] [2026-11-29T18:24:10.190Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4bf009ccf2d082104924cc2d8a9830b0b090024d3e9d2ef1d4e74fce77a97925 [stream]
+[debug] [2026-11-29T18:24:10.192Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/fb9fa3905e1d018ca592cc769b05d7677aae1a71dacb8016a615efa790f2692c [none]
+[debug] [2026-11-29T18:24:10.194Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/fb9fa3905e1d018ca592cc769b05d7677aae1a71dacb8016a615efa790f2692c [stream]
+[debug] [2026-11-29T18:24:10.198Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c50d7cbfe6ee5b35ac07241ab77b3cf6df38b10e6e7d09f039b59083214d7eb6 [none]
+[debug] [2026-11-29T18:24:10.199Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c50d7cbfe6ee5b35ac07241ab77b3cf6df38b10e6e7d09f039b59083214d7eb6 [stream]
+[debug] [2026-11-29T18:24:10.202Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/bbbe19df22161bee15bca61181eaaefa87784b95c6b0b50949d0be7b4fa799ff [none]
+[debug] [2026-11-29T18:24:10.202Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/bbbe19df22161bee15bca61181eaaefa87784b95c6b0b50949d0be7b4fa799ff [stream]
+[debug] [2026-11-29T18:24:10.208Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f0da7a83135c69cd3c3795129c324b420917f37bf42cc914a0f916601cdf84b3 [none]
+[debug] [2026-11-29T18:24:10.209Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f0da7a83135c69cd3c3795129c324b420917f37bf42cc914a0f916601cdf84b3 [stream]
+[debug] [2026-11-29T18:24:10.211Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4ad0fd5d6d597b92d2e563f5d388757a2c34dbed3bbb4ee24616d66e9f7fc232 [none]
+[debug] [2026-11-29T18:24:10.212Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4ad0fd5d6d597b92d2e563f5d388757a2c34dbed3bbb4ee24616d66e9f7fc232 [stream]
+[debug] [2026-11-29T18:24:10.214Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/e76b3479454e561c86e451d5ea93efaaa62b943d58eacb877e8bd43fc5fed35b [none]
+[debug] [2026-11-29T18:24:10.218Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/e76b3479454e561c86e451d5ea93efaaa62b943d58eacb877e8bd43fc5fed35b [stream]
+[debug] [2026-11-29T18:24:10.220Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f2c00beb01ee1cf3ef6295f4867ca2ebf0eefff719d5df2063ad5fcded710215 [none]
+[debug] [2026-11-29T18:24:10.221Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f2c00beb01ee1cf3ef6295f4867ca2ebf0eefff719d5df2063ad5fcded710215 [stream]
+[debug] [2026-11-29T18:24:10.223Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/5dd8c9ad5dec6c7f9d7130ae2e53383501af53aa7e3e6e72183ecb787d6ab436 [none]
+[debug] [2026-11-29T18:24:10.224Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/5dd8c9ad5dec6c7f9d7130ae2e53383501af53aa7e3e6e72183ecb787d6ab436 [stream]
+[debug] [2026-11-29T18:24:10.226Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/777deeaf575ed4b4872be32f9dec77e277b6f4f47b4be44df68020c0edb7abab [none]
+[debug] [2026-11-29T18:24:10.230Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/777deeaf575ed4b4872be32f9dec77e277b6f4f47b4be44df68020c0edb7abab [stream]
+[debug] [2026-11-29T18:24:10.232Z] >>> [apiv2][query] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/6152d28b8b1afbcc41b4adfd6c2580d15fea1af023196121262137c1f2eb57d7 [none]
+[debug] [2026-11-29T18:24:10.233Z] >>> [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/6152d28b8b1afbcc41b4adfd6c2580d15fea1af023196121262137c1f2eb57d7 [stream]
+[debug] [2026-11-29T18:24:10.264Z] [hosting][populate queue][FINAL] {"max":1095,"min":1095,"avg":1095,"active":0,"complete":1,"success":1,"errored":0,"retried":0,"total":1,"elapsed":1228}
+[debug] [2026-11-29T18:24:10.266Z] [hosting] uploads queued: 23
+[info] i  hosting: uploading new files [0/23] (0%) 
+[debug] [2026-11-29T18:24:11.753Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1f23c2685dd97713765c99045106dbcb77a4e7c6b1659d606b5c9eb9312e83df 200
+[debug] [2026-11-29T18:24:11.754Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1f23c2685dd97713765c99045106dbcb77a4e7c6b1659d606b5c9eb9312e83df [stream]
+[debug] [2026-11-29T18:24:11.763Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4ad0fd5d6d597b92d2e563f5d388757a2c34dbed3bbb4ee24616d66e9f7fc232 200
+[debug] [2026-11-29T18:24:11.765Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4ad0fd5d6d597b92d2e563f5d388757a2c34dbed3bbb4ee24616d66e9f7fc232 [stream]
+[debug] [2026-11-29T18:24:11.793Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3cec247f711a24d8857f28fb915b981e1a74f207eaa689b4ef740389cb6bee61 200
+[debug] [2026-11-29T18:24:11.794Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3cec247f711a24d8857f28fb915b981e1a74f207eaa689b4ef740389cb6bee61 [stream]
+[debug] [2026-11-29T18:24:11.801Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/777deeaf575ed4b4872be32f9dec77e277b6f4f47b4be44df68020c0edb7abab 200
+[debug] [2026-11-29T18:24:11.801Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/777deeaf575ed4b4872be32f9dec77e277b6f4f47b4be44df68020c0edb7abab [stream]
+[debug] [2026-11-29T18:24:11.813Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4bf009ccf2d082104924cc2d8a9830b0b090024d3e9d2ef1d4e74fce77a97925 200
+[debug] [2026-11-29T18:24:11.815Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/4bf009ccf2d082104924cc2d8a9830b0b090024d3e9d2ef1d4e74fce77a97925 [stream]
+[debug] [2026-11-29T18:24:11.821Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/703ce4b90f68186f944422b39a75727bb28a9e87fb299938c687905e50f5d525 200
+[debug] [2026-11-29T18:24:11.822Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/703ce4b90f68186f944422b39a75727bb28a9e87fb299938c687905e50f5d525 [stream]
+[debug] [2026-11-29T18:24:11.857Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c77b109b4b33ab84f8dee87bf2c98903448ef4d8a0e2415277e243ffa910885d 200
+[debug] [2026-11-29T18:24:11.858Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c77b109b4b33ab84f8dee87bf2c98903448ef4d8a0e2415277e243ffa910885d [stream]
+[debug] [2026-11-29T18:24:11.894Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/591c730b5b6fdcd786f27911491640d7f64f7a84c33778322a68d78343871330 200
+[debug] [2026-11-29T18:24:11.895Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/591c730b5b6fdcd786f27911491640d7f64f7a84c33778322a68d78343871330 [stream]
+[debug] [2026-11-29T18:24:11.931Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/0cd0c9d4b7407cc39b14be96d1c152f473328e522a163dd111e7261447a9b9fa 200
+[debug] [2026-11-29T18:24:11.932Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/0cd0c9d4b7407cc39b14be96d1c152f473328e522a163dd111e7261447a9b9fa [stream]
+[debug] [2026-11-29T18:24:11.952Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/6152d28b8b1afbcc41b4adfd6c2580d15fea1af023196121262137c1f2eb57d7 200
+[debug] [2026-11-29T18:24:11.953Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/6152d28b8b1afbcc41b4adfd6c2580d15fea1af023196121262137c1f2eb57d7 [stream]
+[debug] [2026-11-29T18:24:12.025Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/d303fdbba2fc1b2319a52912bd44649d0499820079376440eea8cea4540ff165 200
+[debug] [2026-11-29T18:24:12.026Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/d303fdbba2fc1b2319a52912bd44649d0499820079376440eea8cea4540ff165 [stream]
+[debug] [2026-11-29T18:24:12.030Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/2614f2652befc923ef67bcc718c618c5f182dfa791f439e844e44294160cea53 200
+[debug] [2026-11-29T18:24:12.031Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/2614f2652befc923ef67bcc718c618c5f182dfa791f439e844e44294160cea53 [stream]
+[debug] [2026-11-29T18:24:12.034Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1cb440ed6b45e5b4275d69e8924fc3bd16a1589216a173678e45e25a3d313ac4 200
+[debug] [2026-11-29T18:24:12.034Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/1cb440ed6b45e5b4275d69e8924fc3bd16a1589216a173678e45e25a3d313ac4 [stream]
+[debug] [2026-11-29T18:24:12.037Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f2c00beb01ee1cf3ef6295f4867ca2ebf0eefff719d5df2063ad5fcded710215 200
+[debug] [2026-11-29T18:24:12.039Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f2c00beb01ee1cf3ef6295f4867ca2ebf0eefff719d5df2063ad5fcded710215 [stream]
+[debug] [2026-11-29T18:24:12.043Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f0da7a83135c69cd3c3795129c324b420917f37bf42cc914a0f916601cdf84b3 200
+[debug] [2026-11-29T18:24:12.044Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/f0da7a83135c69cd3c3795129c324b420917f37bf42cc914a0f916601cdf84b3 [stream]
+[debug] [2026-11-29T18:24:12.046Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/45d5542c016d3b539b600454171cd745dc138cb89d248fb7bcd831a0984b6a96 200
+[debug] [2026-11-29T18:24:12.047Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/45d5542c016d3b539b600454171cd745dc138cb89d248fb7bcd831a0984b6a96 [stream]
+[debug] [2026-11-29T18:24:12.049Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3693027256ca68a2bf75087af255b76a0e986987e0300f821611034e48021b9c 200
+[debug] [2026-11-29T18:24:12.053Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/3693027256ca68a2bf75087af255b76a0e986987e0300f821611034e48021b9c [stream]
+[debug] [2026-11-29T18:24:12.056Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/e76b3479454e561c86e451d5ea93efaaa62b943d58eacb877e8bd43fc5fed35b 200
+[debug] [2026-11-29T18:24:12.057Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/e76b3479454e561c86e451d5ea93efaaa62b943d58eacb877e8bd43fc5fed35b [stream]
+[debug] [2026-11-29T18:24:12.080Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/bbbe19df22161bee15bca61181eaaefa87784b95c6b0b50949d0be7b4fa799ff 200
+[debug] [2026-11-29T18:24:12.081Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/bbbe19df22161bee15bca61181eaaefa87784b95c6b0b50949d0be7b4fa799ff [stream]
+[debug] [2026-11-29T18:24:12.178Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/11f62b9d6a2ad2f3e448a558303980a15e7fd7441287427cd540f5ddbcc38670 200
+[debug] [2026-11-29T18:24:12.180Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/11f62b9d6a2ad2f3e448a558303980a15e7fd7441287427cd540f5ddbcc38670 [stream]
+[debug] [2026-11-29T18:24:12.211Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c50d7cbfe6ee5b35ac07241ab77b3cf6df38b10e6e7d09f039b59083214d7eb6 200
+[debug] [2026-11-29T18:24:12.212Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/c50d7cbfe6ee5b35ac07241ab77b3cf6df38b10e6e7d09f039b59083214d7eb6 [stream]
+[debug] [2026-11-29T18:24:12.294Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/fb9fa3905e1d018ca592cc769b05d7677aae1a71dacb8016a615efa790f2692c 200
+[debug] [2026-11-29T18:24:12.295Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/fb9fa3905e1d018ca592cc769b05d7677aae1a71dacb8016a615efa790f2692c [stream]
+[debug] [2026-11-29T18:24:12.336Z] <<< [apiv2][status] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/5dd8c9ad5dec6c7f9d7130ae2e53383501af53aa7e3e6e72183ecb787d6ab436 200
+[debug] [2026-11-29T18:24:12.337Z] <<< [apiv2][body] POST https://upload-firebasehosting.googleapis.com/upload/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca/files/5dd8c9ad5dec6c7f9d7130ae2e53383501af53aa7e3e6e72183ecb787d6ab436 [stream]
+[debug] [2026-11-29T18:24:12.340Z] [hosting][upload queue][FINAL] {"max":2220,"min":1657,"avg":1904.695652173913,"active":0,"complete":23,"success":23,"errored":0,"retried":0,"total":23,"elapsed":2288}
+[info] i  hosting: upload complete 
+[info] +  hosting[directory-engine-7a41f]: file upload complete 
+[debug] [2026-11-29T18:24:12.344Z] [hosting] deploy completed after 3714ms
+[debug] [2026-11-29T18:24:12.346Z] [
+  {
+    "config": {
+      "public": "dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**/*.@(webp|avif|png|jpg|jpeg|svg)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "**/*.@(js|css)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "**/*.@(html|xml|txt)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=0, must-revalidate"
+            }
+          ]
+        }
+      ],
+      "site": "directory-engine-7a41f"
+    },
+    "version": "projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca"
+  }
+]
+[info] i  hosting[directory-engine-7a41f]: finalizing version... 
+[debug] [2026-11-29T18:24:12.357Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:12.358Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:12.360Z] >>> [apiv2][query] PATCH https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca updateMask=status%2Cconfig
+[debug] [2026-11-29T18:24:12.361Z] >>> [apiv2][body] PATCH https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca {"status":"FINALIZED","config":{"headers":[{"glob":"**/*.@(webp|avif|png|jpg|jpeg|svg)","headers":{"Cache-Control":"public, max-age=31536000, immutable"}},{"glob":"**/*.@(js|css)","headers":{"Cache-Control":"public, max-age=31536000, immutable"}},{"glob":"**/*.@(html|xml|txt)","headers":{"Cache-Control":"public, max-age=0, must-revalidate"}}]}}
+[debug] [2026-11-29T18:24:13.856Z] <<< [apiv2][status] PATCH https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca 200
+[debug] [2026-11-29T18:24:13.857Z] <<< [apiv2][body] PATCH https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca {"name":"projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca","status":"FINALIZED","config":{"headers":[{"headers":{"Cache-Control":"public, max-age=31536000, immutable"},"glob":"**/*.@(webp|avif|png|jpg|jpeg|svg)"},{"headers":{"Cache-Control":"public, max-age=31536000, immutable"},"glob":"**/*.@(js|css)"},{"headers":{"Cache-Control":"public, max-age=0, must-revalidate"},"glob":"**/*.@(html|xml|txt)"}]},"labels":{"deployment-tool":"cli-firebase"},"createTime":"2026-11-29T18:24:07.443462Z","createUser":{"email":"stevemacharia356@gmail.com"},"finalizeTime":"2026-11-29T18:24:13.487794Z","finalizeUser":{"email":"stevemacharia356@gmail.com"}}
+[debug] [2026-11-29T18:24:13.860Z] [hosting] finalized version for directory-engine-7a41f:[object Object]
+[info] +  hosting[directory-engine-7a41f]: version finalized 
+[info] i  hosting[directory-engine-7a41f]: releasing new version... 
+[debug] [2026-11-29T18:24:13.865Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:13.866Z] Checked if tokens are valid: true, expires at: 1795980241215
+[debug] [2026-11-29T18:24:13.867Z] >>> [apiv2][query] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/channels/live/releases versionName=projects%2F411515509449%2Fsites%2Fdirectory-engine-7a41f%2Fversions%2F2a3d6f4ec9a811ca
+[debug] [2026-11-29T18:24:13.871Z] >>> [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/channels/live/releases {}
+[debug] [2026-11-29T18:24:16.066Z] <<< [apiv2][status] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/channels/live/releases 200
+[debug] [2026-11-29T18:24:16.067Z] <<< [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/directory-engine-7a41f/channels/live/releases {"name":"projects/411515509449/sites/directory-engine-7a41f/channels/live/releases/1795976654727000","version":{"name":"projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca","status":"FINALIZED","config":{"headers":[{"headers":{"Cache-Control":"public, max-age=31536000, immutable"},"glob":"**/*.@(webp|avif|png|jpg|jpeg|svg)"},{"headers":{"Cache-Control":"public, max-age=31536000, immutable"},"glob":"**/*.@(js|css)"},{"headers":{"Cache-Control":"public, max-age=0, must-revalidate"},"glob":"**/*.@(html|xml|txt)"}]},"labels":{"deployment-tool":"cli-firebase"},"createTime":"2026-11-29T18:24:07.443462Z","createUser":{"email":"stevemacharia356@gmail.com","imageUrl":"https://lh3.googleusercontent.com/a/ACg8ocIQa6LsjrUAEEavIBbCwTWjRfb81Owalo4KwoM95ycDfL0ZcD_e"},"finalizeTime":"2026-11-29T18:24:13.487794Z","finalizeUser":{"email":"stevemacharia356@gmail.com","imageUrl":"https://lh3.googleusercontent.com/a/ACg8ocIQa6LsjrUAEEavIBbCwTWjRfb81Owalo4KwoM95ycDfL0ZcD_e"}},"type":"DEPLOY","releaseTime":"2026-11-29T18:24:14.727Z","releaseUser":{"email":"stevemacharia356@gmail.com","imageUrl":"https://lh3.googleusercontent.com/a/ACg8ocIQa6LsjrUAEEavIBbCwTWjRfb81Owalo4KwoM95ycDfL0ZcD_e"}}
+[debug] [2026-11-29T18:24:16.071Z] [hosting] release: {"name":"projects/411515509449/sites/directory-engine-7a41f/channels/live/releases/1795976654727000","version":{"name":"projects/411515509449/sites/directory-engine-7a41f/versions/2a3d6f4ec9a811ca","status":"FINALIZED","config":{"headers":[{"headers":{"Cache-Control":"public, max-age=31536000, immutable"},"glob":"**/*.@(webp|avif|png|jpg|jpeg|svg)"},{"headers":{"Cache-Control":"public, max-age=31536000, immutable"},"glob":"**/*.@(js|css)"},{"headers":{"Cache-Control":"public, max-age=0, must-revalidate"},"glob":"**/*.@(html|xml|txt)"}]},"labels":{"deployment-tool":"cli-firebase"},"createTime":"2026-11-29T18:24:07.443462Z","createUser":{"email":"stevemacharia356@gmail.com","imageUrl":"https://lh3.googleusercontent.com/a/ACg8ocIQa6LsjrUAEEavIBbCwTWjRfb81Owalo4KwoM95ycDfL0ZcD_e"},"finalizeTime":"2026-11-29T18:24:13.487794Z","finalizeUser":{"email":"stevemacharia356@gmail.com","imageUrl":"https://lh3.googleusercontent.com/a/ACg8ocIQa6LsjrUAEEavIBbCwTWjRfb81Owalo4KwoM95ycDfL0ZcD_e"}},"type":"DEPLOY","releaseTime":"2026-11-29T18:24:14.727Z","releaseUser":{"email":"stevemacharia356@gmail.com","imageUrl":"https://lh3.googleusercontent.com/a/ACg8ocIQa6LsjrUAEEavIBbCwTWjRfb81Owalo4KwoM95ycDfL0ZcD_e"}}
+[info] +  hosting[directory-engine-7a41f]: release complete 
+[info] 
+[info] +  Deploy complete! 
+[info] 
+[info] Project Console: https://console.firebase.google.com/project/directory-engine-7a41f/overview
+[info] Hosting URL: https://directory-engine-7a41f.web.app
