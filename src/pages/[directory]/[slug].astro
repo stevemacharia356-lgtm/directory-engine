@@ -162,8 +162,14 @@ function formatLabel(str: string) {
               </h1>
               
               {!isClaimed && (
-                <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:0.75rem; border-radius:8px; font-size:0.9rem; margin-bottom:1rem;">
-                  <strong>Notice:</strong> This page was created by Kedirectory and is awaiting claim by the business owner. If you are the owner, please contact us to claim this listing.
+                <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:1rem; border-radius:8px; font-size:0.95rem; margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+                  <span><strong>Notice:</strong> This page is unclaimed. If you are the owner, claim it now to manage your business details.</span>
+                  <a 
+                    href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} 
+                    style="background:#f59e0b; color:white; padding:0.6rem 1.2rem; border-radius:6px; font-weight:600; text-decoration:none; white-space:nowrap;"
+                  >
+                    Claim this business →
+                  </a>
                 </div>
               )}
               
@@ -492,6 +498,7 @@ function formatLabel(str: string) {
   <ChatWidget 
     mode="listing" 
     listingData={listing} 
+    data-directory={directoryData.directory}
     businessName={listing.name} 
   />
 
