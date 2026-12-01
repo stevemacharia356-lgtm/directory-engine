@@ -1,4 +1,4 @@
-# KNOWLEDGE.md — KEDIRECTORY ENGINE V2.0 (COMPLETE)
+# KNOWLEDGE.md — KEDIRECTORY ENGINE V2.1 (COMPLETE)
 
 ## PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -9,7 +9,7 @@ Astro SSG + Firestore Admin SDK + Firebase Hosting + GitHub Actions + Cloudflare
 ## LIVE DOMAIN
 kedirectory.co.ke
 Dashboard: admin-dashboard-dc821.web.app
-Owner Dashboard: owners.kedirectory.co.ke (NEW)
+Owner Dashboard: owners.kedirectory.co.ke
 Google Search Console: verified
 Bing Webmaster Tools: verified
 
@@ -50,6 +50,11 @@ Now supports ANY niche via dynamic Gemini fields and layout from dashboard.
 - **Memory:** The last 5 messages are sent to the backend (`chatHistory`).
 - **The Director Rule (Monetization Ready):** In the Directory mode, if a user asks for contacts, it lists ONLY the first 3 (Premium slots) and provides a clickable link to "View Full Directory".
 
+## CLAIM & TRIAL WORKFLOW (V2.1 - COMPLETE)
+- **Unclaimed Listings:** If `ownerUid` is null, the engine displays an orange "Unclaimed" badge and a prominent orange "Claim this business →" button linking to `owners.kedirectory.co.ke/claim.html?dir=...&id=...`.
+- **Claimed Listings:** If `ownerUid` is present, the engine displays a blue verified checkmark. The "Claim" button is hidden.
+- **Action Locking:** For unclaimed listings, the Call, WhatsApp, Map, and Gallery are visually locked with a "Contact for Claimed Businesses" CTA. Once claimed, they unlock.
+
 ## DYNAMIC FOOTER (V1.6)
 - **Listing & Business Pages:** Shows the specific business's phone number and WhatsApp.
 - **Directory & Home Pages:** Shows a "Kedirectory Helpline" button.
@@ -63,13 +68,6 @@ The engine will **HIDE** any field if its value is:
 - `false` (Boolean), `null` or empty string
 - `"Other"`, `"Other County"`, `"N/A"`
 - Empty arrays
-
-## CLAIM & TRIAL WORKFLOW (V2.0 - NEW)
-- **Unclaimed Listings:** If `ownerUid` is null, the engine displays an orange "Unclaimed" badge and a prominent "Claim this business" button linking to `owners.kedirectory.co.ke/claim.html`.
-- **Claimed Listings:** If `ownerUid` is present, the engine displays a blue verified checkmark.
-- **Action Locking:** The Engine checks the trial status. 
-  - If within trial (14 days): Phone, WhatsApp, Map, and Photos are unlocked.
-  - If trial expired: Phone, WhatsApp, Map, and Photos are visually locked with a "Contact via Kedirectory" CTA.
 
 ## VISUAL REFRESH (V1.5 - V1.9)
 - Modern card design: white cards, box-shadow, 12px border-radius
