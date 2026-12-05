@@ -173,13 +173,20 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
       data.globalFaqs = [];
     }
 
-    const knownNiches = ['guesthouse', 'hotel', 'apartment', 'school', 'health'];
-    if (!knownNiches.includes(data.nicheSlug)) {
-      const result = await getNicheFieldDefs(data.nicheSlug);
-      if (result) {
-        data.nicheFieldDefs = result.fields;
-        data.nicheLayout = result.layout;
-      }
+    // ============================================
+    // UNIFIED NICHE LOADING (V2.3)
+    // ============================================
+    // REMOVED: the `knownNiches` blacklist that skipped the original 5 niches
+    // (guesthouse, hotel, apartment, school, health). It forced them onto
+    // `defaultLayout` with legacy keys (rooms/checkIn/amenities), so once their
+    // data moved to Firestore-driven field names nothing matched and every
+    // section was hidden. ALL niches now load fields + layout from Firestore.
+    const result = await getNicheFieldDefs(data.nicheSlug);
+    if (result) {
+      data.nicheFieldDefs = result.fields;
+      data.nicheLayout = result.layout;
+    } else {
+      console.warn(`No nicheFields/${data.nicheSlug} document — ${directory} will use defaultLayout.`);
     }
     
     return data;
@@ -211,7 +218,11 @@ export function formatPrice(numeric: number, suffix: string): string {
 
 export async function getAllBusinessSlugs(): Promise<string[]> {
   try {
-    const snapshot = await db.collection('businesses').where('status', '==', 'published').select('name').get();
+    const snapshot = await db.collection('businesses')
+      .where('status', '==', 'published')
+      .select('name')
+      .get();
+    
     return snapshot.docs.map(doc => doc.id);
   } catch (error) {
     console.error('Failed to fetch business slugs:', error);
@@ -223,13 +234,17 @@ export async function getBusinessData(business: string): Promise<BusinessData | 
   try {
     const doc = await db.collection('businesses').doc(business).get();
     if (!doc.exists) return null;
+    
     const data = doc.data() as BusinessData;
     if (!data || !data.name) return null;
+    
     if (data.status !== 'published') return null;
+    
     if (data.blog?.body) {
       const rawHtml = marked.parse(data.blog.body) as string;
       data.blog.bodyHtml = sanitizeHtml(rawHtml);
     }
+    
     return data;
   } catch (error) {
     console.warn(`Failed to fetch business ${business}, skipping.`, error);
