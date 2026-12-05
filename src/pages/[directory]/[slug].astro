@@ -246,7 +246,12 @@ function formatLabel(str: string) {
 
       // 4. DECISION FACTS
       if (section.section === 'decision_facts') {
-        const fields = section.fields || [];
+        let fields = section.fields || [];
+        // ROBUST FALLBACK: If AI layout returned empty fields, render all available niche data
+        if (fields.length === 0 && niche) {
+          fields = Object.keys(niche);
+        }
+
         const validFields = fields.filter((f: string) => {
           const v = niche?.[f];
           return v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && !(Array.isArray(v) && v.length === 0);
@@ -272,35 +277,30 @@ function formatLabel(str: string) {
 
       // 5. DETAILS TABLE
       if (section.section === 'details_table') {
-        const fields = section.fields || [];
+        let fields = section.fields || [];
+        // ROBUST FALLBACK: If AI layout returned empty fields, render all available niche data
+        if (fields.length === 0 && niche) {
+          fields = Object.keys(niche);
+        }
+
         const validFields = fields.filter((f: string) => {
           const v = niche?.[f];
           return v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && !(Array.isArray(v) && v.length === 0);
         });
 
-        const isLegacy = directoryData.nicheSlug === 'guesthouse' || directoryData.nicheSlug === 'hotel';
-        if (isLegacy && niche?.rooms == null && validFields.length === 0) return null;
-        if (!isLegacy && validFields.length === 0) return null;
+        if (validFields.length === 0) return null;
 
         return (
           <section id="details_table" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
             <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">Details</h2>
             <div style="margin-top:0.5rem;">
-              {niche?.rooms != null && <p style="margin:0.35rem 0;"><strong>Rooms:</strong> {niche.rooms}</p>}
-              {niche?.checkIn && <p style="margin:0.35rem 0;"><strong>Check-in:</strong> {niche.checkIn}</p>}
-              {niche?.checkOut && <p style="margin:0.35rem 0;"><strong>Check-out:</strong> {niche.checkOut}</p>}
-              {niche?.starRating && <p style="margin:0.35rem 0;"><strong>Star Rating:</strong> {niche.starRating} ⭐</p>}
-              {niche?.apartmentType && <p style="margin:0.35rem 0;"><strong>Type:</strong> {niche.apartmentType}</p>}
-              {niche?.schoolType && <p style="margin:0.35rem 0;"><strong>School Type:</strong> {niche.schoolType}</p>}
-              {niche?.curriculum && <p style="margin:0.35rem 0;"><strong>Curriculum:</strong> {niche.curriculum}</p>}
-              {niche?.facilityType && <p style="margin:0.35rem 0;"><strong>Facility Type:</strong> {niche.facilityType}</p>}
-              {niche?.visitingHours && <p style="margin:0.35rem 0;"><strong>Visiting Hours:</strong> {niche.visitingHours}</p>}
-              {niche?.insuranceAccepted && <p style="margin:0.35rem 0;"><strong>Insurance:</strong> {niche.insuranceAccepted}</p>}
-              
               {validFields.map((fieldKey: string) => {
                 const value = niche[fieldKey];
-                if (Array.isArray(value)) return null;
                 const displayLabel = formatLabel(fieldKey);
+                // FIX: Render arrays as comma-separated lists instead of hiding them
+                if (Array.isArray(value)) {
+                  return <p style="margin:0.35rem 0;"><strong>{displayLabel}:</strong> {value.join(', ')}</p>;
+                }
                 return <p style="margin:0.35rem 0;"><strong>{displayLabel}:</strong> {value}</p>;
               })}
             </div>
