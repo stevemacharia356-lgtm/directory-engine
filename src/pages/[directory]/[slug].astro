@@ -114,6 +114,16 @@ function formatLabel(str: string) {
   const result = str.replace(/([A-Z])/g, ' $1');
   return result.charAt(0).toUpperCase() + result.slice(1);
 }
+
+// VALUE GUARD (V2.3): hides 0, empty strings, booleans, empty arrays, null/undefined
+function hasValue(v: any): boolean {
+  if (v === undefined || v === null) return false;
+  if (typeof v === 'boolean') return false;
+  if (v === '') return false;
+  if (v === 0) return false;
+  if (Array.isArray(v) && v.length === 0) return false;
+  return true;
+}
 ---
 
 <BaseLayout
@@ -246,16 +256,13 @@ function formatLabel(str: string) {
 
       // 4. DECISION FACTS
       if (section.section === 'decision_facts') {
-        let fields = section.fields || [];
-        // ROBUST FALLBACK: If AI layout returned empty fields, render all available niche data
-        if (fields.length === 0 && niche) {
-          fields = Object.keys(niche);
-        }
+        const fields = section.fields || [];
+        let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
 
-        const validFields = fields.filter((f: string) => {
-          const v = niche?.[f];
-          return v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && !(Array.isArray(v) && v.length === 0);
-        });
+        // BULLETPROOF: if layout matched nothing but data exists, show all data
+        if (validFields.length === 0 && niche) {
+          validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
+        }
 
         if (validFields.length === 0) return null;
 
@@ -277,16 +284,13 @@ function formatLabel(str: string) {
 
       // 5. DETAILS TABLE
       if (section.section === 'details_table') {
-        let fields = section.fields || [];
-        // ROBUST FALLBACK: If AI layout returned empty fields, render all available niche data
-        if (fields.length === 0 && niche) {
-          fields = Object.keys(niche);
-        }
+        const fields = section.fields || [];
+        let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
 
-        const validFields = fields.filter((f: string) => {
-          const v = niche?.[f];
-          return v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && !(Array.isArray(v) && v.length === 0);
-        });
+        // BULLETPROOF: if layout matched nothing but data exists, show all data
+        if (validFields.length === 0 && niche) {
+          validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
+        }
 
         if (validFields.length === 0) return null;
 
@@ -297,7 +301,6 @@ function formatLabel(str: string) {
               {validFields.map((fieldKey: string) => {
                 const value = niche[fieldKey];
                 const displayLabel = formatLabel(fieldKey);
-                // FIX: Render arrays as comma-separated lists instead of hiding them
                 if (Array.isArray(value)) {
                   return <p style="margin:0.35rem 0;"><strong>{displayLabel}:</strong> {value.join(', ')}</p>;
                 }
