@@ -60,6 +60,21 @@ const gallery = listing.gallery || [];
 const coords = (listing as any).coordinates || null;
 const hasCoords = !!(coords && typeof coords.lat === 'number' && typeof coords.lng === 'number' && isFinite(coords.lat) && isFinite(coords.lng));
 
+// ============================================
+// STANDING DERIVATION (V2.4 — Model C, build-time)
+// ============================================
+// actionsLocked === true  -> force-locked (admin)
+// actionsLocked === false -> force-unlocked (paid / renewed)
+// actionsLocked null/absent -> the trial date decides
+// Only a CLAIMED listing can be gated. Unclaimed pages are permanently fully open.
+const rawLock = (listing as any).actionsLocked;
+const trialEndRaw = (listing as any).trialEndsAt;
+const trialEndMs = trialEndRaw ? new Date(trialEndRaw).getTime() : NaN;
+const trialExpired = isFinite(trialEndMs) && Date.now() > trialEndMs;
+const isGated = isClaimed && (
+  rawLock === true || ((rawLock === null || rawLock === undefined) && trialExpired)
+);
+
 const sameNiche = relatedData?.sameNiche || [];
 const sameLocation = relatedData?.sameLocation || [];
 const siblingListings = otherListings || [];
@@ -212,18 +227,17 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 2. PRIMARY ACTIONS — INVERSION (V2.4): always live for every visitor.
-      // Claim-state no longer hides contact. (Unpaid click-gates arrive in Brick 1b.)
+      // 2. PRIMARY ACTIONS — always rendered; gated only when standing is unpaid.
       if (section.section === 'primary_actions') {
         return (
           <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0;">
-            <PhoneButton phone={listing.phone} display={listing.phoneDisplay} />
-            <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} />
+            <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
+            <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
           </div>
         );
       }
 
-      // 3. PHOTOS — INVERSION (V2.4): real gallery for everyone when photos exist.
+      // 3. PHOTOS — gallery is never gated.
       if (section.section === 'photos') {
         if (gallery.length === 0) return null;
         return (
@@ -304,13 +318,13 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 6. LOCATION — INVERSION (V2.4): real map for everyone when a valid pin exists.
+      // 6. LOCATION
       if (section.section === 'location') {
         return (
           <div id="location" style="margin:0.75rem 0;">
             <WrittenDirections directions={listing.directions} />
             {hasCoords ? (
-              <MapFacade lat={coords.lat} lng={coords.lng} name={listing.name} />
+              <MapFacade lat={coords.lat} lng={coords.lng} name={listing.name} gated={isGated} />
             ) : (
               <div style="margin-top:0.75rem; padding:1rem; background:#f8f8f8; border-radius:10px; text-align:center;">
                 <p style="margin:0; font-weight:600;">🗺️ Map pin not yet set for this business.</p>
@@ -417,6 +431,26 @@ function hasValue(v: any): boolean {
       <button id="lightboxNext" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
     </div>
 
+    {/* TERMINAL CONTACT GATE (V2.4) — rendered ONLY on unpaid/locked claimed listings.
+        No "proceed" button: the tap is stopped. Markup keeps the real href for SEO. */}
+    {isGated && (
+      <div id="gateModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10001; align-items:center; justify-content:center; padding:1rem;">
+        <div style="background:white; padding:2rem; border-radius:12px; text-align:center; max-width:340px; width:100%; color:#333;">
+          <h3 style="margin-top:0; color:#0d1b2a;">Contact temporarily unavailable</h3>
+          <p style="font-size:0.92rem; color:#555; line-height:1.6; margin-bottom:1.25rem;">
+            This business's Kedirectory subscription has lapsed, so we can't connect you directly right now —
+            their details may be out of date. Our team can help you reach them.
+          </p>
+          <button id="gateHelpline" style="display:block; width:100%; background:#0066cc; color:white; border:none; padding:0.8rem; border-radius:6px; font-weight:bold; cursor:pointer; margin-bottom:0.75rem;">
+            📞 Contact Kedirectory
+          </button>
+          <button id="gateClose" style="background:none; border:none; color:#999; text-decoration:underline; cursor:pointer; font-size:0.85rem;">
+            Close
+          </button>
+        </div>
+      </div>
+    )}
+
     <script set:html={`
       const galleryPhotos = ${JSON.stringify(allPhotos)};
       let currentPhotoIndex = 0;
@@ -488,6 +522,43 @@ function hasValue(v: any): boolean {
         }
       });
     `} />
+
+    {isGated && (
+      <script>
+        // TERMINAL GATE (V2.4): intercept marked contact actions before navigation.
+        // Capture phase guarantees we run first and can cancel the default action.
+        document.addEventListener('click', function (e) {
+          const target = e.target.closest('[data-gated]');
+          if (!target) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const gate = document.getElementById('gateModal');
+          if (gate) gate.style.display = 'flex';
+        }, true);
+
+        (function () {
+          const gate = document.getElementById('gateModal');
+          const closeBtn = document.getElementById('gateClose');
+          const helpBtn = document.getElementById('gateHelpline');
+          if (!gate) return;
+
+          function hideGate() { gate.style.display = 'none'; }
+
+          if (closeBtn) closeBtn.addEventListener('click', hideGate);
+          gate.addEventListener('click', function (e) { if (e.target === gate) hideGate(); });
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && gate.style.display === 'flex') hideGate();
+          });
+
+          // Reuse the footer helpline so its base64 number protection stays intact.
+          if (helpBtn) helpBtn.addEventListener('click', function () {
+            hideGate();
+            const helpline = document.getElementById('helplineBtn');
+            if (helpline) helpline.click();
+          });
+        })();
+      </script>
+    )}
   </main>
 
   <ChatWidget 
@@ -502,5 +573,6 @@ function hasValue(v: any): boolean {
     phone={listing.phone}
     phoneDisplay={listing.phoneDisplay}
     whatsapp={listing.whatsapp}
+    gated={isGated}
   />
 </BaseLayout>
