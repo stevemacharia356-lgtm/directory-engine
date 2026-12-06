@@ -6,38 +6,17 @@ const serviceAccount = JSON.parse(fs.readFileSync('service-account.json', 'utf8'
 if (!getApps().length) initializeApp({ credential: cert(serviceAccount) });
 const db = getFirestore();
 
-async function restoreHyphen() {
-  const currentId = 'restaurant-grill-and-choma-zone-mpeketoni';
-  const targetId = '-restaurant-grill-and-choma-zone-mpeketoni';
-
-  console.log(`Checking current document: ${currentId}`);
-  const doc = await db.collection('directories').doc(currentId).get();
-
-  if (!doc.exists) {
-    console.log('❌ Document with clean ID not found. Maybe it is already hyphenated.');
-    return;
-  }
-
-  const data = doc.data();
-
-  // 1. Create the new document with the hyphenated ID
-  await db.collection('directories').doc(targetId).set({
-    ...data,
+async function fixInternalField() {
+  const targetId = 'dry-cleaning-services--mpeketoni-';
+  
+  console.log(`Updating internal 'directory' field for: ${targetId}`);
+  
+  await db.collection('directories').doc(targetId).update({
     directory: targetId
   });
-  console.log(`✅ Created new document with ID: ${targetId}`);
-
-  // 2. Verify
-  const verify = await db.collection('directories').doc(targetId).get();
-  if (!verify.exists) {
-    console.log('❌ Verification failed.');
-    return;
-  }
-
-  // 3. Delete the clean document
-  await db.collection('directories').doc(currentId).delete();
-  console.log(`✅ Deleted clean document: ${currentId}`);
-  console.log('\n🎉 SUCCESS! Now go to your Dashboard -> Build Status -> Publish All Changes.');
+  
+  console.log('✅ Internal field updated successfully!');
+  console.log('Now go to Dashboard -> Build Status -> Publish All Changes.');
 }
 
-restoreHyphen().catch(console.error);
+fixInternalField().catch(console.error);
