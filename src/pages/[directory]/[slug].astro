@@ -237,7 +237,8 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 3. PHOTOS — gallery is never gated.
+      // 3. PHOTOS — categories and thumbnails always open.
+      //    Only the FULL-SIZE view (lightbox) is gated on unpaid listings.
       if (section.section === 'photos') {
         if (gallery.length === 0) return null;
         return (
@@ -252,7 +253,7 @@ function hasValue(v: any): boolean {
                 </summary>
                 <div style="padding:0.75rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.5rem; background:#fff;">
                   {cat.photos.map((photo: any) => (
-                    <img src={photo.src} alt={photo.alt || cat.category} width="300" height="225" loading="lazy" class="gallery-photo" style="border-radius:8px; width:100%; object-fit:cover; cursor:pointer;" data-photo-src={photo.src} data-photo-alt={photo.alt || cat.category} />
+                    <img src={photo.src} alt={photo.alt || cat.category} width="300" height="225" loading="lazy" class="gallery-photo" data-gated={isGated ? '1' : undefined} style="border-radius:8px; width:100%; object-fit:cover; cursor:pointer;" data-photo-src={photo.src} data-photo-alt={photo.alt || cat.category} />
                   ))}
                 </div>
               </details>
@@ -431,13 +432,13 @@ function hasValue(v: any): boolean {
       <button id="lightboxNext" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
     </div>
 
-    {/* TERMINAL CONTACT GATE (V2.4) — rendered ONLY on unpaid/locked claimed listings.
-        No "proceed" button: the tap is stopped. Markup keeps the real href for SEO. */}
+    {/* TERMINAL GATE (V2.4) — rendered ONLY on unpaid/locked claimed listings.
+        Message adapts to what was tapped (contact vs photo). No "proceed" button. */}
     {isGated && (
       <div id="gateModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10001; align-items:center; justify-content:center; padding:1rem;">
         <div style="background:white; padding:2rem; border-radius:12px; text-align:center; max-width:340px; width:100%; color:#333;">
-          <h3 style="margin-top:0; color:#0d1b2a;">Contact temporarily unavailable</h3>
-          <p style="font-size:0.92rem; color:#555; line-height:1.6; margin-bottom:1.25rem;">
+          <h3 id="gateTitle" style="margin-top:0; color:#0d1b2a;">Contact temporarily unavailable</h3>
+          <p id="gateBody" style="font-size:0.92rem; color:#555; line-height:1.6; margin-bottom:1.25rem;">
             This business's Kedirectory subscription has lapsed, so we can't connect you directly right now —
             their details may be out of date. Our team can help you reach them.
           </p>
@@ -525,15 +526,32 @@ function hasValue(v: any): boolean {
 
     {isGated && (
       <script>
-        // TERMINAL GATE (V2.4): intercept marked contact actions before navigation.
+        // TERMINAL GATE (V2.4): intercept marked actions before navigation or lightbox.
         // Capture phase guarantees we run first and can cancel the default action.
         document.addEventListener('click', function (e) {
           const target = e.target.closest('[data-gated]');
           if (!target) return;
           e.preventDefault();
           e.stopPropagation();
+
           const gate = document.getElementById('gateModal');
-          if (gate) gate.style.display = 'flex';
+          if (!gate) return;
+
+          const title = document.getElementById('gateTitle');
+          const body = document.getElementById('gateBody');
+          const isPhoto = target.classList.contains('gallery-photo');
+
+          if (title && body) {
+            if (isPhoto) {
+              title.textContent = 'Full photo unavailable';
+              body.textContent = "This business's Kedirectory subscription has lapsed, so full-size photos can't be viewed right now. You can still see the previews above — our team can help you get more.";
+            } else {
+              title.textContent = 'Contact temporarily unavailable';
+              body.textContent = "This business's Kedirectory subscription has lapsed, so we can't connect you directly right now — their details may be out of date. Our team can help you reach them.";
+            }
+          }
+
+          gate.style.display = 'flex';
         }, true);
 
         (function () {
