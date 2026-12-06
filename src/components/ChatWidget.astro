@@ -5,9 +5,10 @@ export interface Props {
   directoryData?: any;
   businessName?: string;
   relatedDirectories?: any[];
+  gated?: boolean;
 }
 
-const { mode, listingData, directoryData, businessName, relatedDirectories } = Astro.props;
+const { mode, listingData, directoryData, businessName, relatedDirectories, gated = false } = Astro.props;
 const title = businessName || (directoryData ? directoryData.locationDisplay : 'Kedirectory');
 ---
 
@@ -108,7 +109,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   }
 </style>
 
-<script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories }}>
+<script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories, gated }}>
   const toggle = document.getElementById('chatToggle');
   const windowEl = document.getElementById('chatWindow');
   const closeBtn = document.getElementById('chatClose');
@@ -194,6 +195,16 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       windowEl.style.display = 'flex';
     }
 
+    // CAP (V2.4): gated listings get 3 answered questions, then stop. Counted
+    // from persisted history, so it survives reloads inside the 3-hour window.
+    if (gated && mode === 'listing') {
+      const answered = chatHistory.filter(m => m.role === 'user').length;
+      if (answered >= 3) {
+        addMessageToDOM("You've reached the free question limit for this listing. Its Kedirectory subscription has lapsed, so for anything more — including reaching the business — please use the 📞 Kedirectory Helpline button at the bottom of the page.", 'bot');
+        return;
+      }
+    }
+
     // Add user message to history & DOM
     chatHistory.push({ role: 'user', text: question });
     saveHistory();
@@ -216,13 +227,17 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
           niche: listingData.niche || '',
           location: listingData.location || '',
           summary: listingData.summary || '',
-          phoneDisplay: listingData.phoneDisplay || listingData.phone || '',
-          phone: listingData.phone || '',
-          whatsapp: listingData.whatsapp || '',
           faqs: listingData.faqs || [],
           blog: listingData.blog || null,
           nicheSpecific: listingData.nicheSpecific || {}
         };
+        // STRIP (V2.4): gated listings never hand the model the phone/WhatsApp,
+        // so it physically cannot leak them.
+        if (!gated) {
+          contextData.phoneDisplay = listingData.phoneDisplay || listingData.phone || '';
+          contextData.phone = listingData.phone || '';
+          contextData.whatsapp = listingData.whatsapp || '';
+        }
       } else if (mode === 'directory' && directoryData) {
         contextData = {
           directory: directoryData.directory,
