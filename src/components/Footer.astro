@@ -4,9 +4,10 @@ export interface Props {
   phone?: string;
   phoneDisplay?: string;
   whatsapp?: string;
+  gated?: boolean;
 }
 
-const { businessName, phone, phoneDisplay, whatsapp } = Astro.props;
+const { businessName, phone, phoneDisplay, whatsapp, gated = false } = Astro.props;
 
 const isBusiness = businessName && (phone || whatsapp);
 ---
@@ -25,9 +26,11 @@ const isBusiness = businessName && (phone || whatsapp);
   {isBusiness && (
     <p style="font-size:0.85rem; margin-bottom:0.5rem;">
       <span style="color:#999;">Contact {businessName}:</span><br/>
-      <a href={`tel:${phone}`} style="color:#4da6ff; text-decoration:none; font-weight:bold; margin-right:1rem;">📞 {phoneDisplay || phone}</a>
+      {phone && (
+        <a href={`tel:${phone}`} data-gated={gated ? '1' : undefined} style="color:#4da6ff; text-decoration:none; font-weight:bold; margin-right:1rem;">📞 {phoneDisplay || phone}</a>
+      )}
       {whatsapp && (
-        <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Hello ' + businessName + ', I found you on Kedirectory.')}`} target="_blank" rel="noopener" style="color:#25D366; text-decoration:none; font-weight:bold;">💬 WhatsApp</a>
+        <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Hello ' + businessName + ', I found you on Kedirectory.')}`} data-gated={gated ? '1' : undefined} target="_blank" rel="noopener" style="color:#25D366; text-decoration:none; font-weight:bold;">💬 WhatsApp</a>
       )}
     </p>
   )}

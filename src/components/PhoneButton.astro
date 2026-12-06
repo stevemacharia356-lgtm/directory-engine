@@ -1,16 +1,23 @@
 ---
-interface Props {
+export interface Props {
   phone: string;
   display: string;
+  gated?: boolean;
 }
 
-const { phone, display } = Astro.props;
+const { phone, display, gated = false } = Astro.props;
+// GUARD (V2.4): never render tel:undefined
+const hasPhone = typeof phone === 'string' && phone.trim() !== '';
 ---
 
-<a 
-  href={`tel:${phone}`} 
-  style="display:inline-block; background:#28a745; color:white; padding:0.75rem 1.5rem; border-radius:4px; text-decoration:none; font-weight:bold; min-width:150px; text-align:center;"
-  rel="nofollow"
->
-  📞 Call
-</a>
+{hasPhone && (
+  <a 
+    href={`tel:${phone}`} 
+    data-gated={gated ? '1' : undefined}
+    title={`Call ${display || phone}`}
+    style="display:inline-block; background:#28a745; color:white; padding:0.75rem 1.5rem; border-radius:4px; text-decoration:none; font-weight:bold; min-width:150px; text-align:center;"
+    rel="nofollow"
+  >
+    📞 Call
+  </a>
+)}
