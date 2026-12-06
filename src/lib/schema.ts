@@ -1,51 +1,67 @@
 import type { DirectoryData, Listing } from './firestore';
 import { getDirectoryConfig } from './registry';
 
+// GEO GUARD (V2.4): a listing without a valid pin must never crash the build.
+// Returns a schema.org GeoCoordinates object, or null when unusable.
+function validCoordinates(listing: Listing) {
+  const c: any = (listing as any).coordinates;
+  if (!c || typeof c.lat !== 'number' || typeof c.lng !== 'number') return null;
+  if (!isFinite(c.lat) || !isFinite(c.lng)) return null;
+  if (c.lat < -90 || c.lat > 90 || c.lng < -180 || c.lng > 180) return null;
+  return {
+    '@type': 'GeoCoordinates',
+    latitude: c.lat,
+    longitude: c.lng
+  };
+}
+
+// PRICE GUARD (V2.4): never emit "KSh undefined" into JSON-LD.
+function priceRangeBlock(listing: Listing) {
+  const p: any = (listing as any).priceNumeric;
+  if (typeof p !== 'number' || !isFinite(p) || p <= 0) return {};
+  return { priceRange: `KSh ${p}` };
+}
+
 export function generateLocalBusinessSchema(listing: Listing, directory: string) {
+  const geo = validCoordinates(listing);
   return {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: listing.name,
     description: listing.summary,
     image: listing.thumbnail,
-    priceRange: `KSh ${listing.priceNumeric}`,
+    ...priceRangeBlock(listing),
     telephone: listing.phone,
     address: {
       '@type': 'PostalAddress',
       addressLocality: directory.split('-').slice(1).join(' '),
       addressCountry: 'KE'
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: listing.coordinates.lat,
-      longitude: listing.coordinates.lng
-    }
+    ...(geo ? { geo } : {})
   };
 }
 
 export function generateHotelSchema(listing: Listing, directory: string) {
+  const geo = validCoordinates(listing);
   return {
     '@context': 'https://schema.org',
     '@type': 'Hotel',
     name: listing.name,
     description: listing.summary,
     image: listing.thumbnail,
-    priceRange: `KSh ${listing.priceNumeric}`,
+    ...priceRangeBlock(listing),
     telephone: listing.phone,
     address: {
       '@type': 'PostalAddress',
       addressLocality: directory.split('-').slice(1).join(' '),
       addressCountry: 'KE'
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: listing.coordinates.lat,
-      longitude: listing.coordinates.lng
-    }
+    ...(geo ? { geo } : {})
   };
 }
 
 export function generateApartmentSchema(listing: Listing, directory: string) {
+  const geo = validCoordinates(listing);
   return {
     '@context': 'https://schema.org',
     '@type': 'ApartmentComplex',
@@ -58,15 +74,12 @@ export function generateApartmentSchema(listing: Listing, directory: string) {
       addressLocality: directory.split('-').slice(1).join(' '),
       addressCountry: 'KE'
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: listing.coordinates.lat,
-      longitude: listing.coordinates.lng
-    }
+    ...(geo ? { geo } : {})
   };
 }
 
 export function generateSchoolSchema(listing: Listing, directory: string) {
+  const geo = validCoordinates(listing);
   return {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
@@ -79,15 +92,12 @@ export function generateSchoolSchema(listing: Listing, directory: string) {
       addressLocality: directory.split('-').slice(1).join(' '),
       addressCountry: 'KE'
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: listing.coordinates.lat,
-      longitude: listing.coordinates.lng
-    }
+    ...(geo ? { geo } : {})
   };
 }
 
 export function generateMedicalSchema(listing: Listing, directory: string) {
+  const geo = validCoordinates(listing);
   return {
     '@context': 'https://schema.org',
     '@type': 'MedicalOrganization',
@@ -100,11 +110,7 @@ export function generateMedicalSchema(listing: Listing, directory: string) {
       addressLocality: directory.split('-').slice(1).join(' '),
       addressCountry: 'KE'
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: listing.coordinates.lat,
-      longitude: listing.coordinates.lng
-    }
+    ...(geo ? { geo } : {})
   };
 }
 
