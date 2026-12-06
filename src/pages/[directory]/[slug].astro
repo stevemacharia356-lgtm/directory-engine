@@ -255,13 +255,14 @@ function hasValue(v: any): boolean {
       }
 
       // 4. DECISION FACTS
-      // CHIPS ONLY WHEN THE LAYOUT GENUINELY MATCHES (V2.3).
-      // No all-keys fallback here: that fallback is what duplicated custom-niche
-      // data (chips + table showing the same values). If the layout doesn't match
-      // the data, we render NOTHING here and let details_table show it once.
       if (section.section === 'decision_facts') {
         const fields = section.fields || [];
-        const validFields = fields.filter((f: string) => hasValue(niche?.[f]));
+        let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
+
+        // BULLETPROOF: if layout matched nothing but data exists, show all data
+        if (validFields.length === 0 && niche) {
+          validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
+        }
 
         if (validFields.length === 0) return null;
 
@@ -286,8 +287,7 @@ function hasValue(v: any): boolean {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
 
-        // BULLETPROOF (details-only): if layout matched nothing but data exists,
-        // show ALL data here exactly once.
+        // BULLETPROOF: if layout matched nothing but data exists, show all data
         if (validFields.length === 0 && niche) {
           validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
         }
