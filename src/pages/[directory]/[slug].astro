@@ -56,6 +56,10 @@ const niche = listing.nicheSpecific as any;
 const isClaimed = listing.verified === true;
 const gallery = listing.gallery || [];
 
+// COORDINATES GUARD (V2.4): a listing without a valid pin must never crash the build.
+const coords = (listing as any).coordinates || null;
+const hasCoords = !!(coords && typeof coords.lat === 'number' && typeof coords.lng === 'number' && isFinite(coords.lat) && isFinite(coords.lng));
+
 const sameNiche = relatedData?.sameNiche || [];
 const sameLocation = relatedData?.sameLocation || [];
 const siblingListings = otherListings || [];
@@ -208,26 +212,21 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 2. PRIMARY ACTIONS
+      // 2. PRIMARY ACTIONS — INVERSION (V2.4): always live for every visitor.
+      // Claim-state no longer hides contact. (Unpaid click-gates arrive in Brick 1b.)
       if (section.section === 'primary_actions') {
-        return isClaimed ? (
+        return (
           <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0;">
             <PhoneButton phone={listing.phone} display={listing.phoneDisplay} />
             <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} />
           </div>
-        ) : (
-          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0; position:relative; opacity:0.6;">
-            <span style="background:#28a745; color:white; padding:0.75rem 1.5rem; border-radius:4px; font-weight:bold; min-width:150px; text-align:center; pointer-events:none;">📞 Call</span>
-            <span style="background:#25D366; color:white; padding:0.75rem 1.5rem; border-radius:4px; font-weight:bold; min-width:150px; text-align:center; pointer-events:none;">💬 WhatsApp</span>
-            <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:#333; color:white; padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; font-weight:600;">🔒 Contact for Claimed Businesses</span>
-          </div>
         );
       }
 
-      // 3. PHOTOS
+      // 3. PHOTOS — INVERSION (V2.4): real gallery for everyone when photos exist.
       if (section.section === 'photos') {
         if (gallery.length === 0) return null;
-        return isClaimed ? (
+        return (
           <section id="photos" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
             <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">📸 Photo Gallery</h2>
             <p style="color:#666; font-size:0.9rem; margin:0.5rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
@@ -244,12 +243,6 @@ function hasValue(v: any): boolean {
                 </div>
               </details>
             ))}
-          </section>
-        ) : (
-          <section id="photos" style="background:#f8f8f8; padding:1.25rem; border-radius:12px; margin:0.75rem 0; text-align:center; position:relative; opacity:0.6;">
-            <h2 style="margin-top:0; font-size:1.3rem;">📸 Photo Gallery</h2>
-            <p style="margin:0.5rem 0;">More photos available for Claimed Businesses</p>
-            <span style="display:inline-block; background:#333; color:white; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.8rem;">🔒 Locked</span>
           </section>
         );
       }
@@ -311,17 +304,16 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 6. LOCATION
+      // 6. LOCATION — INVERSION (V2.4): real map for everyone when a valid pin exists.
       if (section.section === 'location') {
         return (
           <div id="location" style="margin:0.75rem 0;">
             <WrittenDirections directions={listing.directions} />
-            {isClaimed ? (
-              <MapFacade lat={listing.coordinates.lat} lng={listing.coordinates.lng} name={listing.name} />
+            {hasCoords ? (
+              <MapFacade lat={coords.lat} lng={coords.lng} name={listing.name} />
             ) : (
-              <div style="margin-top:0.75rem; padding:1rem; background:#f8f8f8; border-radius:10px; text-align:center; position:relative; opacity:0.6;">
-                <p style="margin:0; font-weight:600;">🗺️ Map available for Claimed Businesses</p>
-                <span style="display:inline-block; margin-top:0.5rem; background:#333; color:white; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.8rem;">🔒 Locked</span>
+              <div style="margin-top:0.75rem; padding:1rem; background:#f8f8f8; border-radius:10px; text-align:center;">
+                <p style="margin:0; font-weight:600;">🗺️ Map pin not yet set for this business.</p>
               </div>
             )}
           </div>
