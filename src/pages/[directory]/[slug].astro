@@ -61,18 +61,25 @@ const coords = (listing as any).coordinates || null;
 const hasCoords = !!(coords && typeof coords.lat === 'number' && typeof coords.lng === 'number' && isFinite(coords.lat) && isFinite(coords.lng));
 
 // ============================================
-// STANDING DERIVATION (V2.4 — Model C, build-time)
+// STANDING DERIVATION (V2.4 + Phase A — build-time)
 // ============================================
 // actionsLocked === true  -> force-locked (admin)
-// actionsLocked === false -> force-unlocked (paid / renewed)
+// actionsLocked === false -> unlocked unless actionsUnlockedUntil has expired
 // actionsLocked null/absent -> the trial date decides
 // Only a CLAIMED listing can be gated. Unclaimed pages are permanently fully open.
 const rawLock = (listing as any).actionsLocked;
 const trialEndRaw = (listing as any).trialEndsAt;
 const trialEndMs = trialEndRaw ? new Date(trialEndRaw).getTime() : NaN;
 const trialExpired = isFinite(trialEndMs) && Date.now() > trialEndMs;
+
+const unlockUntilRaw = (listing as any).actionsUnlockedUntil;
+const unlockUntilMs = unlockUntilRaw ? new Date(unlockUntilRaw).getTime() : NaN;
+const paidExpired = isFinite(unlockUntilMs) && Date.now() > unlockUntilMs;
+
 const isGated = isClaimed && (
-  rawLock === true || ((rawLock === null || rawLock === undefined) && trialExpired)
+  rawLock === true ||
+  (rawLock === false && paidExpired) ||
+  ((rawLock === null || rawLock === undefined) && trialExpired)
 );
 
 const sameNiche = relatedData?.sameNiche || [];
