@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.5.1 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.5.2 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -61,6 +61,10 @@ NICHES (UNLIMITED — DYNAMIC)
 Original 5: Guesthouse, Hotel, Apartment, School, Health.
 Now supports ANY niche via dynamic AI fields and layout from dashboard.
 
+DIRECTORY POSITION SORTING & PRICING PRIVACY (V2.5.2)
+`src/pages/[directory]/index.astro` sorts `listings` ascending by `directoryPosition` (preserving array order as tie-breaker when unset) for rendered cards, `tocSections`, `ItemList` JSON-LD schema, and directory `ChatWidget` context.
+`annualPriceKES` (owner subscription fee) is NEVER displayed on the public website; public cards retain Claimed/Unclaimed badges only.
+
 AI ASSISTANT CHAT WIDGET (V2.8.1)
 Feature: Floating chat widget on Listing, Directory, and Homepage.
 AI Engine: DeepSeek Primary, Gemini Fallback.
@@ -74,7 +78,7 @@ Gated listings (V2.8.1, verified 2026-12-07): `ChatWidget` takes a `gated` prop 
 - After 3 answered user questions (counted from persisted history, survives reload inside the 3-hour window), the 4th question is blocked client-side with a helpline instruction
 - VERIFIED WORKING on live gated New Joy Guesthouse page (2026-12-07): contact ask returns helpline instruction, 4th question blocks correctly
 
-CLAIM & TRIAL WORKFLOW (V2.4)
+CLAIM & TRIAL WORKFLOW (V2.4 / V2.5.2)
 Unclaimed Listings (`ownerUid: null`):
 Orange "Unclaimed" badge.
 Orange "Claim this business →" button linking to `owners.kedirectory.co.ke/claim.html?dir=...&id=...`.
@@ -82,12 +86,13 @@ Page is fully open — contact and photos are NOT gated for unclaimed listings; 
 Claimed Listings (`ownerUid` present):
 Blue verified checkmark.
 Claim button hidden.
-Standing (paid vs lapsed) decides gating via the STANDING GATE below.
-Trial fields written on claim approval: `trialStartedAt`, `trialEndsAt`, `actionsLocked`, `aiUpdateCount`, `aiUpdateResetAt`.
+Standing (paid vs trial vs lapsed) decides gating via the STANDING GATE below.
+Trial fields written on claim approval: `trialStartedAt`, `trialEndsAt`, `actionsLocked: null` (defers to trial date), `aiUpdateCount`, `aiUpdateResetAt`.
 
-STANDING GATE (V2.4) — build-time, in `[slug].astro`
-`isGated = verified && ( actionsLocked === true || (actionsLocked null/absent && trialEndsAt expired) )`.
-`actionsLocked === false` forces the page open (paid / renewed); null/absent defers to the trial date. Only a claimed listing can ever be gated.
+STANDING GATE (V2.4 / V2.5.2) — build-time, in `[slug].astro`
+`isGated = verified && ( actionsLocked === true || (actionsLocked === false && actionsUnlockedUntil expired) || (actionsLocked null/absent && trialEndsAt expired) )`.
+`actionsLocked === false` keeps the page open while `actionsUnlockedUntil` is in the future (or absent on a manual admin unlock); once `actionsUnlockedUntil` expires (1 year after payment approval), the page auto-gates again.
+`actionsLocked === null/absent` defers to `trialEndsAt`. Only a claimed listing can ever be gated.
 When gated: `PhoneButton`, `WhatsAppButton`, `MapFacade`, `Footer` receive `gated=true` → contact actions open the terminal modal ("Contact temporarily unavailable") instead of dialing/linking; gallery thumbnails stay visible but tapping one opens the terminal modal ("Full photo unavailable") instead of the lightbox; `ChatWidget` receives `gated=true`.
 When not gated: everything open — lightbox works, contact dials, full AI context.
 Terminal modal: capture-phase delegated click listener on `[data-gated]`; no "proceed" button; the helpline button reuses the footer's protected helpline.
@@ -149,8 +154,8 @@ src/components/WrittenDirections.astro — Text directions block
 src/components/PhoneButton.astro — Call button (gated-aware)
 src/components/WhatsAppButton.astro — WhatsApp button (gated-aware)
 src/pages/index.astro — Homepage with AI search bar
-src/pages/[directory]/index.astro — Directory page with AI-driven cards
-src/pages/[directory]/[slug].astro — Dynamic Listing page with Claim button + STANDING GATE (V2.4)
+src/pages/[directory]/index.astro — Directory page with AI-driven cards, sorted by `directoryPosition`
+src/pages/[directory]/[slug].astro — Dynamic Listing page with Claim button + STANDING GATE (V2.4 + `actionsUnlockedUntil` expiry)
 src/pages/business/[business].astro — Business page
 astro.config.mjs — site: kedirectory.co.ke
 firebase.json — Hosting config (no-cache HTML)
