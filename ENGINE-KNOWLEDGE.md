@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.4 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.5 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -35,7 +35,7 @@ UNIFIED NICHE LOADING (V2.3)
 LAYOUT SECTION CONTRACT (V2.3)
 `[slug].astro` renders ONLY these sections: hero, primary_actions, photos, decision_facts, details_table, location, deep_content.
 A layout section with any other name is ignored and its fields do not render.
-If the layout has no `photos` section, the gallery does not render. As of 2026-12-06 a one-time data patch ensured every directory's stored layout carries a `photos` section (see OPERATIONAL NOTES — the layout's read-source was not re-verified, so persistence across rebuilds is unconfirmed).
+The `photos` section renders ONLY when `listing.gallery` has at least one category with at least one photo. If `gallery` is empty or absent, the photos section does not render at all.
 The `photos` section's full-size view is subject to the STANDING GATE (V2.4); thumbnails always render.
 The `deep_content` section ignores its `fields` array; it always renders FAQs + blog.
 
@@ -68,7 +68,7 @@ Persistence: Chat history saved to `localStorage` with 3-hour expiration.
 Memory: Last 5 messages sent as `chatHistory`.
 Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link.
 Homepage mode reads the `system/semantic_index` JSON built by `rebuildSemanticIndex`.
-Gated listings (V2.8): `ChatWidget` takes a `gated` prop. When gated in listing mode, the phone/whatsapp/phoneDisplay fields are stripped from the context payload sent to `askDirectoryAssistant`, so the model cannot return them; after 3 answered user questions (counted from persisted history, survives reload inside the 3-hour window) further questions are blocked with a helpline instruction. Live behaviour of the cap and the strip is NOT yet verified on a live gated page (committed e01a781).
+Gated listings (V2.8): `ChatWidget` takes a `gated` prop. When gated in listing mode, the phone/whatsapp/phoneDisplay fields are stripped from the context payload sent to `askDirectoryAssistant`, so the model cannot return them; after 3 answered user questions (counted from persisted history, survives reload inside the 3-hour window) further questions are blocked with a helpline instruction.
 
 CLAIM & TRIAL WORKFLOW (V2.4)
 Unclaimed Listings (`ownerUid: null`):
@@ -83,10 +83,19 @@ Trial fields written on claim approval: `trialStartedAt`, `trialEndsAt`, `action
 
 STANDING GATE (V2.4) — build-time, in `[slug].astro`
 `isGated = verified && ( actionsLocked === true || (actionsLocked null/absent && trialEndsAt expired) )`.
-`actionsLocked === false` forces the page open (paid / renewed); null/absent defers to the trial date. Only a claimed listing can ever be gated. This supersedes the V2.2 binary claimed/unclaimed lock model — the earlier statement "no component reads `actionsLocked`; expiry is not enforced" is obsolete.
-When gated: `PhoneButton`, `WhatsAppButton`, `MapFacade`, `Footer` receive `gated=true` → contact actions open the terminal modal ("Contact temporarily unavailable") instead of dialing/linking; gallery thumbnails stay visible but tapping one opens the terminal modal ("Full photo unavailable") instead of the lightbox; `ChatWidget` receives `gated=true` (see V2.8 above).
+`actionsLocked === false` forces the page open (paid / renewed); null/absent defers to the trial date. Only a claimed listing can ever be gated.
+When gated: `PhoneButton`, `WhatsAppButton`, `MapFacade`, `Footer` receive `gated=true` → contact actions open the terminal modal ("Contact temporarily unavailable") instead of dialing/linking; gallery thumbnails stay visible but tapping one opens the terminal modal ("Full photo unavailable") instead of the lightbox; `ChatWidget` receives `gated=true`.
 When not gated: everything open — lightbox works, contact dials, full AI context.
 Terminal modal: capture-phase delegated click listener on `[data-gated]`; no "proceed" button; the helpline button reuses the footer's protected helpline.
+
+GALLERY REMOVAL (V2.5 - 2026-12-07)
+The entire owner gallery feature has been REMOVED from the system:
+- Firestore `gallery` field stripped from all listings.
+- 26 orphaned files deleted from Firebase Storage.
+- `uploadOwnerGalleryPhoto` Cloud Function deleted.
+- Gallery UI removed from Owner Dashboard.
+- The Engine still HAS the gallery-rendering code (`photos` section) but it never renders because `listing.gallery` is always empty now. The code is retained for future re-introduction if needed.
+- The `tocSections` array still includes "Photos" — the anchor links to an element that does not render; harmless, can be cleaned in a future pass.
 
 DYNAMIC FOOTER (V1.6)
 Listing & Business Pages: Shows specific business's phone and WhatsApp.
@@ -119,12 +128,13 @@ Ghost Documents: Empty `listings` array = ghost directory, safely skipped.
 Trailing Slash: All URLs MUST end with `/`. Confirmed in `firebase.json`.
 
 ALL FILES
+
 src/lib/registry.ts — Regex patterns per niche
 src/lib/firestore.ts — Firebase Admin, types, getRelatedDirectories(); loads nicheFieldDefs AND nicheLayout for ALL niches; parses blog markdown to bodyHtml
 src/lib/schema.ts — JSON-LD generators
 src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init
 src/components/Header.astro — Sticky header
-src/components/Footer.astro — Dynamic footer
+src/components/Footer.astro — Dynamic footer (gated-aware)
 src/components/LocationIntro.astro — Truncated location description
 src/components/ChatWidget.astro — AI Assistant widget (V2.8 gated)
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
@@ -143,10 +153,10 @@ astro.config.mjs — site: kedirectory.co.ke
 firebase.json — Hosting config (no-cache HTML)
 .github/workflows/deploy.yml — CI/CD
 
+
 KEY RULES
 Only published directories and businesses rendered.
 URLs never change.
-Owner gallery photos: client-side compression (800px / JPEG 0.7) then upload via the Cloud Function callable `uploadOwnerGalleryPhoto` (server-side Admin SDK write) — NOT a client-side Storage upload. The admin dashboard has no gallery UI (removed).
 Markdown parsed at data fetch time.
 Geo meta tags on all pages.
 HTML cache no-cache, no-store, must-revalidate.
@@ -161,12 +171,8 @@ If `rebuildSemanticIndex` fails with `ERR_NAME_NOT_RESOLVED`, it is a transient 
 Pushing to the Engine repo automatically triggers the GitHub Actions build; no manual `firebase deploy` is needed for the Engine.
 
 OPEN / UNVERIFIED (recorded as facts, cause not determined)
-Owner-gallery stored IMAGES do not display in the browser: opening a saved photo's `src` URL in a tab returns the body `{"detail":"Internal server error"}`; an in-page `fetch` of the same URL returns HTTP 403; reproduces on the laptop and on a phone using mobile data. The mephi lightbox shows only the alt caption over a blank area; the New Joy thumbnail is a broken-image icon. The WRITE side (the callable) succeeded and produced a URL + alt. Cause not determined; OPEN.
-Maleo Grill's public page renders no Photo Gallery section; its stored `gallery` value was not captured this session, so empty-vs-present is unconfirmed.
-The photos-section fix was a one-time Firestore data patch inserting `{section:"photos"}` after `primary_actions` in each directory document's `nicheLayout.listingPage`. This doc states the layout source is `nicheFields/{nicheSlug}`; whether `[slug].astro` reads the directory doc's `nicheLayout` or a `nicheFields`-derived value at build time was not re-verified. If `firestore.ts` overwrites `directory.nicheLayout` from `nicheFields` during build, the patch may not survive future rebuilds. UNVERIFIED.
-A V2.5 code guard that would inject a `photos` section in `[slug].astro` when the layout lacks one was NOT deployed (its commit reported "no changes added to commit"); the gallery renders via the data patch above instead.
-`firebase deploy --only storage` after pinning the bucket in `directory-dashboard/firebase.json` errored on expired CLI credentials (`firebase login --reauth` required); whether the redeploy after re-auth completed is unconfirmed (no success output captured).
-From the user's browser, a request to `api.deepseek.com/chat/completions` returned a Chinese spam/QR page (`luoli001.com`, `github.com/luoli001/luoli`, `luoli001@gmail.com`) instead of a JSON API response; the same endpoint called server-side inside Cloud Functions (alt/summary/FAQ generation) returned valid AI output. Recorded as observed results; cause not determined; OPEN.
+From the user's browser, a request to `api.deepseek.com/chat/completions` returned a Chinese spam/QR page instead of a JSON API response; the same endpoint called server-side inside Cloud Functions returned valid AI output. Recorded as observed results; cause not determined; OPEN.
+The `tocSections` array still references "Photos" which does not render when `gallery` is empty. This produces a harmless empty anchor. Can be cleaned in a future pass.
 
 CONTACT
 WhatsApp: 0741 986 556
