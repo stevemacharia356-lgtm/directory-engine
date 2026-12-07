@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.5 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.5.1 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -61,14 +61,18 @@ NICHES (UNLIMITED — DYNAMIC)
 Original 5: Guesthouse, Hotel, Apartment, School, Health.
 Now supports ANY niche via dynamic AI fields and layout from dashboard.
 
-AI ASSISTANT CHAT WIDGET (V2.8)
+AI ASSISTANT CHAT WIDGET (V2.8.1)
 Feature: Floating chat widget on Listing, Directory, and Homepage.
 AI Engine: DeepSeek Primary, Gemini Fallback.
 Persistence: Chat history saved to `localStorage` with 3-hour expiration.
 Memory: Last 5 messages sent as `chatHistory`.
 Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link.
 Homepage mode reads the `system/semantic_index` JSON built by `rebuildSemanticIndex`.
-Gated listings (V2.8): `ChatWidget` takes a `gated` prop. When gated in listing mode, the phone/whatsapp/phoneDisplay fields are stripped from the context payload sent to `askDirectoryAssistant`, so the model cannot return them; after 3 answered user questions (counted from persisted history, survives reload inside the 3-hour window) further questions are blocked with a helpline instruction.
+Gated listings (V2.8.1, verified 2026-12-07): `ChatWidget` takes a `gated` prop and passes it to `askDirectoryAssistant` as `gated: true`. When gated in listing mode:
+- The phone/whatsapp/phoneDisplay fields are stripped from the context payload AND stripped from blog/faq text via regex
+- The prompt explicitly instructs the AI: "DO NOT provide any phone number, WhatsApp link, email, or contact information under ANY circumstance. Say exactly: 'This business's subscription has lapsed. For contact details, please use the Kedirectory Helpline at the bottom of the page.'"
+- After 3 answered user questions (counted from persisted history, survives reload inside the 3-hour window), the 4th question is blocked client-side with a helpline instruction
+- VERIFIED WORKING on live gated New Joy Guesthouse page (2026-12-07): contact ask returns helpline instruction, 4th question blocks correctly
 
 CLAIM & TRIAL WORKFLOW (V2.4)
 Unclaimed Listings (`ownerUid: null`):
@@ -128,7 +132,6 @@ Ghost Documents: Empty `listings` array = ghost directory, safely skipped.
 Trailing Slash: All URLs MUST end with `/`. Confirmed in `firebase.json`.
 
 ALL FILES
-
 src/lib/registry.ts — Regex patterns per niche
 src/lib/firestore.ts — Firebase Admin, types, getRelatedDirectories(); loads nicheFieldDefs AND nicheLayout for ALL niches; parses blog markdown to bodyHtml
 src/lib/schema.ts — JSON-LD generators
@@ -136,7 +139,7 @@ src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer (gated-aware)
 src/components/LocationIntro.astro — Truncated location description
-src/components/ChatWidget.astro — AI Assistant widget (V2.8 gated)
+src/components/ChatWidget.astro — AI Assistant widget (V2.8.1 gated, passes gated flag to Cloud Function)
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
 src/components/ListingFaqs.astro — Listing-level FAQ accordion
 src/components/BlogArticle.astro — Renders AI-generated blog
@@ -152,7 +155,6 @@ src/pages/business/[business].astro — Business page
 astro.config.mjs — site: kedirectory.co.ke
 firebase.json — Hosting config (no-cache HTML)
 .github/workflows/deploy.yml — CI/CD
-
 
 KEY RULES
 Only published directories and businesses rendered.
