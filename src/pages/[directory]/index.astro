@@ -50,8 +50,16 @@ export async function getStaticPaths() {
 }
 
 const { directoryData, relatedData, currentSlug } = Astro.props;
-const { nicheSlug, listings, locationDisplay, nicheDisplay, nicheLayout } = directoryData;
+const { nicheSlug, listings: rawListings, locationDisplay, nicheDisplay, nicheLayout } = directoryData;
 const config = getDirectoryConfig(directoryData.directory);
+
+const listings = [...(Array.isArray(rawListings) ? rawListings : [])].sort((a: any, b: any) => {
+  const posA = typeof a?.directoryPosition === 'number' && a.directoryPosition > 0 ? a.directoryPosition : Number.MAX_SAFE_INTEGER;
+  const posB = typeof b?.directoryPosition === 'number' && b.directoryPosition > 0 ? b.directoryPosition : Number.MAX_SAFE_INTEGER;
+  return posA - posB;
+});
+
+const sortedDirectoryData = { ...directoryData, listings };
 
 const sameNiche = relatedData?.sameNiche || [];
 const sameLocation = relatedData?.sameLocation || [];
@@ -81,7 +89,7 @@ if (directoryData.globalFaqs?.length) {
   schemas.push(generateFAQPageSchema(directoryData.globalFaqs));
 }
 
-schemas.push(generateItemListSchema(directoryData, `${Astro.url.origin}/${currentSlug}/`));
+schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${currentSlug}/`));
 ---
 
 <BaseLayout
@@ -256,7 +264,7 @@ schemas.push(generateItemListSchema(directoryData, `${Astro.url.origin}/${curren
 
   <ChatWidget 
     mode="directory" 
-    directoryData={directoryData} 
+    directoryData={sortedDirectoryData} 
     relatedDirectories={sameLocation}
     businessName={directoryData.locationDisplay} 
   />
