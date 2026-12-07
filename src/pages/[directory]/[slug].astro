@@ -54,7 +54,11 @@ const { nicheDisplay, locationDisplay, nicheLayout } = directoryData;
 const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
 const isClaimed = listing.verified === true;
-const gallery = listing.gallery || [];
+
+// GALLERY (Phase B): filter down to valid categories with at least one photo
+const rawGallery = Array.isArray(listing.gallery) ? listing.gallery : [];
+const gallery = rawGallery.filter((cat: any) => cat && cat.category && Array.isArray(cat.photos) && cat.photos.length > 0);
+const hasGallery = gallery.length > 0;
 
 // COORDINATES GUARD (V2.4): a listing without a valid pin must never crash the build.
 const coords = (listing as any).coordinates || null;
@@ -98,7 +102,16 @@ const defaultLayout = {
   ]
 };
 
-const layout = nicheLayout?.listingPage || defaultLayout.listingPage;
+// Ensure photos section exists in layout if listing has a gallery
+let layout = [...((nicheLayout?.listingPage && Array.isArray(nicheLayout.listingPage)) ? nicheLayout.listingPage : defaultLayout.listingPage)];
+if (hasGallery && !layout.some((s: any) => s && s.section === 'photos')) {
+  const insertIdx = layout.findIndex((s: any) => s && s.section === 'primary_actions');
+  if (insertIdx !== -1) {
+    layout.splice(insertIdx + 1, 0, { section: "photos", fields: [] });
+  } else {
+    layout.splice(1, 0, { section: "photos", fields: [] });
+  }
+}
 
 const dirLabel = directoryData.categoryTag 
   ? `${directoryData.categoryTag} ${nicheDisplay} in ${locationDisplay}`
@@ -128,7 +141,7 @@ gallery.forEach((cat: any) => {
 
 const tocSections = [
   { id: 'hero', label: 'Overview' },
-  { id: 'photos', label: 'Photos' },
+  ...(hasGallery ? [{ id: 'photos', label: 'Photos' }] : []),
   { id: 'decision_facts', label: 'Quick Facts' },
   { id: 'details_table', label: 'Details' },
   { id: 'location', label: 'How to Get There' },
@@ -245,9 +258,9 @@ function hasValue(v: any): boolean {
       }
 
       // 3. PHOTOS — categories and thumbnails always open.
-      //    Only the FULL-SIZE view (lightbox) is gated on unpaid listings.
+      //    Only the FULL-SIZE view (lightbox) is gated on unpaid/locked claimed listings.
       if (section.section === 'photos') {
-        if (gallery.length === 0) return null;
+        if (!hasGallery) return null;
         return (
           <section id="photos" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
             <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">📸 Photo Gallery</h2>
@@ -518,12 +531,17 @@ function hasValue(v: any): boolean {
         }
       });
 
-      document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
-      document.getElementById('lightboxNext').addEventListener('click', nextPhoto);
-      document.getElementById('lightboxPrev').addEventListener('click', prevPhoto);
+      const closeBtnEl = document.getElementById('lightboxClose');
+      const nextBtnEl = document.getElementById('lightboxNext');
+      const prevBtnEl = document.getElementById('lightboxPrev');
+
+      if (closeBtnEl) closeBtnEl.addEventListener('click', closeLightbox);
+      if (nextBtnEl) nextBtnEl.addEventListener('click', nextPhoto);
+      if (prevBtnEl) prevBtnEl.addEventListener('click', prevPhoto);
 
       document.addEventListener('keydown', function(e) {
-        if (document.getElementById('lightbox').style.display === 'flex') {
+        const lb = document.getElementById('lightbox');
+        if (lb && lb.style.display === 'flex') {
           if (e.key === 'Escape') closeLightbox();
           if (e.key === 'ArrowRight') nextPhoto();
           if (e.key === 'ArrowLeft') prevPhoto();
