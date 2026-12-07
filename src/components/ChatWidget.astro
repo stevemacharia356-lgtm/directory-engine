@@ -85,7 +85,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     .chat-window { width: calc(100vw - 32px); bottom: 80px; height: 80vh; }
   }
 
-  /* Styling for clickable links inside the chat */
   .message-bubble a {
     color: #0066cc;
     font-weight: 600;
@@ -96,7 +95,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     color: #004999;
   }
   
-  /* Styling for tel: and wa.me links to look like buttons */
   .message-bubble a[href^="tel:"],
   .message-bubble a[href^="https://wa.me"] {
     display: inline-block;
@@ -118,19 +116,16 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   const messages = document.getElementById('chatMessages');
   const typing = document.getElementById('chatTyping');
 
-  // UNIQUE STORAGE KEY
   const contextKey = mode === 'directory' ? `chat_${mode}_${directoryData.directory}` : 
                      mode === 'listing' ? `chat_${mode}_${listingData.slug}` : 
                      'chat_homepage';
   
-  // EXPIRATION: 3 Hours
   const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000; 
 
   let isOpen = false;
   let isWaiting = false;
   let chatHistory = [];
 
-  // LOAD HISTORY IMMEDIATELY
   function loadHistory() {
     const savedData = localStorage.getItem(contextKey);
     if (!savedData) return [];
@@ -163,12 +158,10 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   toggle.addEventListener('click', toggleChat);
   closeBtn.addEventListener('click', toggleChat);
 
-  // INITIALIZE CHAT
   function initChat() {
     messages.innerHTML = ''; 
     
     if (chatHistory.length === 0) {
-      // No history: Show Greeting
       let greeting = '';
       if (mode === 'homepage') {
         greeting = 'Hello! I am the <strong>Kedirectory Global Assistant</strong>. <br /><br />Ask me to find a specific business, compare prices, or locate a service anywhere in Kenya!';
@@ -179,7 +172,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       }
       addMessageToDOM(greeting, 'bot');
     } else {
-      // History exists: Render it
       chatHistory.forEach(msg => {
         addMessageToDOM(msg.text, msg.role === 'bot' ? 'bot' : 'user');
       });
@@ -195,8 +187,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       windowEl.style.display = 'flex';
     }
 
-    // CAP (V2.4): gated listings get 3 answered questions, then stop. Counted
-    // from persisted history, so it survives reloads inside the 3-hour window.
     if (gated && mode === 'listing') {
       const answered = chatHistory.filter(m => m.role === 'user').length;
       if (answered >= 3) {
@@ -205,7 +195,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       }
     }
 
-    // Add user message to history & DOM
     chatHistory.push({ role: 'user', text: question });
     saveHistory();
     addMessageToDOM(question, 'user');
@@ -231,8 +220,6 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
           blog: listingData.blog || null,
           nicheSpecific: listingData.nicheSpecific || {}
         };
-        // STRIP (V2.4): gated listings never hand the model the phone/WhatsApp,
-        // so it physically cannot leak them.
         if (!gated) {
           contextData.phoneDisplay = listingData.phoneDisplay || listingData.phone || '';
           contextData.phone = listingData.phone || '';
@@ -255,12 +242,12 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
         relatedDirectories: mode === 'directory' ? relatedDirectories : null,
-        chatHistory: chatHistory.slice(-5)
+        chatHistory: chatHistory.slice(-5),
+        gated: gated === true
       });
 
       const botResponse = result.data.answer || 'I could not process your question.';
       
-      // Add AI message to history & DOM
       chatHistory.push({ role: 'bot', text: botResponse });
       saveHistory();
       addMessageToDOM(botResponse, 'bot');
@@ -324,6 +311,5 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     }
   });
 
-  // Load history on script execution
   initChat();
 </script>
