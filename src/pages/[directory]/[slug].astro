@@ -53,10 +53,18 @@ const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
 const isClaimed = listing.verified === true;
 
-// GALLERY: filter to valid categories with at least one photo
+// Gallery filter
 const rawGallery = Array.isArray(listing.gallery) ? listing.gallery : [];
 const gallery = rawGallery.filter((cat: any) => cat && cat.category && Array.isArray(cat.photos) && cat.photos.length > 0);
 const hasGallery = gallery.length > 0;
+
+// Social links & website
+const websiteUrl = (listing.website || '').trim();
+const socials = listing.socialLinks || {};
+const fbUrl = (socials.facebook || '').trim();
+const igUrl = (socials.instagram || '').trim();
+const twUrl = (socials.twitter || '').trim();
+const hasSocials = !!(fbUrl || igUrl || twUrl);
 
 // Coordinates guard
 const coords = (listing as any).coordinates || null;
@@ -94,7 +102,6 @@ const defaultLayout = {
   ]
 };
 
-// Inject photos section if listing has a gallery
 let layout = [...((nicheLayout?.listingPage && Array.isArray(nicheLayout.listingPage)) ? nicheLayout.listingPage : defaultLayout.listingPage)];
 if (hasGallery && !layout.some((s: any) => s && s.section === 'photos')) {
   const insertIdx = layout.findIndex((s: any) => s && s.section === 'primary_actions');
@@ -221,12 +228,64 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 2. PRIMARY ACTIONS
+      // 2. PRIMARY ACTIONS (Call, WhatsApp, Website, and Social Media links)
       if (section.section === 'primary_actions') {
         return (
-          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0;">
-            <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
-            <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
+          <div style="margin:0.75rem 0;">
+            <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+              <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
+              <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
+              {websiteUrl && (
+                <a 
+                  href={websiteUrl.startsWith('http') ? websiteUrl : `https://${websiteUrl}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  data-gated={isGated ? '1' : undefined}
+                  style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.2rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;"
+                >
+                  🌐 Visit Website
+                </a>
+              )}
+            </div>
+
+            {hasSocials && (
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.65rem;">
+                <span style="font-size:0.85rem; color:#64748b; font-weight:600;">Connect:</span>
+                {fbUrl && (
+                  <a 
+                    href={fbUrl.startsWith('http') ? fbUrl : `https://${fbUrl}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    data-gated={isGated ? '1' : undefined}
+                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.4rem 0.85rem; background:#1877f2; color:white; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                  >
+                    Facebook
+                  </a>
+                )}
+                {igUrl && (
+                  <a 
+                    href={igUrl.startsWith('http') ? igUrl : `https://${igUrl}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    data-gated={isGated ? '1' : undefined}
+                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.4rem 0.85rem; background:#e1306c; color:white; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                  >
+                    Instagram
+                  </a>
+                )}
+                {twUrl && (
+                  <a 
+                    href={twUrl.startsWith('http') ? twUrl : `https://${twUrl}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    data-gated={isGated ? '1' : undefined}
+                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.4rem 0.85rem; background:#000000; color:white; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                  >
+                    X (Twitter)
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         );
       }
