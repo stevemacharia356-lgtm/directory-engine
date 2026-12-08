@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.5.2 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.6 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -32,20 +32,31 @@ UNIFIED NICHE LOADING (V2.3)
 `src/lib/firestore.ts` loads `fields` AND `layout` from `nicheFields/{nicheSlug}` for EVERY niche. There is no niche blacklist; the original 5 (guesthouse, hotel, apartment, school, health) load from Firestore exactly like custom niches.
 `nicheSlug` (the explicit field on the directory document) is the authoritative key. It is used intact — never split on '-' and never stripped of hyphens — so multi-word ids like `restaurant-grill-and-choma-zone` resolve correctly.
 
-LAYOUT SECTION CONTRACT (V2.3)
-`[slug].astro` renders ONLY these sections: hero, primary_actions, photos, decision_facts, details_table, location, deep_content.
-A layout section with any other name is ignored and its fields do not render.
-The `photos` section renders ONLY when `listing.gallery` has at least one category with at least one photo. If `gallery` is empty or absent, the photos section does not render at all.
-The `photos` section's full-size view is subject to the STANDING GATE (V2.4); thumbnails always render.
-The `deep_content` section ignores its `fields` array; it always renders FAQs + blog.
+LAYOUT SECTION CONTRACT (V2.6)
+`[slug].astro` renders: hero, primary_actions, photos, decision_facts, details_table, location, deep_content.
+`photos` section: Renders whenever `listing.gallery` has at least one category with photos. If an AI layout omitted `photos`, `[slug].astro` auto-injects it after `primary_actions`.
+`tocSections` dynamically includes "Photos" ONLY when `gallery` has photos (no dead anchors).
+
+PHOTO GALLERY (V2.6 - PHASE B RESTORATION)
+Gallery images stored on dedicated public storage bucket: `kedirectory-images.firebasestorage.app`.
+Thumbnails: Displayed in a responsive, non-stretching grid `repeat(auto-fill, minmax(130px, 160px))` with a fixed 4:3 card aspect ratio. A single photo never stretches full screen.
+Accordion Categories: The first category is open by default; subsequent categories are collapsed with photo count badges (e.g. `Bedrooms (4 photos) View ↓`).
+Lightbox & Sideways Browsing: Tapping any thumbnail opens the full-size view with `←` and `→` navigation and keyboard arrow keys across all categories.
+Standing Gate: Subject to the 14-day lock. Unpaid listings display thumbnails, but tapping one triggers the terminal gate ("Full photo unavailable").
+
+PRIMARY ACTIONS & SOCIAL MEDIA (V2.6)
+In `primary_actions`:
+- Phone Button (gated-aware)
+- WhatsApp Button (gated-aware)
+- Website Button: `🌐 Visit Website` (renders if `listing.website` exists; gated-aware)
+- Social Badges: Clean, branded badges for Facebook, Instagram, and Twitter/X (open native mobile apps via universal links; gated-aware)
 
 VALUE GUARD & FALLBACK (V2.3)
 `hasValue()` hides values that are null, undefined, empty string, 0, boolean, or empty array. Zero-value chips (e.g. "✓ 0") never render.
 If a layout section produces zero valid fields but the listing has niche data, `[slug].astro` renders ALL niche keys in that section. This fallback exists in BOTH `decision_facts` and `details_table`.
-Current consequence: on niches whose stored layout names differ from their stored data names, the same values appear twice — once as Quick Facts chips and once as Details rows. This is the Engine's present behaviour.
 
 CORE-5 LAYOUTS (V2.3)
-The layouts for guesthouse, hotel, apartment, school and health are generated deterministically in code, not by AI: checkbox-group fields go to `decision_facts`; text/number/dropdown fields go to `details_table`; hero, primary_actions, photos, location and deep_content are always emitted with empty field arrays. Field names are copied directly from the stored `fields`, so layout and data always match for these niches.
+The layouts for guesthouse, hotel, apartment, school and health are generated deterministically in code, not by AI: checkbox-group fields go to `decision_facts`; text/number/dropdown fields go to `details_table`; hero, primary_actions, photos, location and deep_content are always emitted with empty field arrays.
 
 GLOBAL HOMEPAGE AI (V1.9)
 Modern compact hero section with AI Search Bar.
@@ -57,13 +68,9 @@ Location Description: Truncated to 3 lines with "Read More" toggle.
 Business Summary: Truncated to 3 lines with "Read More" toggle in Hero.
 Internal Linking: All cross-linking in `<details>` tags at bottom.
 
-NICHES (UNLIMITED — DYNAMIC)
-Original 5: Guesthouse, Hotel, Apartment, School, Health.
-Now supports ANY niche via dynamic AI fields and layout from dashboard.
-
 DIRECTORY POSITION SORTING & PRICING PRIVACY (V2.5.2)
-`src/pages/[directory]/index.astro` sorts `listings` ascending by `directoryPosition` (preserving array order as tie-breaker when unset) for rendered cards, `tocSections`, `ItemList` JSON-LD schema, and directory `ChatWidget` context.
-`annualPriceKES` (owner subscription fee) is NEVER displayed on the public website; public cards retain Claimed/Unclaimed badges only.
+`src/pages/[directory]/index.astro` sorts `listings` ascending by `directoryPosition` (preserving array order as tie-breaker when unset).
+`annualPriceKES` is NEVER displayed on the public website; public cards retain Claimed/Unclaimed badges only.
 
 AI ASSISTANT CHAT WIDGET (V2.8.1)
 Feature: Floating chat widget on Listing, Directory, and Homepage.
@@ -71,95 +78,58 @@ AI Engine: DeepSeek Primary, Gemini Fallback.
 Persistence: Chat history saved to `localStorage` with 3-hour expiration.
 Memory: Last 5 messages sent as `chatHistory`.
 Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link.
-Homepage mode reads the `system/semantic_index` JSON built by `rebuildSemanticIndex`.
-Gated listings (V2.8.1, verified 2026-12-07): `ChatWidget` takes a `gated` prop and passes it to `askDirectoryAssistant` as `gated: true`. When gated in listing mode:
-- The phone/whatsapp/phoneDisplay fields are stripped from the context payload AND stripped from blog/faq text via regex
-- The prompt explicitly instructs the AI: "DO NOT provide any phone number, WhatsApp link, email, or contact information under ANY circumstance. Say exactly: 'This business's subscription has lapsed. For contact details, please use the Kedirectory Helpline at the bottom of the page.'"
-- After 3 answered user questions (counted from persisted history, survives reload inside the 3-hour window), the 4th question is blocked client-side with a helpline instruction
-- VERIFIED WORKING on live gated New Joy Guesthouse page (2026-12-07): contact ask returns helpline instruction, 4th question blocks correctly
+Gated listings (V2.8.1): When gated, contacts are stripped, AI refuses to share phone/WhatsApp, and blocks the 4th question client-side with helpline instructions.
 
-CLAIM & TRIAL WORKFLOW (V2.4 / V2.5.2)
+CLAIM & TRIAL WORKFLOW (V2.4 / V2.6)
 Unclaimed Listings (`ownerUid: null`):
-Orange "Unclaimed" badge.
-Orange "Claim this business →" button linking to `owners.kedirectory.co.ke/claim.html?dir=...&id=...`.
-Page is fully open — contact and photos are NOT gated for unclaimed listings; gating applies only to claimed listings.
+Orange "Unclaimed" badge + "Claim this business →" button. Page is fully open.
 Claimed Listings (`ownerUid` present):
 Blue verified checkmark.
-Claim button hidden.
-Standing (paid vs trial vs lapsed) decides gating via the STANDING GATE below.
 Trial fields written on claim approval: `trialStartedAt`, `trialEndsAt`, `actionsLocked: null` (defers to trial date), `aiUpdateCount`, `aiUpdateResetAt`.
 
-STANDING GATE (V2.4 / V2.5.2) — build-time, in `[slug].astro`
+STANDING GATE (V2.4 / V2.6) — build-time, in `[slug].astro`
 `isGated = verified && ( actionsLocked === true || (actionsLocked === false && actionsUnlockedUntil expired) || (actionsLocked null/absent && trialEndsAt expired) )`.
-`actionsLocked === false` keeps the page open while `actionsUnlockedUntil` is in the future (or absent on a manual admin unlock); once `actionsUnlockedUntil` expires (1 year after payment approval), the page auto-gates again.
-`actionsLocked === null/absent` defers to `trialEndsAt`. Only a claimed listing can ever be gated.
-When gated: `PhoneButton`, `WhatsAppButton`, `MapFacade`, `Footer` receive `gated=true` → contact actions open the terminal modal ("Contact temporarily unavailable") instead of dialing/linking; gallery thumbnails stay visible but tapping one opens the terminal modal ("Full photo unavailable") instead of the lightbox; `ChatWidget` receives `gated=true`.
-When not gated: everything open — lightbox works, contact dials, full AI context.
-Terminal modal: capture-phase delegated click listener on `[data-gated]`; no "proceed" button; the helpline button reuses the footer's protected helpline.
-
-GALLERY REMOVAL (V2.5 - 2026-12-07)
-The entire owner gallery feature has been REMOVED from the system:
-- Firestore `gallery` field stripped from all listings.
-- 26 orphaned files deleted from Firebase Storage.
-- `uploadOwnerGalleryPhoto` Cloud Function deleted.
-- Gallery UI removed from Owner Dashboard.
-- The Engine still HAS the gallery-rendering code (`photos` section) but it never renders because `listing.gallery` is always empty now. The code is retained for future re-introduction if needed.
-- The `tocSections` array still includes "Photos" — the anchor links to an element that does not render; harmless, can be cleaned in a future pass.
+`actionsLocked === false` keeps the page open while `actionsUnlockedUntil` is in the future.
+When gated: Phone, WhatsApp, Website, Social Badges, and Full-size photos open terminal modal ("Contact temporarily unavailable" or "Full photo unavailable"); ChatWidget receives `gated=true`.
+Main Page Cover Photo (thumbnail): Updates live and remains visible on the page even when gated.
 
 DYNAMIC FOOTER (V1.6)
-Listing & Business Pages: Shows specific business's phone and WhatsApp.
+Listing & Business Pages: Shows specific business's phone and WhatsApp (gated-aware).
 Directory & Home Pages: Shows "Kedirectory Helpline" button.
-On gated listing pages the footer contact is intercepted by the STANDING GATE (V2.4).
 
 INTERNAL LINKING MESH (V1.6)
 All pages have collapsible internal linking sections to spread SEO authority.
 
-STRICT CUSTOM NICHE FILTERING (V1.6)
-In `[slug].astro`, custom niche details are strictly filtered. Hidden if value is:
-`false` (Boolean), `null`, empty string
-`"Other"`, `"Other County"`, `"N/A"`
-Empty arrays
-
-VISUAL REFRESH (V1.5 - V1.9)
-Modern white cards, box-shadow, 12px border-radius
-Sticky header with white background and shadow
-Dark navy footer with white text
-
 JSON-LD SCHEMAS
-Directory pages: LocalBusiness per listing, ItemList, FAQPage, BreadcrumbList
-Individual listings: Niche schema (fallback LocalBusiness), Article, BreadcrumbList, geo coordinates
+Directory pages: LocalBusiness per listing, ItemList (ordered by `directoryPosition`), FAQPage, BreadcrumbList
+Individual listings: Niche schema, Article, BreadcrumbList, geo coordinates
 Business pages: LocalBusiness, FAQPage, Article
 All schemas include `addressCountry: "KE"`
 
-DATA INTEGRITY & SEO (V1.9.2)
-URL/Data Sync: When changing a Firestore doc ID, update the internal `directory` field to match.
-Ghost Documents: Empty `listings` array = ghost directory, safely skipped.
-Trailing Slash: All URLs MUST end with `/`. Confirmed in `firebase.json`.
-
 ALL FILES
 src/lib/registry.ts — Regex patterns per niche
-src/lib/firestore.ts — Firebase Admin, types, getRelatedDirectories(); loads nicheFieldDefs AND nicheLayout for ALL niches; parses blog markdown to bodyHtml
+src/lib/firestore.ts — Firebase Admin, types, getRelatedDirectories(); loads nicheFieldDefs AND nicheLayout; parses blog markdown to bodyHtml
 src/lib/schema.ts — JSON-LD generators
 src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer (gated-aware)
 src/components/LocationIntro.astro — Truncated location description
-src/components/ChatWidget.astro — AI Assistant widget (V2.8.1 gated, passes gated flag to Cloud Function)
+src/components/ChatWidget.astro — AI Assistant widget (gated-aware)
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
 src/components/ListingFaqs.astro — Listing-level FAQ accordion
 src/components/BlogArticle.astro — Renders AI-generated blog
-src/components/TableOfContents.astro — Collapsible "On this page" menu
+src/components/TableOfContents.astro — Dynamic "On this page" menu (includes Photos only when photos exist)
 src/components/MapFacade.astro — Lazy-loaded map facade (gated-aware)
 src/components/WrittenDirections.astro — Text directions block
 src/components/PhoneButton.astro — Call button (gated-aware)
 src/components/WhatsAppButton.astro — WhatsApp button (gated-aware)
 src/pages/index.astro — Homepage with AI search bar
-src/pages/[directory]/index.astro — Directory page with AI-driven cards, sorted by `directoryPosition`
-src/pages/[directory]/[slug].astro — Dynamic Listing page with Claim button + STANDING GATE (V2.4 + `actionsUnlockedUntil` expiry)
+src/pages/[directory]/index.astro — Directory page with AI cards, sorted by `directoryPosition`
+src/pages/[directory]/[slug].astro — Listing page with compact gallery, lightbox browsing, social buttons, and Standing Gate
 src/pages/business/[business].astro — Business page
 astro.config.mjs — site: kedirectory.co.ke
 firebase.json — Hosting config (no-cache HTML)
-.github/workflows/deploy.yml — CI/CD
+.github/workflows/deploy.yml — CI/CD with `push: branches: [main]` trigger
 
 KEY RULES
 Only published directories and businesses rendered.
@@ -168,18 +138,9 @@ Markdown parsed at data fetch time.
 Geo meta tags on all pages.
 HTML cache no-cache, no-store, must-revalidate.
 
-GITHUB SECRETS
-`FIREBASE_SERVICE_ACCOUNT_BASE64`
-`FIREBASE_TOKEN`
-
 OPERATIONAL NOTES
-Deploy timeout on flaky/IPv6 networks (`ConnectTimeoutError`, generic "unexpected error"): run `set NODE_OPTIONS=--dns-result-order=ipv4first` in the same CMD window, then deploy.
-If `rebuildSemanticIndex` fails with `ERR_NAME_NOT_RESOLVED`, it is a transient DNS failure; retry from the Admin console with `firebase.functions().httpsCallable('rebuildSemanticIndex')({})`.
-Pushing to the Engine repo automatically triggers the GitHub Actions build; no manual `firebase deploy` is needed for the Engine.
-
-OPEN / UNVERIFIED (recorded as facts, cause not determined)
-From the user's browser, a request to `api.deepseek.com/chat/completions` returned a Chinese spam/QR page instead of a JSON API response; the same endpoint called server-side inside Cloud Functions returned valid AI output. Recorded as observed results; cause not determined; OPEN.
-The `tocSections` array still references "Photos" which does not render when `gallery` is empty. This produces a harmless empty anchor. Can be cleaned in a future pass.
+Pushing to the Engine repo automatically triggers the GitHub Actions build via `push: branches: [main]`.
+Manual triggers remain available via `workflow_dispatch` on GitHub.
 
 CONTACT
 WhatsApp: 0741 986 556
