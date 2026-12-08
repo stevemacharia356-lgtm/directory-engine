@@ -184,7 +184,7 @@ function hasValue(v: any): boolean {
   />
 
   <main>
-    {layout.map((section: any) => {
+    {layout.map((section: any, sIdx: number) => {
       // 1. HERO SECTION
       if (section.section === 'hero') {
         return (
@@ -207,7 +207,7 @@ function hasValue(v: any): boolean {
               </h1>
               
               {!isClaimed && (
-                <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:1rem 1.25rem; border-radius:10px; font-size:0.95rem; margin:1rem 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+                <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:1rem 1.25rem; border-radius:10px; font-size:0.95rem; margin:1rem 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
                   <span><strong>Are you the owner?</strong> Claim this business to manage details and keep your contact links active.</span>
                   <a href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} style="background:#f59e0b; color:white; padding:0.5rem 1.1rem; border-radius:6px; font-weight:600; text-decoration:none; white-space:nowrap;">Claim this business →</a>
                 </div>
@@ -228,71 +228,47 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 2. PRIMARY ACTIONS (Call, WhatsApp, Website, and Social Media links)
+      // 2. PRIMARY ACTIONS (Call, WhatsApp, Website, Socials) + Table of Contents right after!
       if (section.section === 'primary_actions') {
         return (
-          <div style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
-            <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
-              <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
-              <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
-              {websiteUrl && (
-                <a 
-                  href={websiteUrl.startsWith('http') ? websiteUrl : `https://${websiteUrl}`} 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  data-gated={isGated ? '1' : undefined}
-                  style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.25rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem; transition:background 0.2s;"
-                >
-                  🌐 Visit Website
-                </a>
-              )}
-            </div>
-
-            {hasSocials && (
-              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #f1f5f9;">
-                <span style="font-size:0.85rem; color:#64748b; font-weight:600;">Social Media:</span>
-                {fbUrl && (
+          <>
+            <div style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+              <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+                <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
+                <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
+                {websiteUrl && (
                   <a 
-                    href={fbUrl.startsWith('http') ? fbUrl : `https://${fbUrl}`} 
+                    href={websiteUrl.startsWith('http') ? websiteUrl : `https://${websiteUrl}`} 
                     target="_blank" 
                     rel="noopener noreferrer" 
                     data-gated={isGated ? '1' : undefined}
-                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                    style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.25rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;"
                   >
-                    Facebook ↗
-                  </a>
-                )}
-                {igUrl && (
-                  <a 
-                    href={igUrl.startsWith('http') ? igUrl : `https://${igUrl}`} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    data-gated={isGated ? '1' : undefined}
-                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
-                  >
-                    Instagram ↗
-                  </a>
-                )}
-                {twUrl && (
-                  <a 
-                    href={twUrl.startsWith('http') ? twUrl : `https://${twUrl}`} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    data-gated={isGated ? '1' : undefined}
-                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
-                  >
-                    X (Twitter) ↗
+                    🌐 Visit Website
                   </a>
                 )}
               </div>
-            )}
-          </div>
-        );
-      }
 
-      // TABLE OF CONTENTS placed naturally right after actions
-      if (section.section === 'photos' && section === layout[2]) {
-        // (Handled below)
+              {hasSocials && (
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #f1f5f9;">
+                  <span style="font-size:0.85rem; color:#64748b; font-weight:600;">Social Media:</span>
+                  {fbUrl && (
+                    <a href={fbUrl.startsWith('http') ? fbUrl : `https://${fbUrl}`} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">Facebook ↗</a>
+                  )}
+                  {igUrl && (
+                    <a href={igUrl.startsWith('http') ? igUrl : `https://${igUrl}`} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">Instagram ↗</a>
+                  )}
+                  {twUrl && (
+                    <a href={twUrl.startsWith('http') ? twUrl : `https://${twUrl}`} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">X (Twitter) ↗</a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Table of Contents placed right near the top for instant decision making */}
+            <TableOfContents sections={tocSections} />
+          </>
+        );
       }
 
       // 3. PHOTOS
@@ -431,9 +407,6 @@ function hasValue(v: any): boolean {
       }
       return null;
     })}
-
-    {/* Table of Contents positioned right after actions for immediate retrieval */}
-    <TableOfContents sections={tocSections} />
 
     {/* Collapsible internal linking */}
     {(siblingListings.length > 0 || sameNiche.length > 0 || sameLocation.length > 0) && (
