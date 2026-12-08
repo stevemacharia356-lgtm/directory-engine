@@ -36,7 +36,6 @@ export async function getStaticPaths() {
       
       for (const listing of data.listings) {
         if (!listing || !listing.slug) continue;
-        
         const otherListings = data.listings.filter((l: any) => l && l.slug !== listing.slug);
         paths.push({
           params: { directory: dirSlug, slug: listing.slug },
@@ -45,7 +44,6 @@ export async function getStaticPaths() {
       }
     }
   }
-  
   return paths;
 }
 
@@ -55,22 +53,16 @@ const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
 const isClaimed = listing.verified === true;
 
-// GALLERY (Phase B): filter down to valid categories with at least one photo
+// GALLERY (Phase B): filter to valid categories with at least one photo
 const rawGallery = Array.isArray(listing.gallery) ? listing.gallery : [];
 const gallery = rawGallery.filter((cat: any) => cat && cat.category && Array.isArray(cat.photos) && cat.photos.length > 0);
 const hasGallery = gallery.length > 0;
 
-// COORDINATES GUARD (V2.4): a listing without a valid pin must never crash the build.
+// Coordinates guard
 const coords = (listing as any).coordinates || null;
 const hasCoords = !!(coords && typeof coords.lat === 'number' && typeof coords.lng === 'number' && isFinite(coords.lat) && isFinite(coords.lng));
 
-// ============================================
-// STANDING DERIVATION (V2.4 + Phase A — build-time)
-// ============================================
-// actionsLocked === true  -> force-locked (admin)
-// actionsLocked === false -> unlocked unless actionsUnlockedUntil has expired
-// actionsLocked null/absent -> the trial date decides
-// Only a CLAIMED listing can be gated. Unclaimed pages are permanently fully open.
+// STANDING DERIVATION (V2.4 + Phase A)
 const rawLock = (listing as any).actionsLocked;
 const trialEndRaw = (listing as any).trialEndsAt;
 const trialEndMs = trialEndRaw ? new Date(trialEndRaw).getTime() : NaN;
@@ -102,7 +94,7 @@ const defaultLayout = {
   ]
 };
 
-// Ensure photos section exists in layout if listing has a gallery
+// Inject photos section if listing has a gallery
 let layout = [...((nicheLayout?.listingPage && Array.isArray(nicheLayout.listingPage)) ? nicheLayout.listingPage : defaultLayout.listingPage)];
 if (hasGallery && !layout.some((s: any) => s && s.section === 'photos')) {
   const insertIdx = layout.findIndex((s: any) => s && s.section === 'primary_actions');
@@ -132,11 +124,9 @@ const articleSchema = listing.blog?.title ? generateArticleSchema(listing, `${As
 
 const allPhotos: any[] = [];
 gallery.forEach((cat: any) => {
-  if (cat && cat.photos) {
-    cat.photos.forEach((photo: any) => {
-      allPhotos.push({ src: photo.src, alt: photo.alt || cat.category, category: cat.category });
-    });
-  }
+  (cat.photos || []).forEach((photo: any) => {
+    allPhotos.push({ src: photo.src, alt: photo.alt || cat.category, category: cat.category });
+  });
 });
 
 const tocSections = [
@@ -154,7 +144,6 @@ function formatLabel(str: string) {
   return result.charAt(0).toUpperCase() + result.slice(1);
 }
 
-// VALUE GUARD (V2.3): hides 0, empty strings, booleans, empty arrays, null/undefined
 function hasValue(v: any): boolean {
   if (v === undefined || v === null) return false;
   if (typeof v === 'boolean') return false;
@@ -196,7 +185,7 @@ function hasValue(v: any): boolean {
         return (
           <section id="hero" style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin-bottom:0.75rem;">
             {listing.thumbnail && (
-              <img src={listing.thumbnail} alt={listing.thumbnailAlt} width="800" height="400" loading="eager" style="border-radius:0; width:100%; max-height:400px; object-fit:cover;" />
+              <img src={listing.thumbnail} alt={listing.thumbnailAlt} width="800" height="380" loading="eager" style="width:100%; max-height:380px; object-fit:cover; display:block;" />
             )}
             <div style="padding:1.25rem;">
               <h1 style="font-size:1.8rem; margin-bottom:0.5rem; line-height:1.3; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
@@ -213,32 +202,17 @@ function hasValue(v: any): boolean {
               {!isClaimed && (
                 <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:1rem; border-radius:8px; font-size:0.95rem; margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
                   <span><strong>Notice:</strong> This page is unclaimed. If you are the owner, claim it now to manage your business details.</span>
-                  <a 
-                    href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} 
-                    style="background:#f59e0b; color:white; padding:0.6rem 1.2rem; border-radius:6px; font-weight:600; text-decoration:none; white-space:nowrap;"
-                  >
-                    Claim this business →
-                  </a>
+                  <a href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} style="background:#f59e0b; color:white; padding:0.6rem 1.2rem; border-radius:6px; font-weight:600; text-decoration:none;">Claim this business →</a>
                 </div>
               )}
               
               {listing.summary && (
                 <div style="margin-top:0.75rem;">
-                  <div 
-                    id="summaryText" 
-                    style={`font-size:1.05rem; color:#444; line-height:1.6; ${listing.summary.length > 180 ? 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;' : ''}`}
-                  >
+                  <div id="summaryText" style={`font-size:1.05rem; color:#444; line-height:1.6; ${listing.summary.length > 180 ? 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;' : ''}`}>
                     {listing.summary}
                   </div>
-                  
                   {listing.summary.length > 180 && (
-                    <button 
-                      onclick="toggleSummary()" 
-                      id="summaryBtn"
-                      style="background:none; border:none; color:#0066cc; font-weight:600; font-size:0.95rem; cursor:pointer; padding:0; margin-top:0.5rem; display:flex; align-items:center; gap:0.25rem;"
-                    >
-                      Read More <span>↓</span>
-                    </button>
+                    <button onclick="toggleSummary()" id="summaryBtn" style="background:none; border:none; color:#0066cc; font-weight:600; font-size:0.95rem; cursor:pointer; padding:0; margin-top:0.5rem;">Read More ↓</button>
                   )}
                 </div>
               )}
@@ -247,7 +221,7 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 2. PRIMARY ACTIONS — always rendered; gated only when standing is unpaid.
+      // 2. PRIMARY ACTIONS
       if (section.section === 'primary_actions') {
         return (
           <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin:0.75rem 0;">
@@ -257,23 +231,35 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 3. PHOTOS — categories and thumbnails always open.
-      //    Only the FULL-SIZE view (lightbox) is gated on unpaid/locked claimed listings.
+      // 3. PHOTOS — neat compact thumbnails (never stretch across full screen)
       if (section.section === 'photos') {
         if (!hasGallery) return null;
         return (
           <section id="photos" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
-            <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">📸 Photo Gallery</h2>
-            <p style="color:#666; font-size:0.9rem; margin:0.5rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
+            <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.25rem;">📸 Photo Gallery</h2>
+            <p style="color:#666; font-size:0.9rem; margin:0.25rem 0 0.75rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
             {gallery.map((cat: any) => (
-              <details style="margin:0.5rem 0; border:1px solid #e0e0e0; border-radius:10px; overflow:hidden;">
-                <summary style="padding:0.85rem 1rem; cursor:pointer; font-weight:600; color:#003d80; list-style:none; display:flex; align-items:center; justify-content:space-between; background:#f8f9ff;">
-                  <span>{cat.category} <span style="font-weight:400; color:#666; font-size:0.85rem;">({cat.photos.length} photos)</span></span>
-                  <span style="font-size:0.8rem; color:#666; font-weight:400;">View ↓</span>
+              <details style="margin:0.5rem 0; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;" open>
+                <summary style="padding:0.8rem 1rem; cursor:pointer; font-weight:600; color:#003d80; list-style:none; display:flex; align-items:center; justify-content:space-between; background:#f8f9ff;">
+                  <span>{cat.category} <span style="font-weight:400; color:#64748b; font-size:0.85rem;">({cat.photos.length} photo{cat.photos.length === 1 ? '' : 's'})</span></span>
+                  <span style="font-size:0.8rem; color:#64748b;">View ↓</span>
                 </summary>
-                <div style="padding:0.75rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.5rem; background:#fff;">
+                <div style="padding:0.75rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 160px)); gap:0.65rem; background:#fff;">
                   {cat.photos.map((photo: any) => (
-                    <img src={photo.src} alt={photo.alt || cat.category} width="300" height="225" loading="lazy" class="gallery-photo" data-gated={isGated ? '1' : undefined} style="border-radius:8px; width:100%; object-fit:cover; cursor:pointer;" data-photo-src={photo.src} data-photo-alt={photo.alt || cat.category} />
+                    <div style="aspect-ratio:4/3; border-radius:8px; overflow:hidden; background:#f1f5f9; border:1px solid #e2e8f0;">
+                      <img 
+                        src={photo.src} 
+                        alt={photo.alt || cat.category} 
+                        width="320" 
+                        height="240" 
+                        loading="lazy" 
+                        class="gallery-photo" 
+                        data-gated={isGated ? '1' : undefined} 
+                        data-photo-src={photo.src} 
+                        data-photo-alt={photo.alt || cat.category}
+                        style="width:100%; height:100%; object-fit:cover; display:block; cursor:pointer; transition:transform 0.2s;" 
+                      />
+                    </div>
                   ))}
                 </div>
               </details>
@@ -286,12 +272,9 @@ function hasValue(v: any): boolean {
       if (section.section === 'decision_facts') {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
-
-        // BULLETPROOF: if layout matched nothing but data exists, show all data
         if (validFields.length === 0 && niche) {
           validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
         }
-
         if (validFields.length === 0) return null;
 
         return (
@@ -314,12 +297,9 @@ function hasValue(v: any): boolean {
       if (section.section === 'details_table') {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
-
-        // BULLETPROOF: if layout matched nothing but data exists, show all data
         if (validFields.length === 0 && niche) {
           validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
         }
-
         if (validFields.length === 0) return null;
 
         return (
@@ -363,7 +343,7 @@ function hasValue(v: any): boolean {
             {listing.blog?.title && (
               <section style="background:white; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0; overflow:hidden;">
                 <details style="border:none; margin:0; padding:0;">
-                  <summary style="padding:1.25rem; font-size:1.2rem; font-weight:600; color:#804000; cursor:pointer; background:#fff8f0; border-radius:12px 12px 0 0; list-style:none;">
+                  <summary style="padding:1.25rem; font-size:1.2rem; font-weight:600; color:#804000; cursor:pointer; background:#fff8f0; list-style:none;">
                     📖 Read the Full Review
                     <span style="display:block; font-size:0.9rem; font-weight:400; color:#666; margin-top:0.25rem;">{listing.blog.title}</span>
                     <span style="display:inline-block; margin-top:0.5rem; font-size:0.8rem; color:#0066cc;">Tap to expand ↓</span>
@@ -383,18 +363,16 @@ function hasValue(v: any): boolean {
           </div>
         );
       }
-
       return null;
     })}
 
-    {/* COLLAPSIBLE INTERNAL LINKING */}
+    {/* Collapsible internal linking */}
     {(siblingListings.length > 0 || sameNiche.length > 0 || sameLocation.length > 0) && (
       <details style="background:white; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0; overflow:hidden; border:1px solid #e0e0e0;">
         <summary style="padding:1.25rem; font-size:1.15rem; font-weight:600; color:#003d80; cursor:pointer; background:#f8f9ff; list-style:none; display:flex; align-items:center; gap:0.5rem;">
           🌐 Explore More Options in {locationDisplay} & Other Locations
           <span style="font-size:0.8rem; color:#666; font-weight:400; margin-left:auto;">Tap to expand ↓</span>
         </summary>
-        
         <div style="padding:1.25rem; background:#fff;">
           {siblingListings.length > 0 && (
             <div style="margin-bottom:1.5rem;">
@@ -408,7 +386,6 @@ function hasValue(v: any): boolean {
               </div>
             </div>
           )}
-
           {sameNiche.length > 0 && (
             <div style="margin-bottom:1.5rem;">
               <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">📍 {nicheDisplay} in Other Locations</h3>
@@ -421,7 +398,6 @@ function hasValue(v: any): boolean {
               </div>
             </div>
           )}
-
           {sameLocation.length > 0 && (
             <div>
               <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">🏢 Other Categories in {locationDisplay}</h3>
@@ -444,6 +420,7 @@ function hasValue(v: any): boolean {
       </a>
     </div>
 
+    <!-- Lightbox Modal -->
     <div id="lightbox" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:9999; align-items:center; justify-content:center; flex-direction:column;">
       <button id="lightboxClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:white; font-size:2rem; cursor:pointer; z-index:10000;">✕</button>
       <button id="lightboxPrev" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">←</button>
@@ -452,15 +429,13 @@ function hasValue(v: any): boolean {
       <button id="lightboxNext" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
     </div>
 
-    {/* TERMINAL GATE (V2.4) — rendered ONLY on unpaid/locked claimed listings.
-        Message adapts to what was tapped (contact vs photo). No "proceed" button. */}
+    <!-- Terminal Gate Modal (for locked/unpaid claimed listings) -->
     {isGated && (
       <div id="gateModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10001; align-items:center; justify-content:center; padding:1rem;">
         <div style="background:white; padding:2rem; border-radius:12px; text-align:center; max-width:340px; width:100%; color:#333;">
           <h3 id="gateTitle" style="margin-top:0; color:#0d1b2a;">Contact temporarily unavailable</h3>
           <p id="gateBody" style="font-size:0.92rem; color:#555; line-height:1.6; margin-bottom:1.25rem;">
-            This business's Kedirectory subscription has lapsed, so we can't connect you directly right now —
-            their details may be out of date. Our team can help you reach them.
+            This business's Kedirectory subscription has lapsed. Our team can help you reach them.
           </p>
           <button id="gateHelpline" style="display:block; width:100%; background:#0066cc; color:white; border:none; padding:0.8rem; border-radius:6px; font-weight:bold; cursor:pointer; margin-bottom:0.75rem;">
             📞 Contact Kedirectory
@@ -480,36 +455,38 @@ function hasValue(v: any): boolean {
         const desc = document.getElementById('summaryText');
         const btn = document.getElementById('summaryBtn');
         if (!desc || !btn) return;
-
         if (desc.style.webkitLineClamp === '3' || !desc.style.webkitLineClamp) {
           desc.style.display = 'block';
           desc.style.webkitLineClamp = 'unset';
-          btn.innerHTML = 'Show Less <span>↑</span>';
+          btn.innerHTML = 'Show Less ↑';
         } else {
           desc.style.display = '-webkit-box';
           desc.style.webkitLineClamp = '3';
-          btn.innerHTML = 'Read More <span>↓</span>';
+          btn.innerHTML = 'Read More ↓';
         }
       };
 
       function openLightbox(index) {
         currentPhotoIndex = index;
         updateLightbox();
-        document.getElementById('lightbox').style.display = 'flex';
+        const lb = document.getElementById('lightbox');
+        if (lb) lb.style.display = 'flex';
         document.body.style.overflow = 'hidden';
       }
 
       function closeLightbox() {
-        document.getElementById('lightbox').style.display = 'none';
+        const lb = document.getElementById('lightbox');
+        if (lb) lb.style.display = 'none';
         document.body.style.overflow = 'auto';
       }
 
       function updateLightbox() {
         const photo = galleryPhotos[currentPhotoIndex];
         if (!photo) return;
-        document.getElementById('lightboxImg').src = photo.src;
-        document.getElementById('lightboxImg').alt = photo.alt;
-        document.getElementById('lightboxCaption').textContent = photo.alt + ' (' + (currentPhotoIndex + 1) + '/' + galleryPhotos.length + ')';
+        const img = document.getElementById('lightboxImg');
+        const cap = document.getElementById('lightboxCaption');
+        if (img) { img.src = photo.src; img.alt = photo.alt; }
+        if (cap) cap.textContent = photo.alt + ' (' + (currentPhotoIndex + 1) + '/' + galleryPhotos.length + ')';
       }
 
       function nextPhoto() {
@@ -531,13 +508,12 @@ function hasValue(v: any): boolean {
         }
       });
 
-      const closeBtnEl = document.getElementById('lightboxClose');
-      const nextBtnEl = document.getElementById('lightboxNext');
-      const prevBtnEl = document.getElementById('lightboxPrev');
-
-      if (closeBtnEl) closeBtnEl.addEventListener('click', closeLightbox);
-      if (nextBtnEl) nextBtnEl.addEventListener('click', nextPhoto);
-      if (prevBtnEl) prevBtnEl.addEventListener('click', prevPhoto);
+      const cBtn = document.getElementById('lightboxClose');
+      const nBtn = document.getElementById('lightboxNext');
+      const pBtn = document.getElementById('lightboxPrev');
+      if (cBtn) cBtn.addEventListener('click', closeLightbox);
+      if (nBtn) nBtn.addEventListener('click', nextPhoto);
+      if (pBtn) pBtn.addEventListener('click', prevPhoto);
 
       document.addEventListener('keydown', function(e) {
         const lb = document.getElementById('lightbox');
@@ -551,8 +527,6 @@ function hasValue(v: any): boolean {
 
     {isGated && (
       <script>
-        // TERMINAL GATE (V2.4): intercept marked actions before navigation or lightbox.
-        // Capture phase guarantees we run first and can cancel the default action.
         document.addEventListener('click', function (e) {
           const target = e.target.closest('[data-gated]');
           if (!target) return;
@@ -561,7 +535,6 @@ function hasValue(v: any): boolean {
 
           const gate = document.getElementById('gateModal');
           if (!gate) return;
-
           const title = document.getElementById('gateTitle');
           const body = document.getElementById('gateBody');
           const isPhoto = target.classList.contains('gallery-photo');
@@ -569,13 +542,12 @@ function hasValue(v: any): boolean {
           if (title && body) {
             if (isPhoto) {
               title.textContent = 'Full photo unavailable';
-              body.textContent = "This business's Kedirectory subscription has lapsed, so full-size photos can't be viewed right now. You can still see the previews above — our team can help you get more.";
+              body.textContent = "This business's Kedirectory subscription has lapsed. Full-size photos are currently locked. Tap below to reach our team.";
             } else {
               title.textContent = 'Contact temporarily unavailable';
-              body.textContent = "This business's Kedirectory subscription has lapsed, so we can't connect you directly right now — their details may be out of date. Our team can help you reach them.";
+              body.textContent = "This business's Kedirectory subscription has lapsed. Direct contacts are paused. Our team can help you reach them.";
             }
           }
-
           gate.style.display = 'flex';
         }, true);
 
@@ -584,16 +556,10 @@ function hasValue(v: any): boolean {
           const closeBtn = document.getElementById('gateClose');
           const helpBtn = document.getElementById('gateHelpline');
           if (!gate) return;
-
           function hideGate() { gate.style.display = 'none'; }
-
           if (closeBtn) closeBtn.addEventListener('click', hideGate);
           gate.addEventListener('click', function (e) { if (e.target === gate) hideGate(); });
-          document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && gate.style.display === 'flex') hideGate();
-          });
-
-          // Reuse the footer helpline so its base64 number protection stays intact.
+          document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && gate.style.display === 'flex') hideGate(); });
           if (helpBtn) helpBtn.addEventListener('click', function () {
             hideGate();
             const helpline = document.getElementById('helplineBtn');
