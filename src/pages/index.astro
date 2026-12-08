@@ -1,174 +1,157 @@
 ---
-import { getAllDirectorySlugs, getDirectoryData, getAllBusinessSlugs, getBusinessData } from '../lib/firestore';
+import { getDirectorySlugsAndData } from '../lib/firestore';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
 import ChatWidget from '../components/ChatWidget.astro';
+import Footer from '../components/Footer.astro';
 
-const slugs = await getAllDirectorySlugs();
-
-const directories = [];
-const limit = 10;
-for (let i = 0; i < slugs.length; i += limit) {
-  const batch = slugs.slice(i, i + limit);
-  const results = await Promise.all(batch.map(slug => getDirectoryData(slug)));
-  directories.push(...results.filter(Boolean));
+// Fetch all published directories to build location & niche cards
+let directories = [];
+try {
+  const allDirs = await getDirectorySlugsAndData();
+  directories = allDirs.filter((d: any) => d && d.status === 'published' && d.listings && d.listings.length > 0);
+} catch (e) {
+  console.warn('Could not fetch directories for homepage:', e);
 }
 
-// Group directories by location
-const byLocation = new Map();
+// Group by location
+const locationMap = new Map();
 directories.forEach((dir: any) => {
-  if (!dir) return;
-  const key = dir.locationDisplay;
-  if (!byLocation.has(key)) byLocation.set(key, []);
-  byLocation.get(key).push(dir);
+  const loc = dir.locationDisplay || 'Kenya';
+  if (!locationMap.has(loc)) {
+    locationMap.set(loc, []);
+  }
+  locationMap.get(loc).push(dir);
 });
 
-// Group directories by niche
-const byNiche = new Map();
-directories.forEach((dir: any) => {
-  if (!dir) return;
-  const key = dir.nicheDisplay;
-  if (!byNiche.has(key)) byNiche.set(key, []);
-  byNiche.get(key).push(dir);
-});
-
-// Convert to sorted arrays
-const locations = Array.from(byLocation.entries())
-  .sort((a, b) => a[0].localeCompare(b[0]))
-  .map(([name, dirs]) => ({ name, dirs }));
-
-const niches = Array.from(byNiche.entries())
-  .sort((a, b) => a[0].localeCompare(b[0]))
-  .map(([name, dirs]) => ({ name, dirs }));
+const topLocations = Array.from(locationMap.entries()).slice(0, 8);
 ---
 
 <BaseLayout
-  title="Kenya Accommodation & Business Directory — Find Guesthouses, Hotels, Shops & More"
-  description="Comprehensive directory of accommodations and businesses across Kenya. Honest reviews, photos, prices, and contact details for guesthouses, hotels, shops, schools, and health facilities."
+  title="Kedirectory | Kenya Accommodation & Business Directory"
+  description="Find trusted guesthouses, hotels, apartments, schools, health facilities, and local businesses across Kenya. Direct owner contacts and AI search."
+  canonicalURL="https://kedirectory.co.ke/"
 >
-  <Header breadcrumbs={[{ label: 'Home' }]} />
-  
-  <main style="max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 4rem 1.5rem;">
-    
-    {/* COMPACT HERO SECTION (V1.9) */}
-    <section style="text-align: center; padding: 3rem 0 2.5rem 0; margin-bottom: 2rem; border-bottom: 1px solid #eee;">
-      <h1 style="font-size: 2.2rem; font-weight: 800; color: #003d80; margin-bottom: 0.75rem; line-height: 1.2; letter-spacing: -0.5px;">
-        Find Trusted Businesses Across Kenya
+  <!-- HEADER / NAV -->
+  <header style="display:flex; justify-content:space-between; align-items:center; padding:1.25rem 0; margin-bottom:1.5rem; border-bottom:1px solid #e2e8f0;">
+    <a href="/" style="font-size:1.4rem; font-weight:800; color:#0f172a; text-decoration:none; display:flex; align-items:center; gap:0.5rem;">
+      <span style="background:#0066cc; color:white; padding:0.25rem 0.6rem; border-radius:8px; font-size:1.1rem;">KE</span>Directory
+    </a>
+    <div style="display:flex; gap:1rem; align-items:center; font-size:0.95rem; font-weight:600;">
+      <a href="https://owners.kedirectory.co.ke" target="_blank" style="color:#0066cc; text-decoration:none;">Owner Portal ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- PREMIUM HERO SECTION -->
+    <section style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 20px; padding: 3.5rem 2rem; color: white; text-align: center; margin-bottom: 2.5rem; box-shadow: 0 10px 30px rgba(15,23,42,0.15);">
+      <span style="background: rgba(255,255,255,0.1); color: #38bdf8; padding: 0.35rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; display: inline-block; margin-bottom: 1rem; border: 1px solid rgba(56,189,248,0.3);">
+        ✨ Powered by AI & Direct Owner Verification
+      </span>
+      <h1 style="font-size: 2.3rem; font-weight: 800; margin-bottom: 1rem; color: white; line-height: 1.2;">
+        Discover Kenya’s Best Places & Services
       </h1>
-      <p style="font-size: 1.05rem; color: #555; max-width: 600px; margin: 0 auto 2rem auto; line-height: 1.5;">
-        Instantly search thousands of listings using our AI, or browse by location below.
+      <p style="font-size: 1.05rem; color: #94a3b8; max-width: 600px; margin: 0 auto 2rem auto; line-height: 1.6;">
+        Instantly search thousands of verified accommodations, schools, health facilities, and local businesses with direct WhatsApp and phone contacts.
       </p>
 
-      {/* AI GLOBAL SEARCH BAR */}
-      <div style="max-width: 650px; margin: 0 auto; position: relative; display: flex; align-items: center; background: #fff; border-radius: 50px; padding: 0.4rem 0.4rem 0.4rem 1.25rem; box-shadow: 0 4px 20px rgba(0, 61, 128, 0.1); border: 1px solid #e0e6ff;">
-        <span style="font-size: 1.3rem; margin-right: 0.5rem;">✨</span>
+      <!-- AI Search Bar Box -->
+      <div style="background: white; border-radius: 14px; padding: 8px; max-width: 620px; margin: 0 auto; display: flex; gap: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.2);">
         <input 
           type="text" 
-          id="global-ai-input" 
-          placeholder="Ask AI: 'Where can I get a cheap guesthouse in Hindi?'" 
-          style="flex: 1; border: none; outline: none; font-size: 1rem; padding: 0.6rem 0; color: #333; background: transparent;" 
+          id="heroSearchInput" 
+          placeholder="Ask AI: e.g., 'Where can I get a cheap guesthouse in Hindi?'" 
+          style="flex: 1; border: none; padding: 12px 16px; font-size: 1rem; outline: none; color: #0f172a; background: transparent;"
         />
         <button 
-          id="global-ai-btn"
-          style="background: #0066cc; color: white; border: none; border-radius: 40px; padding: 0.7rem 1.4rem; font-weight: 600; font-size: 0.95rem; cursor: pointer; transition: background 0.2s; white-space: nowrap;"
-          onmouseover="this.style.background='#0052a3'" 
-          onmouseout="this.style.background='#0066cc'"
+          id="heroSearchBtn"
+          style="background: #0066cc; color: white; border: none; padding: 0 1.5rem; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; white-space: nowrap; transition: background 0.2s;"
         >
-          Ask AI
+          ✨ Ask AI
         </button>
+      </div>
+      <div style="margin-top: 0.85rem; font-size: 0.82rem; color: #94a3b8;">
+        Pro tip: Ask for prices, locations, amenities, or directions.
       </div>
     </section>
 
-    {/* MANUAL BROWSE ACCORDION (Always Open by Default) */}
-    {(locations.length > 0 || niches.length > 0) && (
-      <details open style="background:white; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.04); margin-bottom:3rem; overflow:hidden; border:1px solid #e0e0e0;">
-        <summary style="padding:1.25rem; font-size:1.1rem; font-weight:700; color:#003d80; cursor:pointer; background:#f8f9ff; list-style:none; display:flex; align-items:center; gap:0.5rem;">
-          🌐 Browse Directory by Location or Category
-        </summary>
-        
-        <div style="padding:1.5rem; background:#fff;">
-          
-          {/* Browse by Location */}
-          {locations.length > 0 && (
-            <section style="margin-bottom:2rem;">
-              <h2 style="font-size:1.2rem; margin-top:0; color:#111; margin-bottom:1rem;">📍 Browse by Location</h2>
-              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:1rem;">
-                {locations.map((loc: any) => (
-                  <div style="background:#fafafa; border:1px solid #e0e0e0; border-radius:8px; padding:1rem;">
-                    <h3 style="margin:0 0 0.75rem 0; font-size:1rem; color:#003d80; border-bottom:1px solid #ddd; padding-bottom:0.5rem;">📍 {loc.name}</h3>
-                    <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:0.4rem;">
-                      {loc.dirs.map((dir: any) => (
-                        <li>
-                          <a href={`/${dir.directory}/`} style="color:#333; text-decoration:none; font-size:0.9rem; display:flex; justify-content:space-between; align-items:center; padding:0.3rem 0; transition:color 0.2s;" onmouseover="this.style.color='#0066cc'" onmouseout="this.style.color='#333'">
-                            <span>{dir.nicheDisplay}</span>
-                            <span style="color:#888; font-size:0.8rem; background:#eee; padding:0.1rem 0.4rem; border-radius:10px;">{dir.listings.length}</span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+    <!-- TRUST & VALUE PROPS BAR -->
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2.5rem;">
+      <div style="background: white; padding: 1.25rem; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+        <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">🛡️</div>
+        <h3 style="font-size: 1rem; margin-bottom: 0.25rem; color: #0f172a;">Verified Owners</h3>
+        <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Direct access to real local businesses.</p>
+      </div>
+      <div style="background: white; padding: 1.25rem; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+        <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">📞</div>
+        <h3 style="font-size: 1rem; margin-bottom: 0.25rem; color: #0f172a;">Zero Middlemen</h3>
+        <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Call or WhatsApp businesses directly.</p>
+      </div>
+      <div style="background: white; padding: 1.25rem; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+        <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">⚡</div>
+        <h3 style="font-size: 1rem; margin-bottom: 0.25rem; color: #0f172a;">Smart AI Search</h3>
+        <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Compare amenities & find options instantly.</p>
+      </div>
+    </section>
 
-          {/* Browse by Category */}
-          {niches.length > 0 && (
-            <section>
-              <h2 style="font-size:1.2rem; margin-top:0; color:#111; margin-bottom:1rem;">🏢 Browse by Category</h2>
-              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:1rem;">
-                {niches.map((n: any) => (
-                  <div style="background:#fafafa; border:1px solid #e0e0e0; border-radius:8px; padding:1rem;">
-                    <h3 style="margin:0 0 0.75rem 0; font-size:1rem; color:#1a7a3a; border-bottom:1px solid #ddd; padding-bottom:0.5rem;">🏢 {n.name}</h3>
-                    <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:0.4rem;">
-                      {n.dirs.map((dir: any) => (
-                        <li>
-                          <a href={`/${dir.directory}/`} style="color:#333; text-decoration:none; font-size:0.9rem; display:flex; justify-content:space-between; align-items:center; padding:0.3rem 0; transition:color 0.2s;" onmouseover="this.style.color='#1a7a3a'" onmouseout="this.style.color='#333'">
-                            <span>{dir.nicheDisplay} in {dir.locationDisplay}</span>
-                            <span style="color:#888; font-size:0.8rem; background:#eee; padding:0.1rem 0.4rem; border-radius:10px;">{dir.listings.length}</span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+    <!-- BROWSE DIRECTORIES BY LOCATION -->
+    <section style="margin-bottom: 3rem;">
+      <h2 style="font-size: 1.5rem; margin-bottom: 1.25rem; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+        📍 Browse Directories by Location
+      </h2>
+
+      {topLocations.length === 0 ? (
+        <div style="background: white; padding: 2.5rem; border-radius: 12px; text-align: center; border: 1px solid #e2e8f0;">
+          <p style="color: #64748b; margin: 0;">Directories are currently being indexed. Check back soon!</p>
         </div>
-      </details>
-    )}
-
+      ) : (
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
+          {topLocations.map(([locName, locDirs]: [string, any[]]) => (
+            <div style="background: white; border-radius: 14px; padding: 1.5rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(15,23,42,0.04); transition: transform 0.2s, box-shadow 0.2s;">
+              <h3 style="font-size: 1.2rem; margin-top: 0; margin-bottom: 0.75rem; color: #0f172a; display: flex; align-items: center; gap: 0.4rem; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.5rem;">
+                📍 {locName}
+              </h3>
+              <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                {locDirs.map((dir: any) => (
+                  <a 
+                    href={`/${dir.directory}/`}
+                    style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #0066cc; text-decoration: none; font-weight: 600; font-size: 0.92rem; transition: background 0.15s, border-color 0.15s;"
+                  >
+                    <span>{dir.nicheDisplay}</span>
+                    <span style="background: #e2e8f0; color: #475569; padding: 0.15rem 0.5rem; border-radius: 12px; font-size: 0.78rem; font-weight: 500;">
+                      {dir.listings.length} {dir.listings.length === 1 ? 'option' : 'options'}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   </main>
+
+  <ChatWidget mode="homepage" />
 
   <Footer />
 
-  {/* THE CHAT WIDGET IS NOW INCLUDED ON THE HOMEPAGE */}
-  <ChatWidget mode="homepage" />
-
-  {/* SCRIPT TO WIRE UP HOMEPAGE AI SEARCH TO WIDGET */}
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const aiInput = document.getElementById('global-ai-input') as HTMLInputElement;
-      const aiBtn = document.getElementById('global-ai-btn');
+    const searchInput = document.getElementById('heroSearchInput');
+    const searchBtn = document.getElementById('heroSearchBtn');
 
-      const triggerAIChat = () => {
-        const question = aiInput?.value.trim();
-        if (!question) return;
-        
-        // Dispatch a custom event that ChatWidget.astro will listen for
-        window.dispatchEvent(new CustomEvent('open-ai-chat', { 
-          detail: { question: question, mode: 'homepage' } 
-        }));
-        
-        aiInput.value = ''; // Clear input after sending
-      };
+    function triggerSearch() {
+      const q = searchInput ? searchInput.value.trim() : '';
+      if (!q) return;
+      window.dispatchEvent(new CustomEvent('open-ai-chat', { detail: { question: q } }));
+    }
 
-      aiBtn?.addEventListener('click', triggerAIChat);
-      aiInput?.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') triggerAIChat();
+    if (searchBtn) searchBtn.addEventListener('click', triggerSearch);
+    if (searchInput) {
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerSearch();
+        }
       });
-    });
+    }
   </script>
 </BaseLayout>
