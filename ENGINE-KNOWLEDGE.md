@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.6 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.6.1 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -72,13 +72,14 @@ DIRECTORY POSITION SORTING & PRICING PRIVACY (V2.5.2)
 `src/pages/[directory]/index.astro` sorts `listings` ascending by `directoryPosition` (preserving array order as tie-breaker when unset).
 `annualPriceKES` is NEVER displayed on the public website; public cards retain Claimed/Unclaimed badges only.
 
-AI ASSISTANT CHAT WIDGET (V2.8.1)
+AI ASSISTANT CHAT WIDGET (V2.8.1 / V2.6.1)
 Feature: Floating chat widget on Listing, Directory, and Homepage.
 AI Engine: DeepSeek Primary, Gemini Fallback.
 Persistence: Chat history saved to `localStorage` with 3-hour expiration.
 Memory: Last 5 messages sent as `chatHistory`.
 Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link.
-Gated listings (V2.8.1): When gated, contacts are stripped, AI refuses to share phone/WhatsApp, and blocks the 4th question client-side with helpline instructions.
+Owner Story E-E-A-T (V2.6.1 - Phase C): In Listing mode, `ChatWidget.astro` forwards `listingData.ownerStory` to `askDirectoryAssistant` for richer, authentic answers. `ownerStory` is NEVER rendered raw on the public page.
+Gated listings (V2.8.1): When gated, contacts are stripped (including regex-stripping phone numbers from `ownerStory`, `blog`, and `faqs`), AI refuses to share phone/WhatsApp, and blocks the 4th question client-side with helpline instructions.
 
 CLAIM & TRIAL WORKFLOW (V2.4 / V2.6)
 Unclaimed Listings (`ownerUid: null`):
@@ -114,7 +115,7 @@ src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer (gated-aware)
 src/components/LocationIntro.astro — Truncated location description
-src/components/ChatWidget.astro — AI Assistant widget (gated-aware)
+src/components/ChatWidget.astro — AI Assistant widget (gated-aware, forwards `ownerStory`)
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
 src/components/ListingFaqs.astro — Listing-level FAQ accordion
 src/components/BlogArticle.astro — Renders AI-generated blog
