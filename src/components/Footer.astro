@@ -9,78 +9,65 @@ export interface Props {
 
 const { businessName, phone, phoneDisplay, whatsapp, gated = false } = Astro.props;
 
-const isBusiness = businessName && (phone || whatsapp);
+const cleanPhone = (phone || '').replace(/[^0-9+]/g, '');
+const cleanWhatsapp = (whatsapp || phone || '').replace(/[^0-9]/g, '');
+const displayPhone = phoneDisplay || phone || '+254 741 986 556';
+
+const helplinePhone = '+254741986556';
+const helplineDisplay = '0741 986 556';
 ---
 
-<footer style="margin-top:3rem; margin-left:-1rem; margin-right:-1rem; background:#0d1b2a; color:#e0e0e0; padding:2rem 1rem; font-size:0.9rem;">
-  <p style="margin-bottom:0.75rem;">&copy; {new Date().getFullYear()} Kenya Accommodation & Business Directory. All Rights Reserved.</p>
-  
-  <nav style="margin-bottom:1rem;">
-    <a href="/" style="color:#ffffff; text-decoration:none; font-weight:500;">All Locations</a>
-    <span style="color:#555;"> | </span>
-    <a href="/about/" style="color:#ffffff; text-decoration:none; font-weight:500;">About</a>
-    <span style="color:#555;"> | </span>
-    <a href="/privacy/" style="color:#ffffff; text-decoration:none; font-weight:500;">Privacy</a>
-  </nav>
-
-  {isBusiness && (
-    <p style="font-size:0.85rem; margin-bottom:0.5rem;">
-      <span style="color:#999;">Contact {businessName}:</span><br/>
-      {phone && (
-        <a href={`tel:${phone}`} data-gated={gated ? '1' : undefined} style="color:#4da6ff; text-decoration:none; font-weight:bold; margin-right:1rem;">📞 {phoneDisplay || phone}</a>
+<footer style="margin-top:2.5rem; padding:2rem 1.25rem; background:#0f172a; color:#f8fafc; border-radius:12px; text-align:center;">
+  {businessName ? (
+    <div style="margin-bottom:1.5rem;">
+      <h3 style="margin:0 0 0.5rem 0; font-size:1.15rem; color:white;">Need help reaching {businessName}?</h3>
+      <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:1rem; line-height:1.5;">
+        {gated 
+          ? "This business's subscription has lapsed. Our team can help you connect." 
+          : "Contact them directly or call our helpline below."}
+      </p>
+      {gated ? (
+        <a 
+          href={`tel:${helplinePhone}`} 
+          id="helplineBtn" 
+          style="display:inline-block; background:#2563eb; color:white; padding:0.75rem 1.5rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.95rem;"
+        >
+          📞 Kedirectory Helpline: {helplineDisplay}
+        </a>
+      ) : (
+        <div style="display:flex; justify-content:center; gap:0.75rem; flex-wrap:wrap;">
+          {cleanPhone && (
+            <a href={`tel:${cleanPhone}`} style="background:#2563eb; color:white; padding:0.65rem 1.25rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.9rem;">
+              📞 Call {displayPhone}
+            </a>
+          )}
+          {cleanWhatsapp && (
+            <a href={`https://wa.me/${cleanWhatsapp}`} target="_blank" rel="noopener noreferrer" style="background:#16a34a; color:white; padding:0.65rem 1.25rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.9rem;">
+              💬 WhatsApp
+            </a>
+          )}
+        </div>
       )}
-      {whatsapp && (
-        <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Hello ' + businessName + ', I found you on Kedirectory.')}`} data-gated={gated ? '1' : undefined} target="_blank" rel="noopener" style="color:#25D366; text-decoration:none; font-weight:bold;">💬 WhatsApp</a>
-      )}
-    </p>
+    </div>
+  ) : (
+    <div style="margin-bottom:1.5rem;">
+      <h3 style="margin:0 0 0.5rem 0; font-size:1.15rem; color:white;">Kedirectory Helpline</h3>
+      <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:1rem; line-height:1.5;">Need assistance finding a business or managing your listing?</p>
+      <a href={`tel:${helplinePhone}`} id="helplineBtn" style="display:inline-block; background:#2563eb; color:white; padding:0.75rem 1.5rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.95rem;">
+        📞 Call Support: {helplineDisplay}
+      </a>
+    </div>
   )}
 
-  <div style="margin-top:0.75rem;">
-    <button id="helplineBtn" style="background:#0066cc; color:white; border:none; padding:0.5rem 1rem; border-radius:4px; cursor:pointer; font-weight:bold; font-size:0.85rem;">
-      📞 Kedirectory Helpline
-    </button>
-  </div>
-
-  {/* Hidden Modal - Phone number is Base64 encoded so scrapers can't read it from HTML */}
-  <div id="helplineModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; align-items:center; justify-content:center;">
-    <div style="background:white; padding:2rem; border-radius:12px; text-align:center; max-width:300px; width:90%; color:#333;">
-      <h3 style="margin-top:0; color:#0d1b2a;">Kedirectory Helpline</h3>
-      <p style="font-size:0.9rem; color:#666; margin-bottom:1rem;">Need help or want to list your business?</p>
-      
-      <a id="helplineCall" href="#" style="display:block; background:#28a745; color:white; padding:0.75rem; border-radius:6px; text-decoration:none; font-weight:bold; margin-bottom:0.75rem;">📞 Call Us</a>
-      <a id="helplineWhatsapp" href="#" target="_blank" rel="noopener" style="display:block; background:#25D366; color:white; padding:0.75rem; border-radius:6px; text-decoration:none; font-weight:bold; margin-bottom:0.75rem;">💬 WhatsApp Us</a>
-      
-      <button id="closeModal" style="background:none; border:none; color:#999; text-decoration:underline; cursor:pointer; font-size:0.85rem;">Close</button>
+  <div style="border-top:1px solid #1e293b; padding-top:1.25rem; margin-top:1.25rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; font-size:0.85rem; color:#94a3b8;">
+    <div>
+      © {new Date().getFullYear()} Kedirectory. All rights reserved.
+    </div>
+    <div style="display:flex; gap:1.25rem; flex-wrap:wrap;">
+      <a href="/" style="color:#94a3b8; text-decoration:none;">Home</a>
+      <a href="/about/" style="color:#94a3b8; text-decoration:none;">About</a>
+      <a href="/privacy/" style="color:#94a3b8; text-decoration:none;">Privacy</a>
+      <a href="https://owners.kedirectory.co.ke/how-it-works.html" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:none; font-weight:600;">How It Works (Owners) ↗</a>
     </div>
   </div>
 </footer>
-
-<script>
-  // Base64 encoded phone number to hide it from scrapers
-  const encodedPhone = "KzI1NDc0MTk4NjU1Ng=="; // +254741986556
-  const decodedPhone = atob(encodedPhone);
-
-  const btn = document.getElementById('helplineBtn');
-  const modal = document.getElementById('helplineModal');
-  const closeBtn = document.getElementById('closeModal');
-  const callBtn = document.getElementById('helplineCall');
-  const waBtn = document.getElementById('helplineWhatsapp');
-
-  if (btn && modal) {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      // Set the links dynamically only when clicked
-      callBtn.href = `tel:${decodedPhone}`;
-      waBtn.href = `https://wa.me/${decodedPhone.replace('+', '')}?text=${encodeURIComponent('Hello, I need help with Kedirectory.')}`;
-      modal.style.display = 'flex';
-    });
-    
-    closeBtn.addEventListener('click', () => {
-      modal.style.display = 'none';
-    });
-
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.style.display = 'none';
-    });
-  }
-</script>
