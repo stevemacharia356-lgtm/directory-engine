@@ -50,7 +50,7 @@ const topLocations = Array.from(locationMap.entries());
       <h1 style="font-size: 2.3rem; font-weight: 800; margin-bottom: 1rem; color: white; line-height: 1.2;">
         Discover Kenya’s Best Places & Services
       </h1>
-      <p style="font-size: 1.05rem; color: #94a3b8; max-width: 600px; margin: 0 auto 2rem auto; line-height: 1.6;">
+      <p style="font-size: 1.05rem; color: #94a3b8; max-width: 600px; margin: 0 auto 1.75rem auto; line-height: 1.6;">
         Instantly search thousands of verified accommodations, schools, health facilities, and local businesses with direct WhatsApp and phone contacts.
       </p>
 
@@ -69,8 +69,13 @@ const topLocations = Array.from(locationMap.entries());
           ✨ Ask AI
         </button>
       </div>
-      <div style="margin-top: 0.85rem; font-size: 0.82rem; color: #94a3b8;">
-        Pro tip: Ask for prices, locations, amenities, or directions.
+
+      <!-- CAPABILITY CHIPS (Guiding new users on what AI can do) -->
+      <div style="margin-top: 1.15rem; display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; max-width: 640px; margin-left: auto; margin-right: auto;">
+        <span style="font-size: 0.8rem; color: #94a3b8; align-self: center; margin-right: 4px;">Try asking:</span>
+        <button type="button" class="ai-capability-chip" onclick="askAiPrompt('Where can I get a guesthouse in Hindi with Wi-Fi?')">🏨 Guesthouses with Wi-Fi</button>
+        <button type="button" class="ai-capability-chip" onclick="askAiPrompt('What are the top schools in Mpeketoni?')">🏫 Top Schools</button>
+        <button type="button" class="ai-capability-chip" onclick="askAiPrompt('Compare hotel prices and amenities')">💰 Compare Prices</button>
       </div>
     </section>
 
@@ -93,7 +98,7 @@ const topLocations = Array.from(locationMap.entries());
       </div>
     </section>
 
-    <!-- SMART LOCATION & CATEGORY DISCOVERY (Clean & Scalable) -->
+    <!-- SMART LOCATION & CATEGORY DISCOVERY -->
     <section style="background: white; border-radius: 14px; padding: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15,23,42,0.04); margin-bottom: 3rem;">
       <h2 style="font-size: 1.4rem; margin-top: 0; margin-bottom: 0.5rem; color: #0f172a;">
         📍 Find Directories by Location
@@ -106,7 +111,6 @@ const topLocations = Array.from(locationMap.entries());
         <p style="color: #64748b; margin: 0;">Directories are currently being indexed. Check back soon!</p>
       ) : (
         <div>
-          <!-- Location Selector Dropdown & Quick Chips -->
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1.5rem;">
             <select 
               id="locationSelect" 
@@ -120,7 +124,6 @@ const topLocations = Array.from(locationMap.entries());
             </select>
           </div>
 
-          <!-- Dynamic Results Container -->
           <div id="locationResultsBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; display: none;">
             <h3 id="selectedLocationTitle" style="font-size: 1.15rem; margin-top: 0; margin-bottom: 0.85rem; color: #0f172a;"></h3>
             <div id="selectedLocationDirs" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;"></div>
@@ -129,7 +132,7 @@ const topLocations = Array.from(locationMap.entries());
       )}
     </section>
 
-    <!-- HIDDEN SEO INTERNAL LINKING MESH (Full crawler index kept for SEO authority, invisible to clutter users) -->
+    <!-- HIDDEN SEO INTERNAL LINKING MESH -->
     <div style="display: none;" aria-hidden="true">
       {topLocations.map(([locName, locDirs]: [string, any[]]) => (
         <div>
@@ -145,6 +148,25 @@ const topLocations = Array.from(locationMap.entries());
   <ChatWidget mode="homepage" />
 
   <Footer />
+
+  <style>
+    .ai-capability-chip {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .ai-capability-chip:hover {
+      background: rgba(255, 255, 255, 0.22);
+      color: white;
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+  </style>
 
   <script define:vars={{ topLocations }}>
     const locationMapData = new Map(topLocations);
@@ -172,6 +194,10 @@ const topLocations = Array.from(locationMap.entries());
       `).join('');
 
       box.style.display = 'block';
+    };
+
+    window.askAiPrompt = function(promptText) {
+      window.dispatchEvent(new CustomEvent('open-ai-chat', { detail: { question: promptText } }));
     };
 
     const searchInput = document.getElementById('heroSearchInput');
