@@ -184,38 +184,38 @@ function hasValue(v: any): boolean {
   />
 
   <main>
-    <TableOfContents sections={tocSections} />
-
     {layout.map((section: any) => {
       // 1. HERO SECTION
       if (section.section === 'hero') {
         return (
-          <section id="hero" style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin-bottom:0.75rem;">
+          <section id="hero" style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin-bottom:0.75rem; border:1px solid #e2e8f0;">
             {listing.thumbnail && (
               <img src={listing.thumbnail} alt={listing.thumbnailAlt || listing.name} width="800" height="380" loading="eager" style="width:100%; max-height:380px; object-fit:cover; display:block;" />
             )}
-            <div style="padding:1.25rem;">
-              <h1 style="font-size:1.8rem; margin-bottom:0.5rem; line-height:1.3; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <div style="padding:1.5rem;">
+              <h1 style="font-size:1.9rem; margin-bottom:0.5rem; line-height:1.25; display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
                 {listing.name}
                 {isClaimed ? (
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="#0066cc" aria-label="Claimed">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                  </svg>
+                  <span style="display:inline-flex; align-items:center; gap:0.2rem; background:#eff6ff; color:#0066cc; padding:0.2rem 0.65rem; border-radius:20px; font-size:0.82rem; font-weight:600; border:1px solid #bfdbfe;">
+                    ✓ Claimed
+                  </span>
                 ) : (
-                  <span style="background:#f59e0b; color:white; padding:0.2rem 0.6rem; border-radius:20px; font-size:0.8rem; font-weight:600;">Unclaimed</span>
+                  <span style="background:#fef3c7; color:#92400e; padding:0.2rem 0.65rem; border-radius:20px; font-size:0.82rem; font-weight:600; border:1px solid #fde68a;">
+                    Unclaimed
+                  </span>
                 )}
               </h1>
               
               {!isClaimed && (
-                <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:1rem; border-radius:8px; font-size:0.95rem; margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
-                  <span><strong>Notice:</strong> This page is unclaimed. If you are the owner, claim it now to manage your business details.</span>
-                  <a href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} style="background:#f59e0b; color:white; padding:0.6rem 1.2rem; border-radius:6px; font-weight:600; text-decoration:none;">Claim this business →</a>
+                <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:1rem 1.25rem; border-radius:10px; font-size:0.95rem; margin:1rem 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+                  <span><strong>Are you the owner?</strong> Claim this business to manage details and keep your contact links active.</span>
+                  <a href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} style="background:#f59e0b; color:white; padding:0.5rem 1.1rem; border-radius:6px; font-weight:600; text-decoration:none; white-space:nowrap;">Claim this business →</a>
                 </div>
               )}
               
               {listing.summary && (
                 <div style="margin-top:0.75rem;">
-                  <div id="summaryText" style={`font-size:1.05rem; color:#444; line-height:1.6; ${listing.summary.length > 180 ? 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;' : ''}`}>
+                  <div id="summaryText" style={`font-size:1.05rem; color:#334155; line-height:1.65; ${listing.summary.length > 180 ? 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;' : ''}`}>
                     {listing.summary}
                   </div>
                   {listing.summary.length > 180 && (
@@ -231,7 +231,7 @@ function hasValue(v: any): boolean {
       // 2. PRIMARY ACTIONS (Call, WhatsApp, Website, and Social Media links)
       if (section.section === 'primary_actions') {
         return (
-          <div style="margin:0.75rem 0;">
+          <div style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
             <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
               <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
               <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
@@ -241,7 +241,7 @@ function hasValue(v: any): boolean {
                   target="_blank" 
                   rel="noopener noreferrer" 
                   data-gated={isGated ? '1' : undefined}
-                  style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.2rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;"
+                  style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.25rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem; transition:background 0.2s;"
                 >
                   🌐 Visit Website
                 </a>
@@ -249,17 +249,17 @@ function hasValue(v: any): boolean {
             </div>
 
             {hasSocials && (
-              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.65rem;">
-                <span style="font-size:0.85rem; color:#64748b; font-weight:600;">Connect:</span>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #f1f5f9;">
+                <span style="font-size:0.85rem; color:#64748b; font-weight:600;">Social Media:</span>
                 {fbUrl && (
                   <a 
                     href={fbUrl.startsWith('http') ? fbUrl : `https://${fbUrl}`} 
                     target="_blank" 
                     rel="noopener noreferrer" 
                     data-gated={isGated ? '1' : undefined}
-                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.4rem 0.85rem; background:#1877f2; color:white; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
                   >
-                    Facebook
+                    Facebook ↗
                   </a>
                 )}
                 {igUrl && (
@@ -268,9 +268,9 @@ function hasValue(v: any): boolean {
                     target="_blank" 
                     rel="noopener noreferrer" 
                     data-gated={isGated ? '1' : undefined}
-                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.4rem 0.85rem; background:#e1306c; color:white; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
                   >
-                    Instagram
+                    Instagram ↗
                   </a>
                 )}
                 {twUrl && (
@@ -279,9 +279,9 @@ function hasValue(v: any): boolean {
                     target="_blank" 
                     rel="noopener noreferrer" 
                     data-gated={isGated ? '1' : undefined}
-                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.4rem 0.85rem; background:#000000; color:white; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
+                    style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;"
                   >
-                    X (Twitter)
+                    X (Twitter) ↗
                   </a>
                 )}
               </div>
@@ -290,20 +290,25 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 3. PHOTOS — organized accordion with compact thumbnails
+      // TABLE OF CONTENTS placed naturally right after actions
+      if (section.section === 'photos' && section === layout[2]) {
+        // (Handled below)
+      }
+
+      // 3. PHOTOS
       if (section.section === 'photos') {
         if (!hasGallery) return null;
         return (
-          <section id="photos" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
-            <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.25rem;">📸 Photo Gallery</h2>
-            <p style="color:#666; font-size:0.9rem; margin:0.25rem 0 0.75rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
+          <section id="photos" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+            <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.25rem;">📸 Photo Gallery</h2>
+            <p style="color:#64748b; font-size:0.9rem; margin:0.25rem 0 1rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
             {gallery.map((cat: any, catIdx: number) => (
-              <details style="margin:0.5rem 0; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;" open={catIdx === 0 ? true : undefined}>
-                <summary style="padding:0.8rem 1rem; cursor:pointer; font-weight:600; color:#003d80; list-style:none; display:flex; align-items:center; justify-content:space-between; background:#f8f9ff;">
+              <details style="margin:0.6rem 0; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;" open={catIdx === 0 ? true : undefined}>
+                <summary style="padding:0.85rem 1.1rem; cursor:pointer; font-weight:600; color:#0f172a; list-style:none; display:flex; align-items:center; justify-content:space-between; background:#f8fafc;">
                   <span>{cat.category} <span style="font-weight:400; color:#64748b; font-size:0.85rem;">({cat.photos.length} photo{cat.photos.length === 1 ? '' : 's'})</span></span>
                   <span style="font-size:0.8rem; color:#64748b;">View ↓</span>
                 </summary>
-                <div style="padding:0.75rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 160px)); gap:0.65rem; background:#fff;">
+                <div style="padding:0.85rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 160px)); gap:0.75rem; background:#fff;">
                   {cat.photos.map((photo: any) => (
                     <div style="aspect-ratio:4/3; border-radius:8px; overflow:hidden; background:#f1f5f9; border:1px solid #e2e8f0;">
                       <img 
@@ -316,7 +321,7 @@ function hasValue(v: any): boolean {
                         data-gated={isGated ? '1' : undefined} 
                         data-photo-src={photo.src} 
                         data-photo-alt={photo.alt || cat.category}
-                        style="width:100%; height:100%; object-fit:cover; display:block; cursor:pointer; transition:transform 0.2s;" 
+                        style="width:100%; height:100%; object-fit:cover; display:block; cursor:pointer;" 
                       />
                     </div>
                   ))}
@@ -337,15 +342,15 @@ function hasValue(v: any): boolean {
         if (validFields.length === 0) return null;
 
         return (
-          <section id="decision_facts" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
-            <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">Quick Facts</h2>
-            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem;">
+          <section id="decision_facts" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+            <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.75rem;">Quick Facts</h2>
+            <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
               {validFields.map((fieldKey: string) => {
                 const value = niche[fieldKey];
                 if (Array.isArray(value)) {
-                  return value.map((v: string) => <span style="background:#f0f4ff; color:#003d80; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.85rem;">✓ {v}</span>);
+                  return value.map((v: string) => <span style="background:#eff6ff; color:#1d4ed8; padding:0.35rem 0.85rem; border-radius:20px; font-size:0.85rem; font-weight:500; border:1px solid #bfdbfe;">✓ {v}</span>);
                 }
-                return <span style="background:#f0f4ff; color:#003d80; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.85rem;">✓ {value}</span>;
+                return <span style="background:#eff6ff; color:#1d4ed8; padding:0.35rem 0.85rem; border-radius:20px; font-size:0.85rem; font-weight:500; border:1px solid #bfdbfe;">✓ {value}</span>;
               })}
             </div>
           </section>
@@ -362,16 +367,19 @@ function hasValue(v: any): boolean {
         if (validFields.length === 0) return null;
 
         return (
-          <section id="details_table" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0;">
-            <h2 style="margin-top:0; font-size:1.3rem; margin-bottom:0.5rem;">Details</h2>
-            <div style="margin-top:0.5rem;">
+          <section id="details_table" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+            <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.75rem;">Details</h2>
+            <div style="display:flex; flex-direction:column; gap:0.5rem;">
               {validFields.map((fieldKey: string) => {
                 const value = niche[fieldKey];
                 const displayLabel = formatLabel(fieldKey);
-                if (Array.isArray(value)) {
-                  return <p style="margin:0.35rem 0;"><strong>{displayLabel}:</strong> {value.join(', ')}</p>;
-                }
-                return <p style="margin:0.35rem 0;"><strong>{displayLabel}:</strong> {value}</p>;
+                const displayVal = Array.isArray(value) ? value.join(', ') : value;
+                return (
+                  <div style="display:flex; justify-content:space-between; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.95rem;">
+                    <span style="color:#64748b; font-weight:500;">{displayLabel}</span>
+                    <span style="color:#0f172a; font-weight:600; text-align:right;">{displayVal}</span>
+                  </div>
+                );
               })}
             </div>
           </section>
@@ -386,8 +394,8 @@ function hasValue(v: any): boolean {
             {hasCoords ? (
               <MapFacade lat={coords.lat} lng={coords.lng} name={listing.name} gated={isGated} />
             ) : (
-              <div style="margin-top:0.75rem; padding:1rem; background:#f8f8f8; border-radius:10px; text-align:center;">
-                <p style="margin:0; font-weight:600;">🗺️ Map pin not yet set for this business.</p>
+              <div style="margin-top:0.75rem; padding:1.25rem; background:white; border-radius:12px; border:1px solid #e2e8f0; text-align:center;">
+                <p style="margin:0; font-weight:600; color:#64748b;">🗺️ Map pin not yet set for this business.</p>
               </div>
             )}
           </div>
@@ -400,16 +408,15 @@ function hasValue(v: any): boolean {
           <div id="deep_content" style="margin:0.75rem 0;">
             <ListingFaqs faqs={listing.faqs} />
             {listing.blog?.title && (
-              <section style="background:white; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0; overflow:hidden;">
+              <section style="background:white; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; overflow:hidden; border:1px solid #e2e8f0;">
                 <details style="border:none; margin:0; padding:0;">
-                  <summary style="padding:1.25rem; font-size:1.2rem; font-weight:600; color:#804000; cursor:pointer; background:#fff8f0; border-radius:12px 12px 0 0; list-style:none;">
-                    📖 Read the Full Review
-                    <span style="display:block; font-size:0.9rem; font-weight:400; color:#666; margin-top:0.25rem;">{listing.blog.title}</span>
-                    <span style="display:inline-block; margin-top:0.5rem; font-size:0.8rem; color:#0066cc;">Tap to expand ↓</span>
+                  <summary style="padding:1.25rem 1.5rem; font-size:1.2rem; font-weight:600; color:#0f172a; cursor:pointer; background:#f8fafc; display:flex; align-items:center; justify-content:space-between;">
+                    <span>📖 Read the Full Review: {listing.blog.title}</span>
+                    <span style="font-size:0.85rem; color:#0066cc; font-weight:500;">Tap to expand ↓</span>
                   </summary>
-                  <div style="padding:1.25rem; line-height:1.8;">
-                    <p style="font-style:italic; color:#666; margin-bottom:0.5rem;">{listing.blog.excerpt}</p>
-                    <time datetime={listing.blog.lastModified} style="font-size:0.8rem; color:#999;">
+                  <div style="padding:1.5rem; line-height:1.8; color:#334155;">
+                    <p style="font-style:italic; color:#64748b; margin-bottom:1rem; font-size:1.02rem;">{listing.blog.excerpt}</p>
+                    <time datetime={listing.blog.lastModified} style="font-size:0.82rem; color:#94a3b8; display:block; margin-bottom:1.25rem;">
                       🕐 Last updated: {new Date(listing.blog.lastModified).toLocaleDateString('en-KE', { year: 'numeric', month: 'long', day: 'numeric' })}
                     </time>
                     <div style="margin-top:1rem;">
@@ -425,20 +432,23 @@ function hasValue(v: any): boolean {
       return null;
     })}
 
+    {/* Table of Contents positioned right after actions for immediate retrieval */}
+    <TableOfContents sections={tocSections} />
+
     {/* Collapsible internal linking */}
     {(siblingListings.length > 0 || sameNiche.length > 0 || sameLocation.length > 0) && (
-      <details style="background:white; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.08); margin:0.75rem 0; overflow:hidden; border:1px solid #e0e0e0;">
-        <summary style="padding:1.25rem; font-size:1.15rem; font-weight:600; color:#003d80; cursor:pointer; background:#f8f9ff; list-style:none; display:flex; align-items:center; gap:0.5rem;">
-          🌐 Explore More Options in {locationDisplay} & Other Locations
-          <span style="font-size:0.8rem; color:#666; font-weight:400; margin-left:auto;">Tap to expand ↓</span>
+      <details style="background:white; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:1.5rem 0; overflow:hidden; border:1px solid #e2e8f0;">
+        <summary style="padding:1.25rem 1.5rem; font-size:1.15rem; font-weight:600; color:#0f172a; cursor:pointer; background:#f8fafc; display:flex; align-items:center; justify-content:space-between;">
+          <span>🌐 Explore More Options in {locationDisplay} & Other Locations</span>
+          <span style="font-size:0.85rem; color:#0066cc; font-weight:500;">Tap to expand ↓</span>
         </summary>
-        <div style="padding:1.25rem; background:#fff;">
+        <div style="padding:1.5rem; background:#fff;">
           {siblingListings.length > 0 && (
             <div style="margin-bottom:1.5rem;">
-              <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">🔍 More {nicheDisplay} in {locationDisplay}</h3>
+              <h3 style="font-size:1.05rem; margin-top:0; padding-bottom:0.4rem; border-bottom:2px solid #f1f5f9;">🔍 More {nicheDisplay} in {locationDisplay}</h3>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
                 {siblingListings.slice(0, 6).map((other: any) => (
-                  <a href={`/${directoryData.directory}/${other.slug}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #e0e6ff; color:#003d80; text-decoration:none; border-radius:10px; font-weight:600; font-size:0.95rem;">
+                  <a href={`/${directoryData.directory}/${other.slug}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #bfdbfe; color:#1d4ed8; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.92rem;">
                     🏠 {other.name}
                   </a>
                 ))}
@@ -447,10 +457,10 @@ function hasValue(v: any): boolean {
           )}
           {sameNiche.length > 0 && (
             <div style="margin-bottom:1.5rem;">
-              <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">📍 {nicheDisplay} in Other Locations</h3>
+              <h3 style="font-size:1.05rem; margin-top:0; padding-bottom:0.4rem; border-bottom:2px solid #f1f5f9;">📍 {nicheDisplay} in Other Locations</h3>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
                 {sameNiche.map((dir: any) => (
-                  <a href={`/${dir.directory}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #e0e6ff; color:#003d80; text-decoration:none; border-radius:10px; font-weight:600; font-size:0.95rem;">
+                  <a href={`/${dir.directory}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #bfdbfe; color:#1d4ed8; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.92rem;">
                     📍 {dir.nicheDisplay} in {dir.locationDisplay}
                   </a>
                 ))}
@@ -459,10 +469,10 @@ function hasValue(v: any): boolean {
           )}
           {sameLocation.length > 0 && (
             <div>
-              <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">🏢 Other Categories in {locationDisplay}</h3>
+              <h3 style="font-size:1.05rem; margin-top:0; padding-bottom:0.4rem; border-bottom:2px solid #f1f5f9;">🏢 Other Categories in {locationDisplay}</h3>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
                 {sameLocation.map((dir: any) => (
-                  <a href={`/${dir.directory}/`} style="display:block; padding:0.85rem 1rem; background:#f8fff8; border:1px solid #e0ffe0; color:#1a7a3a; text-decoration:none; border-radius:10px; font-weight:600; font-size:0.95rem;">
+                  <a href={`/${dir.directory}/`} style="display:block; padding:0.85rem 1rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.92rem;">
                     🏢 {dir.nicheDisplay} in {dir.locationDisplay}
                   </a>
                 ))}
@@ -474,32 +484,32 @@ function hasValue(v: any): boolean {
     )}
 
     <div style="margin:2rem 0; text-align:center;">
-      <a href={`/${directoryData.directory}/`} style="display:inline-block; padding:0.75rem 1.5rem; background:#0066cc; color:white; text-decoration:none; border-radius:8px; font-weight:600;">
+      <a href={`/${directoryData.directory}/`} style="display:inline-block; padding:0.75rem 1.5rem; background:var(--primary); color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;">
         ← Back to {dirLabel}
       </a>
     </div>
 
-    <!-- Lightbox Modal with Next/Prev and Caption -->
-    <div id="lightbox" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:9999; align-items:center; justify-content:center; flex-direction:column;">
-      <button id="lightboxClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:white; font-size:2rem; cursor:pointer; z-index:10000;">✕</button>
-      <button id="lightboxPrev" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">←</button>
-      <img id="lightboxImg" src="" alt="" style="max-width:95%; max-height:85%; object-fit:contain; border-radius:8px;" />
-      <p id="lightboxCaption" style="color:white; margin-top:1rem; font-size:0.9rem; text-align:center; padding:0 1rem;"></p>
-      <button id="lightboxNext" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
+    <!-- Lightbox Modal -->
+    <div id="lightbox" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.95); z-index:9999; align-items:center; justify-content:center; flex-direction:column;">
+      <button id="lightboxClose" style="position:absolute; top:20px; right:20px; background:none; border:none; color:white; font-size:2rem; cursor:pointer; z-index:10000;">✕</button>
+      <button id="lightboxPrev" style="position:absolute; left:15px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.15); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">←</button>
+      <img id="lightboxImg" src="" alt="" style="max-width:92%; max-height:82vh; object-fit:contain; border-radius:8px;" />
+      <p id="lightboxCaption" style="color:white; margin-top:1rem; font-size:0.95rem; text-align:center; padding:0 1rem;"></p>
+      <button id="lightboxNext" style="position:absolute; right:15px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.15); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
     </div>
 
-    <!-- Terminal Gate Modal (for locked/unpaid claimed listings) -->
+    <!-- Terminal Gate Modal -->
     {isGated && (
-      <div id="gateModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10001; align-items:center; justify-content:center; padding:1rem;">
-        <div style="background:white; padding:2rem; border-radius:12px; text-align:center; max-width:340px; width:100%; color:#333;">
-          <h3 id="gateTitle" style="margin-top:0; color:#0d1b2a;">Contact temporarily unavailable</h3>
-          <p id="gateBody" style="font-size:0.92rem; color:#555; line-height:1.6; margin-bottom:1.25rem;">
+      <div id="gateModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.7); z-index:10001; align-items:center; justify-content:center; padding:1rem;">
+        <div style="background:white; padding:2rem; border-radius:12px; text-align:center; max-width:360px; width:100%; color:#0f172a; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+          <h3 id="gateTitle" style="margin-top:0; color:#0f172a; font-size:1.25rem;">Contact temporarily unavailable</h3>
+          <p id="gateBody" style="font-size:0.92rem; color:#475569; line-height:1.6; margin-bottom:1.25rem;">
             This business's Kedirectory subscription has lapsed. Our team can help you reach them.
           </p>
-          <button id="gateHelpline" style="display:block; width:100%; background:#0066cc; color:white; border:none; padding:0.8rem; border-radius:6px; font-weight:bold; cursor:pointer; margin-bottom:0.75rem;">
-            📞 Contact Kedirectory
+          <button id="gateHelpline" style="display:block; width:100%; background:#2563eb; color:white; border:none; padding:0.8rem; border-radius:8px; font-weight:600; cursor:pointer; margin-bottom:0.75rem;">
+            📞 Contact Kedirectory Helpline
           </button>
-          <button id="gateClose" style="background:none; border:none; color:#999; text-decoration:underline; cursor:pointer; font-size:0.85rem;">
+          <button id="gateClose" style="background:none; border:none; color:#64748b; text-decoration:underline; cursor:pointer; font-size:0.88rem;">
             Close
           </button>
         </div>
