@@ -1,5 +1,5 @@
 ---
-import { getDirectorySlugsAndData } from '../lib/firestore';
+import { getAllDirectorySlugs, getDirectoryData } from '../lib/firestore';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ChatWidget from '../components/ChatWidget.astro';
 import Footer from '../components/Footer.astro';
@@ -7,8 +7,9 @@ import Footer from '../components/Footer.astro';
 // Fetch all published directories to build location & niche cards
 let directories = [];
 try {
-  const allDirs = await getDirectorySlugsAndData();
-  directories = allDirs.filter((d: any) => d && d.status === 'published' && d.listings && d.listings.length > 0);
+  const slugs = await getAllDirectorySlugs();
+  const results = await Promise.all(slugs.map(slug => getDirectoryData(slug)));
+  directories = results.filter((d: any) => d && d.status === 'published' && d.listings && d.listings.length > 0);
 } catch (e) {
   console.warn('Could not fetch directories for homepage:', e);
 }
