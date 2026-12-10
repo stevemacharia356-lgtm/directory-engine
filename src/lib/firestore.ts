@@ -33,6 +33,16 @@ export interface NicheFieldDef {
   nicheSpecificKey: string;
 }
 
+export interface BookingFormField {
+  fieldName: string;
+  label: string;
+  inputType: 'text' | 'number' | 'date' | 'time' | 'dropdown' | 'textarea';
+  required?: boolean;
+  options?: string[];
+  min?: number | null;
+  max?: number | null;
+}
+
 export interface NicheLayout {
   directoryCard?: string[];
   listingPage?: Array<{ section: string; fields: string[]; }>;
@@ -59,6 +69,12 @@ export interface Listing {
   blog: Blog;
   nicheSpecific: NicheSpecific;
   lastEditedAt: string;
+  ownerUid?: string | null;
+  verified?: boolean;
+  bookingsEnabled?: boolean;
+  actionsLocked?: boolean | null;
+  actionsUnlockedUntil?: string;
+  trialEndsAt?: string;
 }
 
 export interface DirectoryData {
@@ -79,10 +95,13 @@ export interface DirectoryData {
   globalFaqs: Faq[];
   nicheFieldDefs?: NicheFieldDef[];
   nicheLayout?: NicheLayout;
+  bookingFormFields?: BookingFormField[];
 }
 
 export interface BusinessData {
   name: string;
+  category?: string;
+  nicheSlug?: string;
   tagline?: string;
   description: string;
   phone?: string;
@@ -97,12 +116,24 @@ export interface BusinessData {
   blog?: { title: string; body: string; bodyHtml?: string; lastModified: string; };
   status: string;
   lastEditedAt: string;
+  ownerUid?: string | null;
+  verified?: boolean;
+  bookingsEnabled?: boolean;
+  actionsLocked?: boolean | null;
+  actionsUnlockedUntil?: string;
+  trialEndsAt?: string;
+  bookingFormFields?: BookingFormField[];
 }
 
 export interface RelatedDirectories {
   sameNiche: DirectoryData[];
   sameLocation: DirectoryData[];
 }
+
+const DEFAULT_BOOKING_FIELDS: BookingFormField[] = [
+  { fieldName: 'date', label: 'Preferred Date', inputType: 'date', required: true, options: [], min: null, max: null },
+  { fieldName: 'time', label: 'Preferred Time', inputType: 'time', required: false, options: [], min: null, max: null }
+];
 
 function sanitizeHtml(html: string): string {
   return html
@@ -125,17 +156,39 @@ function validateListing(listing: any, directorySlug: string): Listing | null {
   }
 }
 
-export async function getNicheFieldDefs(nicheSlug: string): Promise<{ fields: NicheFieldDef[], layout?: NicheLayout } | null> {
+export async function getNicheFieldDefs(nicheSlug: string): Promise<{ fields: NicheFieldDef[], layout?: NicheLayout, bookingFormFields?: BookingFormField[] } | null> {
   try {
     const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase()).get();
     if (!doc.exists) return null;
     const data = doc.data();
     if (!data || !data.fields) return null;
-    return { fields: data.fields as NicheFieldDef[], layout: data.layout as NicheLayout | undefined };
+    return {
+      fields: data.fields as NicheFieldDef[],
+      layout: data.layout as NicheLayout | undefined,
+      bookingFormFields: Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0
+        ? (data.bookingFormFields as BookingFormField[])
+        : undefined
+    };
   } catch (error) {
     console.error(`Failed to fetch niche fields for ${nicheSlug}:`, error);
     return null;
   }
+}
+
+export async function getBookingFormFields(nicheSlug?: string): Promise<BookingFormField[]> {
+  if (!nicheSlug) return DEFAULT_BOOKING_FIELDS;
+  try {
+    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
+    if (doc.exists) {
+      const data = doc.data();
+      if (data && Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0) {
+        return data.bookingFormFields as BookingFormField[];
+      }
+    }
+  } catch (error) {
+    console.warn(`Failed to fetch bookingFormFields for ${nicheSlug}:`, error);
+  }
+  return DEFAULT_BOOKING_FIELDS;
 }
 
 export async function getDirectoryData(directory: string): Promise<DirectoryData | null> {
@@ -176,17 +229,14 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
     // ============================================
     // UNIFIED NICHE LOADING (V2.3)
     // ============================================
-    // REMOVED: the `knownNiches` blacklist that skipped the original 5 niches
-    // (guesthouse, hotel, apartment, school, health). It forced them onto
-    // `defaultLayout` with legacy keys (rooms/checkIn/amenities), so once their
-    // data moved to Firestore-driven field names nothing matched and every
-    // section was hidden. ALL niches now load fields + layout from Firestore.
     const result = await getNicheFieldDefs(data.nicheSlug);
     if (result) {
       data.nicheFieldDefs = result.fields;
       data.nicheLayout = result.layout;
+      data.bookingFormFields = result.bookingFormFields || DEFAULT_BOOKING_FIELDS;
     } else {
       console.warn(`No nicheFields/${data.nicheSlug} document — ${directory} will use defaultLayout.`);
+      data.bookingFormFields = DEFAULT_BOOKING_FIELDS;
     }
     
     return data;
@@ -243,6 +293,10 @@ export async function getBusinessData(business: string): Promise<BusinessData | 
     if (data.blog?.body) {
       const rawHtml = marked.parse(data.blog.body) as string;
       data.blog.bodyHtml = sanitizeHtml(rawHtml);
+    }
+
+    if (data.bookingsEnabled) {
+      data.bookingFormFields = await getBookingFormFields(data.nicheSlug);
     }
     
     return data;

@@ -1,0 +1,455 @@
+---
+import type { BookingFormField } from '../lib/firestore';
+
+export interface Props {
+  targetType: 'listing' | 'business';
+  directoryId?: string;
+  listingId?: string;
+  businessId?: string;
+  businessName: string;
+  bookingFormFields: BookingFormField[];
+}
+
+const {
+  targetType,
+  directoryId = '',
+  listingId = '',
+  businessId = '',
+  businessName,
+  bookingFormFields = []
+} = Astro.props;
+
+const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length > 0
+  ? bookingFormFields
+  : [
+      { fieldName: 'date', label: 'Preferred Date', inputType: 'date', required: true, options: [], min: null, max: null },
+      { fieldName: 'time', label: 'Preferred Time', inputType: 'time', required: false, options: [], min: null, max: null }
+    ];
+---
+
+<div id="bookingModalOverlay" class="bk-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="bkModalTitle">
+  <div class="bk-modal">
+    <button type="button" id="bkCloseBtn" class="bk-close" aria-label="Close booking form">✕</button>
+
+    <div id="bkFormSection">
+      <div class="bk-header">
+        <span class="bk-pill">📅 Instant Booking Request</span>
+        <h2 id="bkModalTitle" style="margin:0.35rem 0 0.2rem 0; font-size:1.3rem; color:#0f172a;">Book {businessName}</h2>
+        <p style="margin:0; font-size:0.88rem; color:#64748b;">Fill in your details below — no account needed.</p>
+      </div>
+
+      <form id="bkBookingForm" class="bk-form">
+        <!-- Hidden Honeypot (anti-bot) -->
+        <div style="position:absolute; left:-9999px; opacity:0; height:0; overflow:hidden;" aria-hidden="true">
+          <label for="bkHoneypot">Leave empty</label>
+          <input type="text" id="bkHoneypot" name="websiteUrl" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <!-- Dynamic AI Niche Fields -->
+        {safeFields.map((field: any) => {
+          const inputId = `bk_niche_${field.fieldName}`;
+          const isReq = field.required === true;
+          return (
+            <div class="bk-field">
+              <label for={inputId}>
+                {field.label} {isReq && <span style="color:#dc2626;">*</span>}
+              </label>
+
+              {field.inputType === 'dropdown' ? (
+                <select id={inputId} name={`niche_${field.fieldName}`} data-niche-field={field.fieldName} required={isReq}>
+                  <option value="">-- Select {field.label} --</option>
+                  {(field.options || []).map((opt: string) => (
+                    <option value={opt}>{opt}</option>
+                  ))}
+                </select>
+              ) : field.inputType === 'textarea' ? (
+                <textarea id={inputId} name={`niche_${field.fieldName}`} data-niche-field={field.fieldName} rows="2" required={isReq} />
+              ) : field.inputType === 'number' ? (
+                <input
+                  type="number"
+                  id={inputId}
+                  name={`niche_${field.fieldName}`}
+                  data-niche-field={field.fieldName}
+                  min={field.min ?? 1}
+                  max={field.max ?? undefined}
+                  required={isReq}
+                />
+              ) : field.inputType === 'date' ? (
+                <input
+                  type="date"
+                  id={inputId}
+                  name={`niche_${field.fieldName}`}
+                  data-niche-field={field.fieldName}
+                  class="bk-date-input"
+                  required={isReq}
+                />
+              ) : field.inputType === 'time' ? (
+                <input
+                  type="time"
+                  id={inputId}
+                  name={`niche_${field.fieldName}`}
+                  data-niche-field={field.fieldName}
+                  required={isReq}
+                />
+              ) : (
+                <input
+                  type="text"
+                  id={inputId}
+                  name={`niche_${field.fieldName}`}
+                  data-niche-field={field.fieldName}
+                  required={isReq}
+                />
+              )}
+            </div>
+          );
+        })}
+
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:0.9rem 0;" />
+
+        <!-- Universal Fields -->
+        <div class="bk-field">
+          <label for="bkCustomerName">Full Name <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="bkCustomerName" placeholder="e.g., Amina Hassan" required minlength="2" maxlength="80" />
+        </div>
+
+        <div class="bk-field">
+          <label for="bkCustomerPhone">Phone Number (Kenya) <span style="color:#dc2626;">*</span></label>
+          <input type="tel" id="bkCustomerPhone" placeholder="e.g., 0712 345 678 or 0110 345 678" required />
+        </div>
+
+        <div class="bk-field">
+          <label for="bkCustomerEmail">Email (optional)</label>
+          <input type="email" id="bkCustomerEmail" placeholder="you@example.com" />
+        </div>
+
+        <div class="bk-field">
+          <label for="bkNotes">Special Requests / Notes (optional)</label>
+          <textarea id="bkNotes" rows="2" maxlength="500" placeholder="Any extra details for the business..."></textarea>
+        </div>
+
+        <!-- Server-Verified Math Captcha -->
+        <div class="bk-captcha-box">
+          <label for="bkCaptchaAnswer" id="bkCaptchaQuestion" style="font-weight:700; color:#0f172a; font-size:0.9rem;">
+            Loading quick security check...
+          </label>
+          <input type="number" id="bkCaptchaAnswer" placeholder="Answer" required style="width:110px;" />
+        </div>
+
+        <div id="bkErrorBox" class="bk-error" style="display:none;"></div>
+
+        <button type="submit" id="bkSubmitBtn" class="bk-submit-btn">
+          Send Booking Request
+        </button>
+      </form>
+    </div>
+
+    <!-- Confirmation Screen -->
+    <div id="bkSuccessSection" style="display:none; text-align:center; padding:1rem 0.25rem;">
+      <div style="font-size:3rem; margin-bottom:0.5rem;">✅</div>
+      <h2 style="margin:0 0 0.5rem 0; color:#0f172a; font-size:1.35rem;">Booking Request Sent!</h2>
+      <p id="bkSuccessMsg" style="color:#334155; font-size:0.96rem; line-height:1.6; margin-bottom:1rem;"></p>
+      <div class="bk-ref-badge">
+        Reference: <strong id="bkSuccessRef"></strong>
+      </div>
+      <button type="button" id="bkDoneBtn" class="bk-submit-btn" style="background:#0f172a; margin-top:1.25rem;">
+        Done
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .bk-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    z-index: 10002;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .bk-modal {
+    background: #ffffff;
+    border-radius: 16px;
+    max-width: 480px;
+    width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 1.5rem;
+    position: relative;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    color: #1e293b;
+  }
+  .bk-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: #f1f5f9;
+    border: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 1.05rem;
+    cursor: pointer;
+    color: #475569;
+    font-weight: 700;
+  }
+  .bk-close:hover { background: #e2e8f0; }
+  .bk-pill {
+    display: inline-block;
+    background: #ffedd5;
+    color: #9a3412;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+  }
+  .bk-form { margin-top: 1rem; }
+  .bk-field { margin-bottom: 0.85rem; }
+  .bk-field label {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 0.3rem;
+  }
+  .bk-field input, .bk-field select, .bk-field textarea {
+    width: 100%;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    box-sizing: border-box;
+    background: #fff;
+  }
+  .bk-field input:focus, .bk-field select:focus, .bk-field textarea:focus {
+    outline: none;
+    border-color: #ea580c;
+  }
+  .bk-captcha-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 0.7rem 0.85rem;
+    border-radius: 8px;
+    margin-bottom: 0.9rem;
+  }
+  .bk-captcha-box input {
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+  .bk-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    margin-bottom: 0.85rem;
+  }
+  .bk-submit-btn {
+    width: 100%;
+    padding: 0.85rem 1.25rem;
+    background: #ea580c;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .bk-submit-btn:hover { background: #c2410c; }
+  .bk-submit-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+  .bk-ref-badge {
+    display: inline-block;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #15803d;
+    padding: 0.55rem 1.1rem;
+    border-radius: 10px;
+    font-size: 0.95rem;
+  }
+</style>
+
+<script define:vars={{ targetType, directoryId, listingId, businessId, businessName }}>
+  const CHALLENGE_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/getBookingChallenge';
+  const SUBMIT_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/submitBooking';
+
+  let currentChallenge = null;
+
+  function setMinDates() {
+    const nowEat = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    const todayStr = nowEat.toISOString().slice(0, 10);
+    const dateInputs = Array.from(document.querySelectorAll('#bkBookingForm .bk-date-input'));
+    dateInputs.forEach((inp, idx) => {
+      inp.min = todayStr;
+      if (idx === 0 && dateInputs.length > 1) {
+        inp.addEventListener('change', () => {
+          if (inp.value) {
+            dateInputs[1].min = inp.value;
+            if (dateInputs[1].value && dateInputs[1].value < inp.value) {
+              dateInputs[1].value = inp.value;
+            }
+          }
+        });
+      }
+    });
+  }
+
+  async function loadChallenge() {
+    const qLabel = document.getElementById('bkCaptchaQuestion');
+    const ansInput = document.getElementById('bkCaptchaAnswer');
+    if (qLabel) qLabel.textContent = 'Loading security check...';
+    if (ansInput) ansInput.value = '';
+    currentChallenge = null;
+
+    try {
+      const resp = await fetch(CHALLENGE_URL);
+      const data = await resp.json();
+      if (data && data.success) {
+        currentChallenge = data;
+        if (qLabel) qLabel.textContent = data.question + ' *';
+      } else {
+        if (qLabel) qLabel.textContent = 'Security check failed — refresh page.';
+      }
+    } catch (e) {
+      if (qLabel) qLabel.textContent = 'Could not load security check.';
+    }
+  }
+
+  window.openBookingModal = function() {
+    const overlay = document.getElementById('bookingModalOverlay');
+    const formSec = document.getElementById('bkFormSection');
+    const successSec = document.getElementById('bkSuccessSection');
+    const errBox = document.getElementById('bkErrorBox');
+    if (!overlay) return;
+
+    if (formSec) formSec.style.display = 'block';
+    if (successSec) successSec.style.display = 'none';
+    if (errBox) errBox.style.display = 'none';
+
+    setMinDates();
+    loadChallenge();
+
+    overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  };
+
+  function closeBookingModal() {
+    const overlay = document.getElementById('bookingModalOverlay');
+    if (overlay) overlay.style.display = 'none';
+    document.body.style.overflow = 'auto';
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const overlay = document.getElementById('bookingModalOverlay');
+    const closeBtn = document.getElementById('bkCloseBtn');
+    const doneBtn = document.getElementById('bkDoneBtn');
+    const form = document.getElementById('bkBookingForm');
+
+    if (closeBtn) closeBtn.addEventListener('click', closeBookingModal);
+    if (doneBtn) doneBtn.addEventListener('click', closeBookingModal);
+    if (overlay) {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeBookingModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && overlay && overlay.style.display === 'flex') {
+        closeBookingModal();
+      }
+    });
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('bkErrorBox');
+        const submitBtn = document.getElementById('bkSubmitBtn');
+        const showErr = (msg) => {
+          if (errBox) {
+            errBox.textContent = msg;
+            errBox.style.display = 'block';
+          }
+        };
+
+        if (errBox) errBox.style.display = 'none';
+
+        const customerName = document.getElementById('bkCustomerName').value.trim();
+        const rawPhone = document.getElementById('bkCustomerPhone').value.replace(/[\s\-().]/g, '');
+        const customerEmail = document.getElementById('bkCustomerEmail').value.trim();
+        const notes = document.getElementById('bkNotes').value.trim();
+        const captchaAnswer = document.getElementById('bkCaptchaAnswer').value.trim();
+        const honeypot = document.getElementById('bkHoneypot').value;
+
+        if (!/^(?:\+?254|0)[17]\d{8}$/.test(rawPhone)) {
+          showErr('Please enter a valid Kenyan phone number (e.g. 0712 345 678 or 0110 345 678).');
+          return;
+        }
+        if (!currentChallenge || !currentChallenge.token) {
+          showErr('Security check not ready. Please wait a second and try again.');
+          return;
+        }
+
+        const nicheAnswers = {};
+        document.querySelectorAll('#bkBookingForm [data-niche-field]').forEach((el) => {
+          const key = el.getAttribute('data-niche-field');
+          if (key) nicheAnswers[key] = el.value.trim();
+        });
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending request...';
+
+        try {
+          const resp = await fetch(SUBMIT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              targetType,
+              directoryId,
+              listingId,
+              businessId,
+              customerName,
+              customerPhone: rawPhone,
+              customerEmail,
+              notes,
+              nicheAnswers,
+              challengeId: currentChallenge.challengeId,
+              challengeTs: currentChallenge.ts,
+              challengeToken: currentChallenge.token,
+              challengeAnswer: captchaAnswer,
+              honeypot
+            })
+          });
+
+          const data = await resp.json();
+          if (!resp.ok || !data.success) {
+            showErr(data.error || 'Could not send booking request. Please try again.');
+            loadChallenge();
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send Booking Request';
+            return;
+          }
+
+          document.getElementById('bkFormSection').style.display = 'none';
+          document.getElementById('bkSuccessMsg').textContent = data.message || `Your booking request has been sent to ${businessName}.`;
+          document.getElementById('bkSuccessRef').textContent = data.bookingRef || '';
+          document.getElementById('bkSuccessSection').style.display = 'block';
+          form.reset();
+        } catch (err) {
+          showErr('Network error. Please check your internet connection and try again.');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Send Booking Request';
+        }
+      });
+    }
+  });
+</script>

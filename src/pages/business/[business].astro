@@ -6,6 +6,7 @@ import PhoneButton from '../../components/PhoneButton.astro';
 import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import WrittenDirections from '../../components/WrittenDirections.astro';
 import MapFacade from '../../components/MapFacade.astro';
+import BookingModal from '../../components/BookingModal.astro';
 import { getAllBusinessSlugs, getBusinessData, getAllDirectorySlugs, getDirectoryData } from '../../lib/firestore';
 
 export async function getStaticPaths() {
@@ -44,6 +45,22 @@ for (const otherSlug of allSlugs) {
 
 const isVerified = data.verified === true;
 const gallery = data.gallery || [];
+
+// Standing check (mirrors listing pages)
+const rawLock = (data as any).actionsLocked;
+const trialEndRaw = (data as any).trialEndsAt;
+const trialEndMs = trialEndRaw ? new Date(trialEndRaw).getTime() : NaN;
+const trialExpired = isFinite(trialEndMs) && Date.now() > trialEndMs;
+const unlockUntilRaw = (data as any).actionsUnlockedUntil;
+const unlockUntilMs = unlockUntilRaw ? new Date(unlockUntilRaw).getTime() : NaN;
+const paidExpired = isFinite(unlockUntilMs) && Date.now() > unlockUntilMs;
+const isGated = isVerified && (
+  rawLock === true ||
+  (rawLock === false && paidExpired) ||
+  ((rawLock === null || rawLock === undefined) && trialExpired)
+);
+
+const showBookNow = isVerified && !isGated && !!data.ownerUid && data.bookingsEnabled === true;
 
 // Related directories at same location
 const allDirs = await getAllDirectorySlugs();
@@ -155,10 +172,20 @@ gallery.forEach((cat: any) => {
       </div>
     </section>
 
-    {isVerified ? (
+    {isVerified && !isGated ? (
       <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin:1.25rem 0;">
         {data.phone && <PhoneButton phone={data.phone} display={data.phoneDisplay || data.phone} />}
         {data.whatsapp && <WhatsAppButton number={data.whatsapp} message={data.whatsappMessage || 'Hello, I visited your website.'} />}
+        {showBookNow && (
+          <button
+            type="button"
+            id="bookNowBtn"
+            onclick="window.openBookingModal && window.openBookingModal()"
+            style="display:inline-flex; align-items:center; gap:0.45rem; padding:0.75rem 1.35rem; background:#ea580c; color:white; border:none; border-radius:8px; font-weight:700; font-size:0.95rem; cursor:pointer; box-shadow:0 2px 6px rgba(234,88,12,0.28);"
+          >
+            📅 Book Now
+          </button>
+        )}
       </div>
     ) : (
       <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin:1.25rem 0; position:relative; opacity:0.6;">
@@ -283,7 +310,6 @@ gallery.forEach((cat: any) => {
         </summary>
         
         <div style="padding:1.25rem; background:#fff;">
-          {/* Related directories at same location */}
           {relatedDirs.length > 0 && (
             <div style="margin-bottom:1.5rem;">
               <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">📍 Directories in {data.location}</h3>
@@ -297,7 +323,6 @@ gallery.forEach((cat: any) => {
             </div>
           )}
 
-          {/* Same category, other locations */}
           {sameCategoryBiz.length > 0 && data.category && (
             <div style="margin-bottom:1.5rem;">
               <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">🏢 Other {data.category} Businesses in Kenya</h3>
@@ -311,7 +336,6 @@ gallery.forEach((cat: any) => {
             </div>
           )}
 
-          {/* Other businesses in same location */}
           {sameLocationBiz.length > 0 && (
             <div>
               <h3 style="font-size:1.1rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #e8e8e8;">🏢 Other Businesses in {data.location}</h3>
@@ -333,6 +357,15 @@ gallery.forEach((cat: any) => {
         ← Back to Home
       </a>
     </div>
+
+    {showBookNow && (
+      <BookingModal
+        targetType="business"
+        businessId={business}
+        businessName={data.name}
+        bookingFormFields={data.bookingFormFields || []}
+      />
+    )}
 
     <div id="lightbox" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:9999; align-items:center; justify-content:center; flex-direction:column;">
       <button id="lightboxClose" style="position:absolute; top:15px; right:15px; background:none; border:none; color:white; font-size:2rem; cursor:pointer; z-index:10000;">✕</button>
