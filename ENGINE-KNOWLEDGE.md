@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.8 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.9 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -28,16 +28,17 @@ Dynamic Listing Pages: `[slug].astro` loops through `listingPage` array.
 Unknown Means No: Empty/null fields hide that section.
 Fallback: `defaultLayout` if AI layout is missing.
 
-UNIFIED NICHE LOADING (V2.3 / V2.8)
-`src/lib/firestore.ts` loads `fields`, `layout`, AND `bookingFormFields` from `nicheFields/{nicheSlug}` for EVERY niche. There is no niche blacklist; the original 5 (guesthouse, hotel, apartment, school, health) load from Firestore exactly like custom niches.
+UNIFIED NICHE LOADING (V2.3 / V2.9)
+`src/lib/firestore.ts` loads `fields`, `layout`, `bookingFormFields`, AND `bookingCatalogTemplate.sectionTitle` (`bookingCatalogTitle`) from `nicheFields/{nicheSlug}` for EVERY niche. There is no niche blacklist; the original 5 (guesthouse, hotel, apartment, school, health) load from Firestore exactly like custom niches.
 `nicheSlug` (the explicit field on the directory document) is the authoritative key. It is used intact — never split on '-' and never stripped of hyphens — so multi-word ids like `restaurant-grill-and-choma-zone` resolve correctly.
-`getBookingFormFields(nicheSlug)` also supplies booking field definitions for standalone business pages (falling back to `[Preferred Date, Preferred Time]` if absent).
+`getBookingFormFields(nicheSlug)` and `getBookingCatalogTitle(nicheSlug)` also supply booking field definitions and catalog titles for standalone business pages (falling back to `[Preferred Date, Preferred Time]` and `'Prices, Menu & Booking'` if absent).
 
-LAYOUT SECTION CONTRACT & UX HIERARCHY (V2.7 — PHASE D)
-`[slug].astro` renders: hero, primary_actions, photos, decision_facts, details_table, location, deep_content.
+LAYOUT SECTION CONTRACT & UX HIERARCHY (V2.7 / V2.9)
+`[slug].astro` renders: hero, primary_actions, (TableOfContents + BookingShowcase), photos, decision_facts, details_table, location, deep_content.
 UX Hierarchy Polish (V2.7):
 - **Hero & Primary Actions First:** Hero (image, title, claim badge, summary) sits at the very top, followed immediately by **Primary Actions** (Call, WhatsApp, Book Now when enabled, Website, Social Media buttons).
 - **On This Page (`TableOfContents`):** Positioned immediately below primary actions so visitors can jump instantly to what they need without scrolling.
+- **Visual Booking Showcase (`BookingShowcase.astro`):** Rendered right below `TableOfContents` when `bookingsEnabled === true` (and items, intro, or rules exist), showcasing category filter pills, item cards with KES prices + units + 0–3 photo switcher, accepted direct payment methods, and business booking rules.
 - **Quick Facts & Details:** Shown fully without progressive disclosure toggles for instant scannability on mobile phones.
 - **Photo Gallery:** Accordion categories (first open by default) with compact thumbnails (never stretch full-screen) and full-size lightbox browser.
 - **Listing FAQs:** Clean, professional accordion styling matching directory-level FAQs.
@@ -56,11 +57,18 @@ In `primary_actions`:
 - Website Button: `🌐 Visit Website` (renders if `listing.website` exists; gated-aware)
 - Social Badges: Clean badges for Facebook, Instagram, and Twitter/X (open native mobile apps via universal links; gated-aware)
 
-DYNAMIC AI BOOKING SYSTEM (V2.8 — PHASE E)
-`src/components/BookingModal.astro` (used on `[slug].astro` and `[business].astro`):
-- Renders AI-generated niche fields (`bookingFormFields` from `nicheFields/{nicheSlug}`, max 6 fields) + 4 universal fields appended automatically: Full Name, Phone Number (Kenya `07xx`/`01xx`/`+254`), optional Email, optional Special Requests / Notes.
-- Server-verified anti-abuse: fetches HMAC-signed math challenge from `https://us-central1-directory-engine-7a41f.cloudfunctions.net/getBookingChallenge` on modal open, includes hidden honeypot field, enforces min 2s fill time, date-logic validation (`min` today EAT + checkout >= checkin), and submits via `POST` to `https://us-central1-directory-engine-7a41f.cloudfunctions.net/submitBooking` (server also checks IP 10-min rate limit and Standing Gate).
-- Displays confirmation screen with server-generated booking reference (`BK-YYYY-NNNN`).
+VISUAL BOOKING SHOWCASE, DIRECT PAYMENTS, RULES & 30-DAY TRACKER (V2.9)
+- **`src/components/BookingShowcase.astro` (Option B):** Rendered directly on `[slug].astro` and `[business].astro` when `bookingsEnabled === true`. Displays `bookingPageIntro`, category filter pills, item cards (`bookingItems`) with KES price + unit and up to 3 switchable photos, accepted direct payment options, and business rules. Clicking `Book This →` opens `BookingModal` with that item pre-selected at quantity `1` (gated-aware via `data-gated="1"`).
+- **`src/components/BookingModal.astro`:**
+  - Optional visual item cart (`selectedItems`, quantity `-/+`, live `Est. Total: KES X`).
+  - AI-generated niche fields (`bookingFormFields`, max 6 fields) + 4 universal fields (Full Name, Kenya Phone, optional Email, optional Notes).
+  - **Optional Direct-to-Owner Payment Choice (NEVER mandatory to submit):** Visitor chooses `Pay when I arrive / on delivery`, `Pay directly to business after they confirm`, or `I have paid now via M-Pesa (optional)` (with optional M-Pesa confirmation code input + tap-to-copy owner Till / Paybill / M-Pesa Phone details).
+  - **Owner Rules & Conditions Agreement:** Displays `bookingRulesConfig` (advance notice, service mode, cancellation policy, custom rules) with a required agreement checkbox when rules are configured.
+  - Server-verified anti-abuse: HMAC math challenge (`getBookingChallenge`), hidden honeypot, min 2s fill time, EAT date-logic validation, and `POST` to `submitBooking` (server enforces IP 10-min rate limit, server-side item price calculation, and Standing Gate).
+  - Clear **"Request Sent — Wait for Confirmation"** screen displaying `BK-YYYY-NNNN` and saving the booking + HMAC `trackingToken` in `localStorage` (`kedirectory_my_bookings_v1`) for **30 days**.
+- **`src/components/MyBookingsDrawer.astro` (included site-wide via `BaseLayout.astro`):**
+  - Bottom-left floating `📋 My Bookings` pill (automatically hidden when empty; never overlaps bottom-right `ChatWidget`).
+  - Lets returning visitors within **30 days** check live booking status (`Pending / Confirmed / Declined / Completed`) via `POST https://us-central1-directory-engine-7a41f.cloudfunctions.net/checkBookingStatus`, view owner payment details, and follow up in 1 tap via **Call**, **WhatsApp** (pre-filled reference message), or **View Page**.
 
 VALUE GUARD & FALLBACK (V2.3)
 `hasValue()` hides values that are null, undefined, empty string, 0, boolean, or empty array. Zero-value chips never render.
@@ -77,7 +85,7 @@ Business Summary: Truncated to 3 lines with "Read More" toggle in Hero.
 
 DIRECTORY POSITION SORTING & PRICING PRIVACY (V2.5.2)
 `src/pages/[directory]/index.astro` sorts `listings` ascending by `directoryPosition` (preserving array order as tie-breaker when unset). Each card displays its top 3 quick facts.
-`annualPriceKES` is NEVER displayed on the public website; public cards retain Claimed/Unclaimed badges only.
+`annualPriceKES` (platform subscription fee) is NEVER displayed on the public website; customer-facing prices shown in `BookingShowcase` are the business's own `bookingItems` menu/room/service prices.
 
 AI ASSISTANT CHAT WIDGET (V2.8.1 / V2.7)
 Feature: Floating chat widget on Listing, Directory, and Homepage. Remains 100% free/included for all active, trial, unclaimed, directory, and homepage views (NOT tied to SMS wallet balance).
@@ -92,9 +100,9 @@ CLAIM & TRIAL WORKFLOW (V2.4 / V2.6)
 Unclaimed Listings (`ownerUid: null`): Orange "Unclaimed" badge + "Claim this business →" button. Page is fully open.
 Claimed Listings (`ownerUid` present): Blue verified checkmark. Trial fields written on claim approval: `trialStartedAt`, `trialEndsAt`, `actionsLocked: null` (defers to trial date), `aiUpdateCount`, `aiUpdateResetAt`.
 
-STANDING GATE (V2.4 / V2.6 / V2.8) — build-time, in `[slug].astro` & `[business].astro`
+STANDING GATE (V2.4 / V2.6 / V2.8 / V2.9) — build-time, in `[slug].astro` & `[business].astro`
 `isGated = verified && ( actionsLocked === true || (actionsLocked === false && actionsUnlockedUntil expired) || (actionsLocked null/absent && trialEndsAt expired) )`.
-When gated: Phone, WhatsApp, Book Now, Website, Social Badges, and Full-size photos open terminal modal ("Contact temporarily unavailable" or "Full photo unavailable"); ChatWidget receives `gated=true`; BookingModal is omitted (and `submitBooking` also enforces `isListingLocked()` server-side).
+When gated: Phone, WhatsApp, Book Now, BookingShowcase `Book This` buttons, Website, Social Badges, and Full-size photos open terminal modal ("Contact temporarily unavailable" or "Full photo unavailable"); ChatWidget receives `gated=true`; BookingModal is omitted (and `submitBooking` also enforces `isListingLocked()` server-side).
 Main Page Cover Photo (thumbnail): Updates live and remains visible on the page even when gated.
 
 DYNAMIC FOOTER (V1.6 / V2.7)
@@ -110,14 +118,16 @@ All schemas include `addressCountry: "KE"`
 
 ALL FILES
 src/lib/registry.ts — Regex patterns per niche
-src/lib/firestore.ts — Firebase Admin, types, getRelatedDirectories(), getBookingFormFields(); loads nicheFieldDefs, nicheLayout, and bookingFormFields; parses blog markdown to bodyHtml
+src/lib/firestore.ts — Firebase Admin, types (`BookingItem`, `BookingPaymentConfig`, `BookingRulesConfig`), `getRelatedDirectories()`, `getBookingFormFields()`, `getBookingCatalogTitle()`; loads nicheFieldDefs, nicheLayout, bookingFormFields, and bookingCatalogTitle; parses blog markdown to bodyHtml
 src/lib/schema.ts — JSON-LD generators
-src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init, professional CSS design tokens
+src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init, `<MyBookingsDrawer />`, professional CSS design tokens
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer (gated-aware + owner guide link)
 src/components/LocationIntro.astro — Truncated location description
 src/components/ChatWidget.astro — AI Assistant widget (gated-aware, forwards `ownerStory`)
-src/components/BookingModal.astro — Dynamic AI booking request modal with math challenge, honeypot, and Kenya phone validation
+src/components/BookingShowcase.astro — Option B visual catalog showcase (0–3 item photos, KES prices, categories, payment options & rules)
+src/components/BookingModal.astro — Dynamic AI booking request modal with item cart, optional direct payment choices, rules agreement, math challenge, honeypot, Kenya phone validation & 30-day local save
+src/components/MyBookingsDrawer.astro — Floating 30-day customer booking tracker with live status check & Call/WhatsApp follow-up
 src/components/GlobalFaq.astro — Directory-level FAQ accordion
 src/components/ListingFaqs.astro — Listing-level FAQ accordion
 src/components/BlogArticle.astro — Renders AI-generated blog
@@ -128,8 +138,8 @@ src/components/PhoneButton.astro — Call button (gated-aware)
 src/components/WhatsAppButton.astro — WhatsApp button (gated-aware)
 src/pages/index.astro — Premium Booking.com style homepage with dark hero, AI search bar, capability chips, and scalable location dropdown
 src/pages/[directory]/index.astro — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card)
-src/pages/[directory]/[slug].astro — Listing page with polished UX hierarchy, compact gallery, lightbox browsing, Book Now + BookingModal, social buttons, and Standing Gate
-src/pages/business/[business].astro — Standalone Business page with Book Now + BookingModal and Standing Gate
+src/pages/[directory]/[slug].astro — Listing page with polished UX hierarchy, BookingShowcase, compact gallery, lightbox browsing, Book Now + BookingModal, social buttons, and Standing Gate
+src/pages/business/[business].astro — Standalone Business page with BookingShowcase, Book Now + BookingModal, and Standing Gate
 astro.config.mjs — site: kedirectory.co.ke
 firebase.json — Hosting config (no-cache HTML)
 .github/workflows/deploy.yml — CI/CD with `push: branches: [main]` trigger
