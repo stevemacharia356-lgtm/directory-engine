@@ -43,6 +43,36 @@ export interface BookingFormField {
   max?: number | null;
 }
 
+export interface BookingItem {
+  id: string;
+  category: string;
+  name: string;
+  priceKES: number;
+  priceUnit: string;
+  description?: string;
+  photos?: Photo[];
+  available?: boolean;
+}
+
+export interface BookingPaymentConfig {
+  acceptsPayOnArrival?: boolean;
+  acceptsPayAfterConfirm?: boolean;
+  acceptsPayBefore?: boolean;
+  paybillNumber?: string;
+  paybillAccount?: string;
+  tillNumber?: string;
+  mpesaPhone?: string;
+  accountName?: string;
+  paymentNote?: string;
+}
+
+export interface BookingRulesConfig {
+  advanceNotice?: string;
+  serviceMode?: string;
+  cancellationPolicy?: string;
+  customRules?: string[];
+}
+
 export interface NicheLayout {
   directoryCard?: string[];
   listingPage?: Array<{ section: string; fields: string[]; }>;
@@ -72,6 +102,10 @@ export interface Listing {
   ownerUid?: string | null;
   verified?: boolean;
   bookingsEnabled?: boolean;
+  bookingItems?: BookingItem[];
+  bookingPageIntro?: string;
+  bookingPaymentConfig?: BookingPaymentConfig;
+  bookingRulesConfig?: BookingRulesConfig;
   actionsLocked?: boolean | null;
   actionsUnlockedUntil?: string;
   trialEndsAt?: string;
@@ -96,6 +130,7 @@ export interface DirectoryData {
   nicheFieldDefs?: NicheFieldDef[];
   nicheLayout?: NicheLayout;
   bookingFormFields?: BookingFormField[];
+  bookingCatalogTitle?: string;
 }
 
 export interface BusinessData {
@@ -119,10 +154,15 @@ export interface BusinessData {
   ownerUid?: string | null;
   verified?: boolean;
   bookingsEnabled?: boolean;
+  bookingItems?: BookingItem[];
+  bookingPageIntro?: string;
+  bookingPaymentConfig?: BookingPaymentConfig;
+  bookingRulesConfig?: BookingRulesConfig;
   actionsLocked?: boolean | null;
   actionsUnlockedUntil?: string;
   trialEndsAt?: string;
   bookingFormFields?: BookingFormField[];
+  bookingCatalogTitle?: string;
 }
 
 export interface RelatedDirectories {
@@ -134,6 +174,8 @@ const DEFAULT_BOOKING_FIELDS: BookingFormField[] = [
   { fieldName: 'date', label: 'Preferred Date', inputType: 'date', required: true, options: [], min: null, max: null },
   { fieldName: 'time', label: 'Preferred Time', inputType: 'time', required: false, options: [], min: null, max: null }
 ];
+
+const DEFAULT_CATALOG_TITLE = 'Prices, Menu & Booking';
 
 function sanitizeHtml(html: string): string {
   return html
@@ -156,9 +198,14 @@ function validateListing(listing: any, directorySlug: string): Listing | null {
   }
 }
 
-export async function getNicheFieldDefs(nicheSlug: string): Promise<{ fields: NicheFieldDef[], layout?: NicheLayout, bookingFormFields?: BookingFormField[] } | null> {
+export async function getNicheFieldDefs(nicheSlug: string): Promise<{
+  fields: NicheFieldDef[],
+  layout?: NicheLayout,
+  bookingFormFields?: BookingFormField[],
+  bookingCatalogTitle?: string
+} | null> {
   try {
-    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase()).get();
+    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
     if (!doc.exists) return null;
     const data = doc.data();
     if (!data || !data.fields) return null;
@@ -167,7 +214,8 @@ export async function getNicheFieldDefs(nicheSlug: string): Promise<{ fields: Ni
       layout: data.layout as NicheLayout | undefined,
       bookingFormFields: Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0
         ? (data.bookingFormFields as BookingFormField[])
-        : undefined
+        : undefined,
+      bookingCatalogTitle: data.bookingCatalogTemplate?.sectionTitle || DEFAULT_CATALOG_TITLE
     };
   } catch (error) {
     console.error(`Failed to fetch niche fields for ${nicheSlug}:`, error);
@@ -189,6 +237,22 @@ export async function getBookingFormFields(nicheSlug?: string): Promise<BookingF
     console.warn(`Failed to fetch bookingFormFields for ${nicheSlug}:`, error);
   }
   return DEFAULT_BOOKING_FIELDS;
+}
+
+export async function getBookingCatalogTitle(nicheSlug?: string): Promise<string> {
+  if (!nicheSlug) return DEFAULT_CATALOG_TITLE;
+  try {
+    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
+    if (doc.exists) {
+      const data = doc.data();
+      if (data?.bookingCatalogTemplate?.sectionTitle) {
+        return String(data.bookingCatalogTemplate.sectionTitle);
+      }
+    }
+  } catch (error) {
+    console.warn(`Failed to fetch bookingCatalogTitle for ${nicheSlug}:`, error);
+  }
+  return DEFAULT_CATALOG_TITLE;
 }
 
 export async function getDirectoryData(directory: string): Promise<DirectoryData | null> {
@@ -227,16 +291,18 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
     }
 
     // ============================================
-    // UNIFIED NICHE LOADING (V2.3)
+    // UNIFIED NICHE LOADING (V2.3 / V2.9)
     // ============================================
     const result = await getNicheFieldDefs(data.nicheSlug);
     if (result) {
       data.nicheFieldDefs = result.fields;
       data.nicheLayout = result.layout;
       data.bookingFormFields = result.bookingFormFields || DEFAULT_BOOKING_FIELDS;
+      data.bookingCatalogTitle = result.bookingCatalogTitle || DEFAULT_CATALOG_TITLE;
     } else {
       console.warn(`No nicheFields/${data.nicheSlug} document — ${directory} will use defaultLayout.`);
       data.bookingFormFields = DEFAULT_BOOKING_FIELDS;
+      data.bookingCatalogTitle = DEFAULT_CATALOG_TITLE;
     }
     
     return data;
@@ -297,6 +363,7 @@ export async function getBusinessData(business: string): Promise<BusinessData | 
 
     if (data.bookingsEnabled) {
       data.bookingFormFields = await getBookingFormFields(data.nicheSlug);
+      data.bookingCatalogTitle = await getBookingCatalogTitle(data.nicheSlug);
     }
     
     return data;

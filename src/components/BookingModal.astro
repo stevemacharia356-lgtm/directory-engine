@@ -1,5 +1,10 @@
 ---
-import type { BookingFormField } from '../lib/firestore';
+import type {
+  BookingFormField,
+  BookingItem,
+  BookingPaymentConfig,
+  BookingRulesConfig
+} from '../lib/firestore';
 
 export interface Props {
   targetType: 'listing' | 'business';
@@ -7,7 +12,11 @@ export interface Props {
   listingId?: string;
   businessId?: string;
   businessName: string;
+  businessUrl?: string;
   bookingFormFields: BookingFormField[];
+  bookingItems?: BookingItem[];
+  bookingPaymentConfig?: BookingPaymentConfig;
+  bookingRulesConfig?: BookingRulesConfig;
 }
 
 const {
@@ -16,7 +25,11 @@ const {
   listingId = '',
   businessId = '',
   businessName,
-  bookingFormFields = []
+  businessUrl = '',
+  bookingFormFields = [],
+  bookingItems = [],
+  bookingPaymentConfig = {},
+  bookingRulesConfig = {}
 } = Astro.props;
 
 const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length > 0
@@ -25,6 +38,30 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
       { fieldName: 'date', label: 'Preferred Date', inputType: 'date', required: true, options: [], min: null, max: null },
       { fieldName: 'time', label: 'Preferred Time', inputType: 'time', required: false, options: [], min: null, max: null }
     ];
+
+const availableItems = Array.isArray(bookingItems)
+  ? bookingItems.filter((it) => it && it.id && it.available !== false)
+  : [];
+
+const payCfg: BookingPaymentConfig = bookingPaymentConfig || {};
+const acceptsArrival = payCfg.acceptsPayOnArrival !== false;
+const acceptsAfter = payCfg.acceptsPayAfterConfirm !== false;
+const acceptsBefore = payCfg.acceptsPayBefore !== false;
+const hasOwnerPayDetails = Boolean(
+  payCfg.tillNumber || payCfg.paybillNumber || payCfg.mpesaPhone || payCfg.accountName || payCfg.paymentNote
+);
+
+const rulesCfg: BookingRulesConfig = bookingRulesConfig || {};
+const ruleItems: string[] = [];
+if (rulesCfg.advanceNotice) ruleItems.push(`Advance Notice: ${rulesCfg.advanceNotice}`);
+if (rulesCfg.serviceMode) ruleItems.push(`Service Mode: ${rulesCfg.serviceMode}`);
+if (rulesCfg.cancellationPolicy) ruleItems.push(`Cancellation Policy: ${rulesCfg.cancellationPolicy}`);
+if (Array.isArray(rulesCfg.customRules)) {
+  for (const r of rulesCfg.customRules) {
+    if (r && String(r).trim()) ruleItems.push(String(r).trim());
+  }
+}
+const hasRules = ruleItems.length > 0;
 ---
 
 <div id="bookingModalOverlay" class="bk-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="bkModalTitle">
@@ -33,9 +70,11 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
 
     <div id="bkFormSection">
       <div class="bk-header">
-        <span class="bk-pill">📅 Instant Booking Request</span>
-        <h2 id="bkModalTitle" style="margin:0.35rem 0 0.2rem 0; font-size:1.3rem; color:#0f172a;">Book {businessName}</h2>
-        <p style="margin:0; font-size:0.88rem; color:#64748b;">Fill in your details below — no account needed.</p>
+        <span class="bk-pill">📅 Booking Request · Owner Confirms</span>
+        <h2 id="bkModalTitle" style="margin:0.35rem 0 0.2rem 0; font-size:1.28rem; color:#0f172a;">Book {businessName}</h2>
+        <p style="margin:0; font-size:0.86rem; color:#64748b;">
+          No account needed. Your request goes straight to {businessName} to confirm.
+        </p>
       </div>
 
       <form id="bkBookingForm" class="bk-form">
@@ -44,6 +83,43 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
           <label for="bkHoneypot">Leave empty</label>
           <input type="text" id="bkHoneypot" name="websiteUrl" tabindex="-1" autocomplete="off" />
         </div>
+
+        <!-- Optional Visual Catalog Item Picker -->
+        {availableItems.length > 0 && (
+          <div class="bk-section-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.55rem;">
+              <strong style="font-size:0.88rem; color:#0f172a;">🛍️ Select Items / Rooms (optional)</strong>
+              <span id="bkCartTotalBadge" style="font-size:0.85rem; font-weight:800; color:#ea580c;">Est. Total: KES 0</span>
+            </div>
+            <div class="bk-items-picker" id="bkItemsPickerList">
+              {availableItems.map((item) => {
+                const firstPhoto = Array.isArray(item.photos) && item.photos[0] ? item.photos[0].src : '';
+                const priceNum = Number(item.priceKES) || 0;
+                const priceTxt = priceNum > 0
+                  ? `KES ${priceNum.toLocaleString('en-KE')} ${item.priceUnit || ''}`
+                  : 'Price on request';
+                return (
+                  <div class="bk-pick-row" data-pick-id={item.id}>
+                    <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
+                      {firstPhoto && (
+                        <img src={firstPhoto} alt={item.name} class="bk-pick-thumb" loading="lazy" />
+                      )}
+                      <div style="min-width:0;">
+                        <div class="bk-pick-name">{item.name}</div>
+                        <div class="bk-pick-price">{priceTxt}</div>
+                      </div>
+                    </div>
+                    <div class="bk-qty-ctrl">
+                      <button type="button" class="bk-qty-btn" data-qty-minus={item.id} aria-label="Decrease quantity">−</button>
+                      <span class="bk-qty-val" id={`bkQty_${item.id}`}>0</span>
+                      <button type="button" class="bk-qty-btn" data-qty-plus={item.id} aria-label="Increase quantity">+</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <!-- Dynamic AI Niche Fields -->
         {safeFields.map((field: any) => {
@@ -124,8 +200,99 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
 
         <div class="bk-field">
           <label for="bkNotes">Special Requests / Notes (optional)</label>
-          <textarea id="bkNotes" rows="2" maxlength="500" placeholder="Any extra details for the business..."></textarea>
+          <textarea id="bkNotes" rows="2" maxlength="500" placeholder="Delivery location, room preference, or extra details..."></textarea>
         </div>
+
+        <!-- Direct Payment Preference (Always Optional — Never Required to Submit!) -->
+        <div class="bk-section-box" style="background:#f8fafc;">
+          <strong style="display:block; font-size:0.88rem; color:#0f172a; margin-bottom:0.25rem;">
+            💳 How would you prefer to pay? (No payment required to book)
+          </strong>
+          <p style="margin:0 0 0.55rem 0; font-size:0.78rem; color:#64748b;">
+            All payments go directly to {businessName}. Choose what suits you best:
+          </p>
+
+          <div class="bk-radio-stack">
+            {(acceptsArrival || (!acceptsAfter && !acceptsBefore)) && (
+              <label class="bk-radio-option">
+                <input type="radio" name="bkPayPref" value="pay_on_arrival" checked />
+                <span>💵 Pay when I arrive / on delivery</span>
+              </label>
+            )}
+            {acceptsAfter && (
+              <label class="bk-radio-option">
+                <input type="radio" name="bkPayPref" value="pay_after_confirm" checked={!acceptsArrival} />
+                <span>⏳ Pay directly to business after they confirm</span>
+              </label>
+            )}
+            {acceptsBefore && (
+              <label class="bk-radio-option">
+                <input type="radio" name="bkPayPref" value="paid_now" checked={!acceptsArrival && !acceptsAfter} />
+                <span>📱 I have paid now via M-Pesa (optional)</span>
+              </label>
+            )}
+          </div>
+
+          {hasOwnerPayDetails && (
+            <div class="bk-owner-pay-box">
+              <div style="font-size:0.78rem; font-weight:700; color:#15803d; margin-bottom:0.35rem;">
+                Direct M-Pesa / Payment Details for {businessName}:
+              </div>
+              {payCfg.tillNumber && (
+                <div class="bk-pay-line">
+                  <span>Lipa Na M-Pesa Till: <strong>{payCfg.tillNumber}</strong></span>
+                  <button type="button" class="bk-copy-mini" data-copy-val={payCfg.tillNumber}>Copy</button>
+                </div>
+              )}
+              {payCfg.paybillNumber && (
+                <div class="bk-pay-line">
+                  <span>
+                    Paybill: <strong>{payCfg.paybillNumber}</strong>
+                    {payCfg.paybillAccount && <> · Acc: <strong>{payCfg.paybillAccount}</strong></>}
+                  </span>
+                  <button type="button" class="bk-copy-mini" data-copy-val={payCfg.paybillNumber}>Copy</button>
+                </div>
+              )}
+              {payCfg.mpesaPhone && (
+                <div class="bk-pay-line">
+                  <span>M-Pesa Phone: <strong>{payCfg.mpesaPhone}</strong></span>
+                  <button type="button" class="bk-copy-mini" data-copy-val={payCfg.mpesaPhone}>Copy</button>
+                </div>
+              )}
+              {payCfg.accountName && (
+                <div style="font-size:0.8rem; color:#334155;">Account Name: <strong>{payCfg.accountName}</strong></div>
+              )}
+              {payCfg.paymentNote && (
+                <div style="font-size:0.78rem; color:#475569; margin-top:0.2rem;">{payCfg.paymentNote}</div>
+              )}
+            </div>
+          )}
+
+          <div id="bkMpesaCodeWrap" style="display:none; margin-top:0.55rem;">
+            <label for="bkCustomerMpesaCode" style="display:block; font-size:0.8rem; font-weight:600; color:#0f172a; margin-bottom:0.25rem;">
+              M-Pesa Confirmation Code (optional)
+            </label>
+            <input type="text" id="bkCustomerMpesaCode" placeholder="e.g., TLA8X29KPQ" maxlength="40" class="bk-mini-input" />
+          </div>
+        </div>
+
+        <!-- Business Booking Rules & Conditions -->
+        {hasRules && (
+          <div class="bk-section-box" style="background:#fffbeb; border-color:#fde68a;">
+            <strong style="display:block; font-size:0.88rem; color:#92400e; margin-bottom:0.35rem;">
+              📜 {businessName} Booking Rules &amp; Conditions
+            </strong>
+            <ul style="margin:0 0 0.6rem 1.1rem; padding:0; font-size:0.82rem; color:#78350f; line-height:1.5;">
+              {ruleItems.map((rule) => (
+                <li>{rule}</li>
+              ))}
+            </ul>
+            <label style="display:flex; align-items:flex-start; gap:0.45rem; font-size:0.83rem; font-weight:700; color:#0f172a; cursor:pointer;">
+              <input type="checkbox" id="bkAcceptRulesCheck" required style="margin-top:2px; width:16px; height:16px; accent-color:#ea580c;" />
+              <span>I have read and agree to these booking rules <span style="color:#dc2626;">*</span></span>
+            </label>
+          </div>
+        )}
 
         <!-- Server-Verified Math Captcha -->
         <div class="bk-captcha-box">
@@ -144,16 +311,24 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     </div>
 
     <!-- Confirmation Screen -->
-    <div id="bkSuccessSection" style="display:none; text-align:center; padding:1rem 0.25rem;">
-      <div style="font-size:3rem; margin-bottom:0.5rem;">✅</div>
-      <h2 style="margin:0 0 0.5rem 0; color:#0f172a; font-size:1.35rem;">Booking Request Sent!</h2>
-      <p id="bkSuccessMsg" style="color:#334155; font-size:0.96rem; line-height:1.6; margin-bottom:1rem;"></p>
+    <div id="bkSuccessSection" style="display:none; text-align:center; padding:0.75rem 0.25rem;">
+      <div style="font-size:2.8rem; margin-bottom:0.4rem;">⏳</div>
+      <h2 style="margin:0 0 0.4rem 0; color:#0f172a; font-size:1.3rem;">Request Sent — Wait for Confirmation</h2>
+      <p id="bkSuccessMsg" style="color:#334155; font-size:0.94rem; line-height:1.55; margin-bottom:0.85rem;"></p>
       <div class="bk-ref-badge">
-        Reference: <strong id="bkSuccessRef"></strong>
+        Booking Ref: <strong id="bkSuccessRef"></strong>
       </div>
-      <button type="button" id="bkDoneBtn" class="bk-submit-btn" style="background:#0f172a; margin-top:1.25rem;">
-        Done
-      </button>
+      <p style="font-size:0.82rem; color:#475569; margin:0.85rem 0 0 0; background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid #e2e8f0;">
+        📌 Saved in <strong>My Bookings</strong> on this browser for <strong>30 days</strong> so you can check if {businessName} confirmed or follow up anytime.
+      </p>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:1rem;">
+        <button type="button" id="bkOpenTrackerAfterSuccess" class="bk-submit-btn" style="flex:1; background:#ea580c;">
+          📋 View My Bookings
+        </button>
+        <button type="button" id="bkDoneBtn" class="bk-submit-btn" style="flex:1; background:#0f172a;">
+          Done
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -167,16 +342,16 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1rem;
+    padding: 0.85rem;
   }
   .bk-modal {
     background: #ffffff;
     border-radius: 16px;
-    max-width: 480px;
+    max-width: 520px;
     width: 100%;
     max-height: 92vh;
     overflow-y: auto;
-    padding: 1.5rem;
+    padding: 1.4rem;
     position: relative;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
     color: #1e293b;
@@ -200,33 +375,146 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     display: inline-block;
     background: #ffedd5;
     color: #9a3412;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
     padding: 0.22rem 0.65rem;
     border-radius: 999px;
   }
-  .bk-form { margin-top: 1rem; }
-  .bk-field { margin-bottom: 0.85rem; }
+  .bk-form { margin-top: 0.9rem; }
+  .bk-section-box {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.8rem 0.9rem;
+    margin-bottom: 0.9rem;
+    background: #ffffff;
+  }
+  .bk-items-picker {
+    max-height: 210px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .bk-pick-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid #f1f5f9;
+    border-radius: 8px;
+    background: #f8fafc;
+  }
+  .bk-pick-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .bk-pick-name {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bk-pick-price {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #ea580c;
+  }
+  .bk-qty-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+  .bk-qty-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .bk-qty-btn:hover { background: #e2e8f0; }
+  .bk-qty-val {
+    min-width: 20px;
+    text-align: center;
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+  .bk-field { margin-bottom: 0.82rem; }
   .bk-field label {
     display: block;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
     font-weight: 600;
     color: #0f172a;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.28rem;
   }
-  .bk-field input, .bk-field select, .bk-field textarea {
+  .bk-field input, .bk-field select, .bk-field textarea, .bk-mini-input {
     width: 100%;
-    padding: 0.65rem 0.75rem;
+    padding: 0.62rem 0.75rem;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
-    font-size: 0.95rem;
+    font-size: 0.94rem;
     font-family: inherit;
     box-sizing: border-box;
     background: #fff;
   }
-  .bk-field input:focus, .bk-field select:focus, .bk-field textarea:focus {
+  .bk-field input:focus, .bk-field select:focus, .bk-field textarea:focus, .bk-mini-input:focus {
     outline: none;
     border-color: #ea580c;
+  }
+  .bk-radio-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .bk-radio-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #1e293b;
+    cursor: pointer;
+  }
+  .bk-radio-option input {
+    width: 16px;
+    height: 16px;
+    accent-color: #ea580c;
+  }
+  .bk-owner-pay-box {
+    margin-top: 0.65rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 8px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+  }
+  .bk-pay-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: #14532d;
+    margin-bottom: 0.25rem;
+  }
+  .bk-copy-mini {
+    background: #0f172a;
+    color: #ffffff;
+    border: none;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
   }
   .bk-captcha-box {
     display: flex;
@@ -261,7 +549,7 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     color: #ffffff;
     border: none;
     border-radius: 10px;
-    font-size: 1rem;
+    font-size: 0.98rem;
     font-weight: 700;
     cursor: pointer;
     transition: background 0.15s;
@@ -279,11 +567,55 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
   }
 </style>
 
-<script define:vars={{ targetType, directoryId, listingId, businessId, businessName }}>
+<script define:vars={{ targetType, directoryId, listingId, businessId, businessName, businessUrl, availableItems, hasRules }}>
   const CHALLENGE_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/getBookingChallenge';
   const SUBMIT_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/submitBooking';
+  const STORAGE_KEY = 'kedirectory_my_bookings_v1';
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
   let currentChallenge = null;
+  const itemQtyMap = {};
+
+  function updateCartUI() {
+    let total = 0;
+    (availableItems || []).forEach((item) => {
+      const q = itemQtyMap[item.id] || 0;
+      const valEl = document.getElementById(`bkQty_${item.id}`);
+      if (valEl) valEl.textContent = String(q);
+      const price = Number(item.priceKES) || 0;
+      total += price * q;
+    });
+    const totalEl = document.getElementById('bkCartTotalBadge');
+    if (totalEl) {
+      totalEl.textContent = `Est. Total: KES ${Math.round(total).toLocaleString('en-KE')}`;
+    }
+  }
+
+  function saveBookingTo30DayHistory(entry) {
+    try {
+      const now = Date.now();
+      const raw = localStorage.getItem(STORAGE_KEY);
+      let list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) list = [];
+
+      list = list.filter((item) => {
+        const exp = item && item.expiresAt ? new Date(item.expiresAt).getTime() : 0;
+        return exp > now;
+      });
+
+      list.unshift({
+        ...entry,
+        businessUrl: businessUrl || window.location.pathname,
+        createdAt: new Date().toISOString(),
+        expiresAt: entry.expiresAt || new Date(now + THIRTY_DAYS_MS).toISOString()
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
+      window.dispatchEvent(new CustomEvent('kedirectory-bookings-updated'));
+    } catch (e) {
+      console.warn('Could not save booking history:', e);
+    }
+  }
 
   function setMinDates() {
     const nowEat = new Date(Date.now() + 3 * 60 * 60 * 1000);
@@ -325,7 +657,7 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     }
   }
 
-  window.openBookingModal = function() {
+  window.openBookingModal = function(preselectedItemId) {
     const overlay = document.getElementById('bookingModalOverlay');
     const formSec = document.getElementById('bkFormSection');
     const successSec = document.getElementById('bkSuccessSection');
@@ -336,6 +668,12 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     if (successSec) successSec.style.display = 'none';
     if (errBox) errBox.style.display = 'none';
 
+    if (preselectedItemId && typeof preselectedItemId === 'string') {
+      if (!itemQtyMap[preselectedItemId] || itemQtyMap[preselectedItemId] < 1) {
+        itemQtyMap[preselectedItemId] = 1;
+      }
+    }
+    updateCartUI();
     setMinDates();
     loadChallenge();
 
@@ -353,10 +691,63 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
     const overlay = document.getElementById('bookingModalOverlay');
     const closeBtn = document.getElementById('bkCloseBtn');
     const doneBtn = document.getElementById('bkDoneBtn');
+    const openTrackerBtn = document.getElementById('bkOpenTrackerAfterSuccess');
     const form = document.getElementById('bkBookingForm');
+
+    // Quantity controls
+    document.querySelectorAll('[data-qty-plus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-qty-plus');
+        if (!id) return;
+        itemQtyMap[id] = Math.min(99, (itemQtyMap[id] || 0) + 1);
+        updateCartUI();
+      });
+    });
+
+    document.querySelectorAll('[data-qty-minus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-qty-minus');
+        if (!id) return;
+        itemQtyMap[id] = Math.max(0, (itemQtyMap[id] || 0) - 1);
+        updateCartUI();
+      });
+    });
+
+    // Copy buttons for owner M-Pesa details
+    document.querySelectorAll('.bk-copy-mini').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-copy-val') || '';
+        if (!val) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(() => {
+            const old = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = old || 'Copy'; }, 1800);
+          });
+        }
+      });
+    });
+
+    // Payment preference toggle for optional M-Pesa code input
+    document.querySelectorAll('input[name="bkPayPref"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const mpesaWrap = document.getElementById('bkMpesaCodeWrap');
+        if (mpesaWrap) {
+          mpesaWrap.style.display = radio.value === 'paid_now' && radio.checked ? 'block' : 'none';
+        }
+      });
+    });
 
     if (closeBtn) closeBtn.addEventListener('click', closeBookingModal);
     if (doneBtn) doneBtn.addEventListener('click', closeBookingModal);
+    if (openTrackerBtn) {
+      openTrackerBtn.addEventListener('click', () => {
+        closeBookingModal();
+        if (typeof window.openMyBookingsDrawer === 'function') {
+          window.openMyBookingsDrawer();
+        }
+      });
+    }
     if (overlay) {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeBookingModal();
@@ -398,6 +789,20 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
           return;
         }
 
+        const rulesCheck = document.getElementById('bkAcceptRulesCheck');
+        if (hasRules && rulesCheck && !rulesCheck.checked) {
+          showErr('Please tick the box confirming you have read the booking rules.');
+          return;
+        }
+
+        const payRadio = document.querySelector('input[name="bkPayPref"]:checked');
+        const paymentPreference = payRadio ? payRadio.value : 'pay_on_arrival';
+        const customerMpesaCode = (document.getElementById('bkCustomerMpesaCode')?.value || '').trim();
+
+        const selectedItems = Object.entries(itemQtyMap)
+          .filter(([, qty]) => qty > 0)
+          .map(([id, quantity]) => ({ id, quantity }));
+
         const nicheAnswers = {};
         document.querySelectorAll('#bkBookingForm [data-niche-field]').forEach((el) => {
           const key = el.getAttribute('data-niche-field');
@@ -421,6 +826,10 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
               customerEmail,
               notes,
               nicheAnswers,
+              selectedItems,
+              paymentPreference,
+              customerMpesaCode,
+              acceptedRules: hasRules ? Boolean(rulesCheck && rulesCheck.checked) : true,
               challengeId: currentChallenge.challengeId,
               challengeTs: currentChallenge.ts,
               challengeToken: currentChallenge.token,
@@ -438,11 +847,30 @@ const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length 
             return;
           }
 
+          // Save locally for 30 days so customer can check live status & follow up
+          saveBookingTo30DayHistory({
+            bookingId: data.bookingId,
+            bookingRef: data.bookingRef,
+            trackingToken: data.trackingToken,
+            expiresAt: data.expiresAt,
+            businessName: data.businessName || businessName,
+            ownerPhoneDisplay: data.ownerPhoneDisplay || '',
+            ownerWhatsapp: data.ownerWhatsapp || '',
+            selectedItems: data.selectedItems || [],
+            estimatedTotalKES: data.estimatedTotalKES || 0,
+            paymentPreference: data.paymentPreference || paymentPreference,
+            customerMpesaCode: data.customerMpesaCode || customerMpesaCode,
+            ownerPaymentConfig: data.ownerPaymentConfig || null,
+            status: 'pending'
+          });
+
           document.getElementById('bkFormSection').style.display = 'none';
-          document.getElementById('bkSuccessMsg').textContent = data.message || `Your booking request has been sent to ${businessName}.`;
+          document.getElementById('bkSuccessMsg').textContent = data.message || `Your booking request has been sent to ${businessName}. Please wait for the owner to confirm.`;
           document.getElementById('bkSuccessRef').textContent = data.bookingRef || '';
           document.getElementById('bkSuccessSection').style.display = 'block';
           form.reset();
+          Object.keys(itemQtyMap).forEach((k) => { itemQtyMap[k] = 0; });
+          updateCartUI();
         } catch (err) {
           showErr('Network error. Please check your internet connection and try again.');
         } finally {

@@ -1,0 +1,427 @@
+---
+---
+
+<!-- Floating 30-Day My Bookings Pill (Bottom-Left, hidden when empty) -->
+<button
+  type="button"
+  id="keMyBookingsPill"
+  class="ke-mybk-pill"
+  style="display:none;"
+  aria-label="View your saved bookings"
+>
+  📋 My Bookings <span id="keMyBookingsCount" class="ke-mybk-count">0</span>
+</button>
+
+<!-- 30-Day Saved Bookings & Live Follow-Up Modal -->
+<div id="keMyBookingsOverlay" class="ke-mybk-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="keMyBookingsTitle">
+  <div class="ke-mybk-modal">
+    <div class="ke-mybk-header">
+      <div>
+        <h2 id="keMyBookingsTitle" style="margin:0; font-size:1.2rem; color:#0f172a;">📋 My Saved Bookings (30 Days)</h2>
+        <p style="margin:0.15rem 0 0 0; font-size:0.82rem; color:#64748b;">Check live confirmation updates or follow up directly with the business.</p>
+      </div>
+      <div style="display:flex; gap:0.45rem; align-items:center;">
+        <button type="button" id="keMyBkRefreshBtn" class="ke-mybk-refresh" title="Refresh live status">↻ Refresh</button>
+        <button type="button" id="keMyBkCloseBtn" class="ke-mybk-close" aria-label="Close">✕</button>
+      </div>
+    </div>
+
+    <div id="keMyBkSyncStatus" style="font-size:0.8rem; color:#2563eb; margin-bottom:0.65rem; display:none;"></div>
+    <div id="keMyBkList" class="ke-mybk-list"></div>
+  </div>
+</div>
+
+<style>
+  .ke-mybk-pill {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 9998;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    padding: 0.65rem 1rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .ke-mybk-pill:hover {
+    background: #1e293b;
+    transform: translateY(-1px);
+  }
+  .ke-mybk-count {
+    background: #ea580c;
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+  }
+
+  .ke-mybk-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    z-index: 10003;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.85rem;
+  }
+  .ke-mybk-modal {
+    background: #ffffff;
+    border-radius: 16px;
+    max-width: 540px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 1.35rem;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    color: #1e293b;
+  }
+  .ke-mybk-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 0.85rem;
+  }
+  .ke-mybk-refresh {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    padding: 0.35rem 0.7rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .ke-mybk-close {
+    background: #f1f5f9;
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 1rem;
+    cursor: pointer;
+    color: #475569;
+    font-weight: 700;
+  }
+  .ke-mybk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .ke-mybk-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.95rem;
+    background: #f8fafc;
+  }
+  .ke-mybk-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .ke-mybk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid #e2e8f0;
+  }
+  .ke-mybk-btn {
+    display: inline-block;
+    padding: 0.42rem 0.78rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    cursor: pointer;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+  }
+  .ke-mybk-btn-wa {
+    background: #16a34a;
+    color: #ffffff !important;
+    border-color: #16a34a;
+  }
+  .ke-mybk-btn-call {
+    background: #0066cc;
+    color: #ffffff !important;
+    border-color: #0066cc;
+  }
+  .ke-mybk-paybox {
+    margin-top: 0.55rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 8px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    font-size: 0.79rem;
+    color: #14532d;
+  }
+  .ke-mybk-copy {
+    background: #0f172a;
+    color: #ffffff;
+    border: none;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-left: 4px;
+  }
+
+  @media (max-width: 520px) {
+    .ke-mybk-pill {
+      bottom: 14px;
+      left: 14px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.82rem;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function() {
+    const STORAGE_KEY = 'kedirectory_my_bookings_v1';
+    const STATUS_CHECK_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/checkBookingStatus';
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function readValidBookings() {
+      try {
+        const now = Date.now();
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) return [];
+        const valid = list.filter(function(item) {
+          const exp = item && item.expiresAt ? new Date(item.expiresAt).getTime() : 0;
+          return exp > now && item.bookingId && item.bookingRef;
+        });
+        if (valid.length !== list.length) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(valid));
+        }
+        return valid;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeBookings(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function updatePillVisibility() {
+      const pill = document.getElementById('keMyBookingsPill');
+      const countEl = document.getElementById('keMyBookingsCount');
+      if (!pill || !countEl) return;
+      const list = readValidBookings();
+      if (list.length > 0) {
+        countEl.textContent = String(list.length);
+        pill.style.display = 'inline-flex';
+      } else {
+        pill.style.display = 'none';
+      }
+    }
+
+    function getStatusBadge(status) {
+      const s = String(status || 'pending').toLowerCase();
+      if (s === 'confirmed') return '<span class="ke-mybk-badge" style="background:#dcfce7; color:#15803d;">✅ Confirmed by Business</span>';
+      if (s === 'completed') return '<span class="ke-mybk-badge" style="background:#dbeafe; color:#1e40af;">✔ Completed</span>';
+      if (s === 'declined') return '<span class="ke-mybk-badge" style="background:#fee2e2; color:#b91c1c;">❌ Declined</span>';
+      if (s === 'cancelled') return '<span class="ke-mybk-badge" style="background:#e2e8f0; color:#475569;">🚫 Cancelled</span>';
+      return '<span class="ke-mybk-badge" style="background:#fef3c7; color:#92400e;">⏳ Waiting for Confirmation</span>';
+    }
+
+    function getPrefLabel(pref) {
+      if (pref === 'pay_after_confirm') return 'Pay after confirmation';
+      if (pref === 'paid_now') return 'Marked Paid via M-Pesa';
+      return 'Pay on arrival / delivery';
+    }
+
+    function renderBookingsDrawer() {
+      const listEl = document.getElementById('keMyBkList');
+      if (!listEl) return;
+      const list = readValidBookings();
+
+      if (list.length === 0) {
+        listEl.innerHTML = '<p style="color:#64748b; font-size:0.9rem; text-align:center; padding:1.5rem 0;">No active bookings saved in the last 30 days.</p>';
+        return;
+      }
+
+      listEl.innerHTML = list.map(function(b) {
+        const createdStr = b.createdAt ? new Date(b.createdAt).toLocaleString('en-KE') : '';
+        const items = Array.isArray(b.selectedItems) ? b.selectedItems : [];
+        const itemsTxt = items.length > 0
+          ? items.map(function(it) { return (it.quantity || 1) + '× ' + esc(it.name); }).join(', ')
+          : '';
+        const totalTxt = Number(b.estimatedTotalKES) > 0
+          ? 'Est. Total: KES ' + Number(b.estimatedTotalKES).toLocaleString('en-KE')
+          : '';
+
+        const phoneClean = String(b.ownerPhoneDisplay || '').replace(/[^0-9+]/g, '');
+        const waDigits = String(b.ownerWhatsapp || b.ownerPhoneDisplay || '').replace(/[^0-9]/g, '');
+        const waNormalized = waDigits.startsWith('0') ? '254' + waDigits.slice(1) : waDigits;
+        const followUpMsg = encodeURIComponent(
+          'Hello ' + (b.businessName || '') + ', I am following up on my booking Ref ' + (b.bookingRef || '') +
+          (itemsTxt ? ' (' + itemsTxt + ')' : '') + ' placed on Kedirectory. Please let me know the update. Thank you!'
+        );
+
+        const payCfg = b.ownerPaymentConfig || {};
+        const hasPayInfo = Boolean(payCfg.tillNumber || payCfg.paybillNumber || payCfg.mpesaPhone);
+        let payHtml = '';
+        if (hasPayInfo) {
+          const lines = [];
+          if (payCfg.tillNumber) lines.push('Till: <strong>' + esc(payCfg.tillNumber) + '</strong> <button type="button" class="ke-mybk-copy" data-bk-copy="' + esc(payCfg.tillNumber) + '">Copy</button>');
+          if (payCfg.paybillNumber) lines.push('Paybill: <strong>' + esc(payCfg.paybillNumber) + '</strong>' + (payCfg.paybillAccount ? ' (Acc: <strong>' + esc(payCfg.paybillAccount) + '</strong>)' : '') + ' <button type="button" class="ke-mybk-copy" data-bk-copy="' + esc(payCfg.paybillNumber) + '">Copy</button>');
+          if (payCfg.mpesaPhone) lines.push('M-Pesa: <strong>' + esc(payCfg.mpesaPhone) + '</strong> <button type="button" class="ke-mybk-copy" data-bk-copy="' + esc(payCfg.mpesaPhone) + '">Copy</button>');
+          payHtml = '<div class="ke-mybk-paybox"><strong>💳 Business Payment Details:</strong><br>' + lines.join(' · ') + (payCfg.accountName ? '<br>Name: <strong>' + esc(payCfg.accountName) + '</strong>' : '') + '</div>';
+        }
+
+        return '<div class="ke-mybk-card">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.35rem;">' +
+            '<strong style="font-size:0.95rem; color:#0f172a;">' + esc(b.bookingRef) + '</strong>' +
+            getStatusBadge(b.status) +
+          '</div>' +
+          '<div style="font-weight:700; color:#0f172a; font-size:0.96rem;">' + esc(b.businessName || 'Business') + '</div>' +
+          (createdStr ? '<div style="font-size:0.76rem; color:#64748b; margin-bottom:0.35rem;">Sent: ' + esc(createdStr) + '</div>' : '') +
+          (itemsTxt ? '<div style="font-size:0.84rem; color:#334155; margin-bottom:0.2rem;"><strong>Items:</strong> ' + itemsTxt + '</div>' : '') +
+          (totalTxt ? '<div style="font-size:0.85rem; color:#ea580c; font-weight:700; margin-bottom:0.2rem;">' + totalTxt + '</div>' : '') +
+          '<div style="font-size:0.8rem; color:#475569;"><strong>Payment choice:</strong> ' + esc(getPrefLabel(b.paymentPreference)) + (b.customerMpesaCode ? ' (Ref: <strong>' + esc(b.customerMpesaCode) + '</strong>)' : '') + '</div>' +
+          (b.declineReason ? '<div style="margin-top:0.4rem; font-size:0.82rem; color:#b91c1c; background:#fef2f2; padding:0.4rem 0.6rem; border-radius:6px;"><strong>Reason:</strong> ' + esc(b.declineReason) + '</div>' : '') +
+          payHtml +
+          '<div class="ke-mybk-actions">' +
+            (phoneClean ? '<a href="tel:' + esc(phoneClean) + '" class="ke-mybk-btn ke-mybk-btn-call">📞 Call Business</a>' : '') +
+            (waNormalized ? '<a href="https://wa.me/' + esc(waNormalized) + '?text=' + followUpMsg + '" target="_blank" rel="noopener" class="ke-mybk-btn ke-mybk-btn-wa">💬 WhatsApp Follow Up</a>' : '') +
+            (b.businessUrl ? '<a href="' + esc(b.businessUrl) + '" class="ke-mybk-btn">🔗 View Page</a>' : '') +
+            '<button type="button" class="ke-mybk-btn" data-bk-remove="' + esc(b.bookingId) + '" style="margin-left:auto; color:#64748b;">Remove</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      listEl.querySelectorAll('[data-bk-copy]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var val = btn.getAttribute('data-bk-copy') || '';
+          if (navigator.clipboard && navigator.clipboard.writeText && val) {
+            navigator.clipboard.writeText(val).then(function() {
+              btn.textContent = 'Copied!';
+              setTimeout(function() { btn.textContent = 'Copy'; }, 1600);
+            });
+          }
+        });
+      });
+
+      listEl.querySelectorAll('[data-bk-remove]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = btn.getAttribute('data-bk-remove');
+          var next = readValidBookings().filter(function(item) { return item.bookingId !== id; });
+          writeBookings(next);
+          updatePillVisibility();
+          renderBookingsDrawer();
+        });
+      });
+    }
+
+    async function syncLiveStatuses() {
+      const list = readValidBookings();
+      const trackable = list.filter(function(b) { return b.trackingToken; });
+      if (trackable.length === 0) return;
+
+      const statusEl = document.getElementById('keMyBkSyncStatus');
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.textContent = 'Checking live status updates...';
+      }
+
+      try {
+        const resp = await fetch(STATUS_CHECK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: trackable.map(function(b) {
+              return { bookingId: b.bookingId, bookingRef: b.bookingRef, trackingToken: b.trackingToken };
+            })
+          })
+        });
+        const data = await resp.json();
+        if (resp.ok && data && data.success && Array.isArray(data.bookings)) {
+          const byId = {};
+          data.bookings.forEach(function(live) { byId[live.bookingId] = live; });
+          const updated = list.map(function(local) {
+            const live = byId[local.bookingId];
+            if (!live) return local;
+            return {
+              ...local,
+              status: live.status || local.status,
+              declineReason: live.declineReason || '',
+              ownerPhoneDisplay: live.ownerPhoneDisplay || local.ownerPhoneDisplay,
+              ownerWhatsapp: live.ownerWhatsapp || local.ownerWhatsapp,
+              ownerPaymentConfig: live.ownerPaymentConfig || local.ownerPaymentConfig
+            };
+          });
+          writeBookings(updated);
+          renderBookingsDrawer();
+        }
+      } catch (e) {
+        console.warn('Status sync skipped:', e);
+      } finally {
+        if (statusEl) statusEl.style.display = 'none';
+      }
+    }
+
+    window.openMyBookingsDrawer = function() {
+      const overlay = document.getElementById('keMyBookingsOverlay');
+      if (!overlay) return;
+      renderBookingsDrawer();
+      overlay.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+      syncLiveStatuses();
+    };
+
+    function closeMyBookingsDrawer() {
+      const overlay = document.getElementById('keMyBookingsOverlay');
+      if (overlay) overlay.style.display = 'none';
+      document.body.style.overflow = 'auto';
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      updatePillVisibility();
+      var pill = document.getElementById('keMyBookingsPill');
+      var closeBtn = document.getElementById('keMyBkCloseBtn');
+      var refreshBtn = document.getElementById('keMyBkRefreshBtn');
+      var overlay = document.getElementById('keMyBookingsOverlay');
+
+      if (pill) pill.addEventListener('click', window.openMyBookingsDrawer);
+      if (closeBtn) closeBtn.addEventListener('click', closeMyBookingsDrawer);
+      if (refreshBtn) refreshBtn.addEventListener('click', syncLiveStatuses);
+      if (overlay) {
+        overlay.addEventListener('click', function(e) {
+          if (e.target === overlay) closeMyBookingsDrawer();
+        });
+      }
+      window.addEventListener('kedirectory-bookings-updated', updatePillVisibility);
+    });
+  })();
+</script>

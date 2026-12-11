@@ -20,6 +20,7 @@ import ListingFaqs from '../../components/ListingFaqs.astro';
 import ChatWidget from '../../components/ChatWidget.astro';
 import TableOfContents from '../../components/TableOfContents.astro';
 import BookingModal from '../../components/BookingModal.astro';
+import BookingShowcase from '../../components/BookingShowcase.astro';
 
 export async function getStaticPaths() {
   const slugs = await getAllDirectorySlugs();
@@ -90,6 +91,16 @@ const isGated = isClaimed && (
 // Bookings visibility (only when claimed AND bookingsEnabled === true)
 const showBookNow = isClaimed && (listing as any).bookingsEnabled === true;
 const bookingFormFields = directoryData.bookingFormFields || [];
+const bookingCatalogTitle = directoryData.bookingCatalogTitle || 'Prices, Menu & Booking';
+const bookingItems = Array.isArray((listing as any).bookingItems) ? (listing as any).bookingItems : [];
+const bookingPageIntro = (listing as any).bookingPageIntro || '';
+const bookingPaymentConfig = (listing as any).bookingPaymentConfig || {};
+const bookingRulesConfig = (listing as any).bookingRulesConfig || {};
+const hasBookingShowcaseContent = showBookNow && (
+  bookingItems.some((it: any) => it && it.available !== false) ||
+  Boolean(bookingPageIntro) ||
+  Boolean(bookingRulesConfig.advanceNotice || bookingRulesConfig.serviceMode || bookingRulesConfig.cancellationPolicy || (bookingRulesConfig.customRules && bookingRulesConfig.customRules.length > 0))
+);
 
 const sameNiche = relatedData?.sameNiche || [];
 const sameLocation = relatedData?.sameLocation || [];
@@ -143,6 +154,7 @@ gallery.forEach((cat: any) => {
 
 const tocSections = [
   { id: 'hero', label: 'Overview' },
+  ...(hasBookingShowcaseContent ? [{ id: 'booking_showcase', label: 'Prices & Booking' }] : []),
   ...(hasGallery ? [{ id: 'photos', label: 'Photos' }] : []),
   { id: 'decision_facts', label: 'Quick Facts' },
   { id: 'details_table', label: 'Details' },
@@ -233,7 +245,7 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 2. PRIMARY ACTIONS (Call, WhatsApp, Book Now, Website, Socials) + Table of Contents right after!
+      // 2. PRIMARY ACTIONS + Table of Contents + Booking Showcase
       if (section.section === 'primary_actions') {
         return (
           <>
@@ -283,6 +295,19 @@ function hasValue(v: any): boolean {
 
             {/* Table of Contents placed right near the top for instant decision making */}
             <TableOfContents sections={tocSections} />
+
+            {/* Option B: Visual Prices, Menu, Rooms, Payments & Rules Showcase */}
+            {showBookNow && (
+              <BookingShowcase
+                title={bookingCatalogTitle}
+                intro={bookingPageIntro}
+                businessName={listing.name}
+                bookingItems={bookingItems}
+                bookingPaymentConfig={bookingPaymentConfig}
+                bookingRulesConfig={bookingRulesConfig}
+                isGated={isGated}
+              />
+            )}
           </>
         );
       }
@@ -485,7 +510,11 @@ function hasValue(v: any): boolean {
         directoryId={directoryData.directory}
         listingId={listing.id || listing.slug}
         businessName={listing.name}
+        businessUrl={`/${directoryData.directory}/${listing.slug}/`}
         bookingFormFields={bookingFormFields}
+        bookingItems={bookingItems}
+        bookingPaymentConfig={bookingPaymentConfig}
+        bookingRulesConfig={bookingRulesConfig}
       />
     )}
 

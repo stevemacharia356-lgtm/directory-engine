@@ -7,6 +7,7 @@ import WhatsAppButton from '../../components/WhatsAppButton.astro';
 import WrittenDirections from '../../components/WrittenDirections.astro';
 import MapFacade from '../../components/MapFacade.astro';
 import BookingModal from '../../components/BookingModal.astro';
+import BookingShowcase from '../../components/BookingShowcase.astro';
 import { getAllBusinessSlugs, getBusinessData, getAllDirectorySlugs, getDirectoryData } from '../../lib/firestore';
 
 export async function getStaticPaths() {
@@ -14,9 +15,7 @@ export async function getStaticPaths() {
   const paths = [];
   
   for (const slug of slugs) {
-    // Strict safety check: ensure slug is valid
     if (!slug) continue;
-    
     paths.push({ 
       params: { business: slug }
     });
@@ -32,7 +31,6 @@ if (!data) {
   return Astro.redirect('/404');
 }
 
-// We fetch all other businesses at build time INSIDE the page, not in getStaticPaths
 const allSlugs = await getAllBusinessSlugs();
 const otherBusinesses = [];
 for (const otherSlug of allSlugs) {
@@ -61,6 +59,11 @@ const isGated = isVerified && (
 );
 
 const showBookNow = isVerified && !isGated && !!data.ownerUid && data.bookingsEnabled === true;
+const bookingCatalogTitle = data.bookingCatalogTitle || 'Prices, Menu & Booking';
+const bookingItems = Array.isArray(data.bookingItems) ? data.bookingItems : [];
+const bookingPageIntro = data.bookingPageIntro || '';
+const bookingPaymentConfig = data.bookingPaymentConfig || {};
+const bookingRulesConfig = data.bookingRulesConfig || {};
 
 // Related directories at same location
 const allDirs = await getAllDirectorySlugs();
@@ -72,7 +75,6 @@ for (const dirSlug of allDirs) {
   }
 }
 
-// Related businesses: same location OR same category
 const sameLocationBiz = (otherBusinesses || []).filter(
   (b: any) => b.location && data.location && 
   b.location.toLowerCase() === data.location.toLowerCase()
@@ -193,6 +195,18 @@ gallery.forEach((cat: any) => {
         <span style="background:#25D366; color:white; padding:0.75rem 1.5rem; border-radius:4px; font-weight:bold; min-width:150px; text-align:center; pointer-events:none;">💬 WhatsApp</span>
         <span style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:#333; color:white; padding:0.5rem 1rem; border-radius:20px; font-size:0.85rem; font-weight:600;">🔒 Contact for Verified Businesses</span>
       </div>
+    )}
+
+    {showBookNow && (
+      <BookingShowcase
+        title={bookingCatalogTitle}
+        intro={bookingPageIntro}
+        businessName={data.name}
+        bookingItems={bookingItems}
+        bookingPaymentConfig={bookingPaymentConfig}
+        bookingRulesConfig={bookingRulesConfig}
+        isGated={isGated}
+      />
     )}
 
     {data.openingHours && (
@@ -363,7 +377,11 @@ gallery.forEach((cat: any) => {
         targetType="business"
         businessId={business}
         businessName={data.name}
+        businessUrl={`/business/${business}/`}
         bookingFormFields={data.bookingFormFields || []}
+        bookingItems={bookingItems}
+        bookingPaymentConfig={bookingPaymentConfig}
+        bookingRulesConfig={bookingRulesConfig}
       />
     )}
 
@@ -372,7 +390,7 @@ gallery.forEach((cat: any) => {
       <button id="lightboxPrev" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">←</button>
       <img id="lightboxImg" src="" alt="" style="max-width:95%; max-height:85%; object-fit:contain; border-radius:8px;" />
       <p id="lightboxCaption" style="color:white; margin-top:1rem; font-size:0.9rem; text-align:center; padding:0 1rem;"></p>
-      <button id="lightboxNext" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
+      <button id="lightboxNext" style="position:absolute; right:15px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.2); border:none; color:white; font-size:2rem; cursor:pointer; padding:0.5rem 1rem; border-radius:50%;">→</button>
     </div>
 
     <script set:html={`
