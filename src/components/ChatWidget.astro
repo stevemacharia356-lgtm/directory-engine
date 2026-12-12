@@ -537,6 +537,7 @@ const contextSubtitle =
   let isOpen = false;
   let isWaiting = false;
   let chatHistory = [];
+  let pushedHistoryState = false;
 
   const isMobileViewport = () => window.innerWidth <= 640;
 
@@ -574,9 +575,17 @@ const contextSubtitle =
   }
 
   function openChat(focusInput = true) {
-    isOpen = true;
-    container.classList.add('is-open');
-    windowEl.style.display = 'flex';
+    if (!isOpen) {
+      isOpen = true;
+      container.classList.add('is-open');
+      windowEl.style.display = 'flex';
+      if (isMobileViewport() && !pushedHistoryState) {
+        try {
+          history.pushState({ kedirectoryChatOpen: true }, '');
+          pushedHistoryState = true;
+        } catch (e) {}
+      }
+    }
     syncMobileViewport();
     scrollToBottom();
     if (focusInput && !isMobileViewport()) {
@@ -584,7 +593,8 @@ const contextSubtitle =
     }
   }
 
-  function closeChat() {
+  function closeChat(fromPopstate = false) {
+    if (!isOpen) return;
     isOpen = false;
     container.classList.remove('is-open');
     windowEl.style.display = 'none';
@@ -593,6 +603,13 @@ const contextSubtitle =
     windowEl.style.height = '';
     windowEl.style.bottom = '';
     input.blur();
+
+    if (pushedHistoryState) {
+      pushedHistoryState = false;
+      if (!fromPopstate && history.state && history.state.kedirectoryChatOpen) {
+        history.back();
+      }
+    }
   }
 
   function loadHistory() {
@@ -687,11 +704,25 @@ const contextSubtitle =
   chatHistory = loadHistory();
 
   toggle.addEventListener('click', () => {
-    if (isOpen) closeChat();
+    if (isOpen) closeChat(false);
     else openChat(true);
   });
 
-  closeBtn.addEventListener('click', closeChat);
+  closeBtn.addEventListener('click', () => closeChat(false));
+
+  window.addEventListener('popstate', () => {
+    if (isOpen) {
+      closeChat(true);
+    } else {
+      pushedHistoryState = false;
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen) {
+      closeChat(false);
+    }
+  });
 
   window.addEventListener('resize', syncMobileViewport);
   if (window.visualViewport) {
