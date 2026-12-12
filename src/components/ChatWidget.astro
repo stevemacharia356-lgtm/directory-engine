@@ -9,105 +9,514 @@ export interface Props {
 }
 
 const { mode, listingData, directoryData, businessName, relatedDirectories, gated = false } = Astro.props;
-const title = businessName || (directoryData ? directoryData.locationDisplay : 'Kedirectory');
+const contextSubtitle =
+  mode === 'listing'
+    ? (businessName || listingData?.name || 'Business Assistant')
+    : mode === 'directory'
+      ? [directoryData?.nicheDisplay, directoryData?.locationDisplay].filter(Boolean).join(' in ') || 'Directory Assistant'
+      : 'Kenya Business & Travel Guide';
 ---
 
-<div class="chat-widget-container">
-  <button id="chatToggle" class="chat-toggle" aria-label="Open chat assistant">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<div id="chatWidgetContainer" class="chat-widget-container">
+  <button id="chatToggle" class="chat-toggle" type="button" aria-label="Open AI chat assistant">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
     </svg>
     <span>Ask AI</span>
   </button>
 
-  <div id="chatWindow" class="chat-window" style="display:none;">
+  <div id="chatWindow" class="chat-window" style="display:none;" role="dialog" aria-modal="true" aria-label="Kedirectory AI Assistant">
     <div class="chat-header">
-      <span class="chat-header-title">🤖 Kedirectory AI</span>
-      <button id="chatClose" class="chat-close" aria-label="Close chat">✕</button>
+      <div class="chat-header-info">
+        <div class="chat-header-title">
+          <span class="chat-status-dot" aria-hidden="true"></span>
+          <span>Kedirectory AI</span>
+        </div>
+        <div class="chat-header-subtitle">{contextSubtitle}</div>
+      </div>
+      <button id="chatClose" class="chat-close" type="button" aria-label="Close chat">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
-    
+
     <div id="chatMessages" class="chat-messages">
-      <!-- Messages will be injected by JS -->
+      <!-- Messages injected by JS -->
+    </div>
+
+    <div id="chatTyping" class="chat-typing" style="display:none;">
+      <div class="avatar bot-avatar">AI</div>
+      <div class="typing-dots" aria-label="AI is typing">
+        <span></span><span></span><span></span>
+      </div>
     </div>
 
     <div class="chat-input-area">
-      <input type="text" id="chatInput" placeholder="Ask a question..." class="chat-input">
-      <button id="chatSend" class="chat-send">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <input
+        type="text"
+        id="chatInput"
+        class="chat-input"
+        placeholder="Ask a question..."
+        autocomplete="off"
+        enterkeyhint="send"
+      />
+      <button id="chatSend" class="chat-send" type="button" aria-label="Send message">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="22" y1="2" x2="11" y2="13"></line>
           <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
         </svg>
       </button>
     </div>
-    
-    <div id="chatTyping" class="chat-typing" style="display:none;">
-      <div class="avatar bot-avatar">AI</div>
-      <div class="typing-dots"><span></span><span></span><span></span></div>
-    </div>
   </div>
 </div>
 
 <style is:global>
-  .chat-widget-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; font-family: system-ui, -apple-system, sans-serif; }
-  .chat-toggle { display: flex; align-items: center; gap: 8px; padding: 14px 22px; background: #0066cc; color: white; border: none; border-radius: 50px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 102, 204, 0.35); transition: all 0.25s ease; }
-  .chat-toggle:hover { transform: scale(1.04); box-shadow: 0 6px 24px rgba(0, 102, 204, 0.45); }
-  .chat-window { position: absolute; bottom: 80px; right: 0; width: 380px; max-width: calc(100vw - 32px); height: 500px; max-height: calc(100vh - 140px); background: #ffffff; border-radius: 16px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18); display: flex; flex-direction: column; overflow: hidden; animation: chatSlideUp 0.3s ease forwards; }
-  @keyframes chatSlideUp { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
-  .chat-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #0066cc; color: white; flex-shrink: 0; }
-  .chat-header-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-  .chat-close { background: none; border: none; color: white; font-size: 20px; cursor: pointer; opacity: 0.7; padding: 4px; }
-  .chat-close:hover { opacity: 1; }
-  .chat-messages { flex: 1; overflow-y: auto; padding: 16px 18px; background: #f8f9fa; display: flex; flex-direction: column; gap: 16px; }
-  .chat-message { display: flex; align-items: flex-end; gap: 8px; animation: messageIn 0.3s ease forwards; width: 100%; }
-  @keyframes messageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  .chat-message.user { flex-direction: row-reverse; }
-  .avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; flex-shrink: 0; }
-  .bot-avatar { background: #e6f0ff; color: #0066cc; border: 1px solid #b3d4ff; }
-  .user-avatar { background: #0066cc; color: white; }
-  .message-bubble { max-width: 80%; padding: 12px 16px; border-radius: 16px; font-size: 14px; line-height: 1.6; word-wrap: break-word; }
-  .chat-message.bot .message-bubble { background: white; color: #1a1a2e; border-bottom-left-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); border: 1px solid #e9ecef; }
-  .chat-message.user .message-bubble { background: #0066cc; color: white; border-bottom-right-radius: 4px; }
-  .chat-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #e9ecef; background: white; flex-shrink: 0; }
-  .chat-input { flex: 1; padding: 12px 16px; border: 1px solid #ddd; border-radius: 24px; font-size: 14px; outline: none; transition: border-color 0.2s; }
-  .chat-input:focus { border-color: #0066cc; }
-  .chat-send { width: 44px; height: 44px; border: none; border-radius: 50%; background: #0066cc; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.15s; }
-  .chat-send:active { transform: scale(0.92); }
-  .chat-typing { display: none; align-items: flex-end; gap: 8px; padding: 0 18px 16px; background: #f8f9fa; }
-  .typing-dots { background: white; padding: 12px 16px; border-radius: 16px; border-bottom-left-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); border: 1px solid #e9ecef; display: flex; gap: 4px; align-items: center; height: 42px; }
-  .typing-dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #999; animation: typingBounce 1.2s infinite; }
-  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
-  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
-  @keyframes typingBounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-4px); opacity: 1; } }
-  @media (max-width: 600px) {
-    .chat-widget-container { bottom: 16px; right: 16px; }
-    .chat-toggle { padding: 14px 24px; font-size: 16px; }
-    .chat-toggle svg { width: 22px; height: 22px; }
-    .chat-window { width: calc(100vw - 32px); bottom: 80px; height: 80vh; }
+  html.chat-mobile-lock,
+  html.chat-mobile-lock body {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
+
+  .chat-widget-container,
+  .chat-widget-container * {
+    box-sizing: border-box;
+  }
+
+  .chat-widget-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .chat-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 20px;
+    background: linear-gradient(135deg, #0f172a 0%, #0066cc 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 102, 204, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-toggle:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 26px rgba(0, 102, 204, 0.45);
+  }
+
+  .chat-window {
+    position: absolute;
+    bottom: 68px;
+    right: 0;
+    width: 390px;
+    max-width: calc(100vw - 32px);
+    height: 540px;
+    max-height: calc(100vh - 120px);
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    box-shadow: 0 16px 48px rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: chatSlideUp 0.22s ease-out forwards;
+  }
+
+  @keyframes chatSlideUp {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, #0f172a 0%, #0066cc 100%);
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  .chat-header-info {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .chat-header-title {
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.2;
+  }
+
+  .chat-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+    flex-shrink: 0;
+  }
+
+  .chat-header-subtitle {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.82);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-close:hover,
+  .chat-close:active {
+    background: rgba(255, 255, 255, 0.26);
+  }
+
+  .chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .chat-message {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    width: 100%;
+    animation: messageIn 0.2s ease-out forwards;
+  }
+
+  @keyframes messageIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .chat-message.user {
+    flex-direction: row-reverse;
+  }
+
+  .avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .bot-avatar {
+    background: #e0edff;
+    color: #0066cc;
+    border: 1px solid #bfdbfe;
+  }
+
+  .user-avatar {
+    background: #0f172a;
+    color: #ffffff;
+  }
+
+  .message-bubble {
+    max-width: 82%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .chat-message.bot .message-bubble {
+    background: #ffffff;
+    color: #0f172a;
+    border-bottom-left-radius: 4px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+
+  .chat-message.user .message-bubble {
+    background: #0066cc;
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 102, 204, 0.22);
+  }
+
+  .chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-left: 38px;
+    margin-top: -2px;
+  }
+
+  .chat-suggestion-chip {
+    background: #ffffff;
+    color: #0066cc;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-suggestion-chip:hover,
+  .chat-suggestion-chip:active {
+    background: #eff6ff;
+    border-color: #0066cc;
+  }
+
+  .chat-typing {
+    display: none;
+    align-items: flex-end;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .typing-dots {
+    background: #ffffff;
+    padding: 10px 14px;
+    border-radius: 16px;
+    border-bottom-left-radius: 4px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    height: 38px;
+  }
+
+  .typing-dots span {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #64748b;
+    animation: typingBounce 1.2s infinite;
+  }
+
+  .typing-dots span:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .typing-dots span:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  @keyframes typingBounce {
+    0%, 60%, 100% {
+      transform: translateY(0);
+      opacity: 0.35;
+    }
+    30% {
+      transform: translateY(-4px);
+      opacity: 1;
+    }
+  }
+
+  .chat-input-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #e2e8f0;
+    background: #ffffff;
+    flex-shrink: 0;
+  }
+
+  .chat-input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 24px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 15px;
+    line-height: 1.4;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .chat-input::placeholder {
+    color: #64748b;
+  }
+
+  .chat-input:focus {
+    border-color: #0066cc;
+    background: #ffffff;
+  }
+
+  .chat-send {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 50%;
+    background: #0066cc;
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-send:active {
+    transform: scale(0.92);
+  }
+
+  .chat-send:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
   }
 
   .message-bubble a {
     color: #0066cc;
     font-weight: 600;
     text-decoration: underline;
-    transition: color 0.2s;
+    transition: color 0.18s ease;
   }
+
   .message-bubble a:hover {
     color: #004999;
   }
-  
+
   .message-bubble a[href^="tel:"],
   .message-bubble a[href^="https://wa.me"] {
     display: inline-block;
-    background: #f0f4ff;
-    padding: 4px 8px;
-    border-radius: 6px;
+    background: #eff6ff;
+    padding: 4px 10px;
+    border-radius: 8px;
     text-decoration: none;
-    border: 1px solid #b3d4ff;
+    border: 1px solid #bfdbfe;
     margin-top: 4px;
+  }
+
+  @media (max-width: 640px) {
+    .chat-widget-container {
+      bottom: 16px;
+      right: 16px;
+    }
+
+    .chat-toggle {
+      padding: 12px 18px;
+      font-size: 15px;
+    }
+
+    .chat-widget-container.is-open .chat-toggle {
+      display: none !important;
+    }
+
+    .chat-window {
+      position: fixed !important;
+      top: 0;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: 100dvh;
+      max-height: none !important;
+      border: none;
+      border-radius: 0 !important;
+      box-shadow: none;
+      z-index: 10000;
+      animation: chatMobileIn 0.18s ease-out forwards;
+    }
+
+    @keyframes chatMobileIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .chat-header {
+      padding: 12px 14px;
+      padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    }
+
+    .chat-messages {
+      padding: 14px 12px;
+      gap: 10px;
+    }
+
+    .message-bubble {
+      max-width: 85%;
+      font-size: 14.5px;
+    }
+
+    .chat-input {
+      font-size: 16px;
+      padding: 10px 14px;
+    }
   }
 </style>
 
 <script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories, gated }}>
+  const container = document.getElementById('chatWidgetContainer');
   const toggle = document.getElementById('chatToggle');
   const windowEl = document.getElementById('chatWindow');
   const closeBtn = document.getElementById('chatClose');
@@ -116,81 +525,230 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   const messages = document.getElementById('chatMessages');
   const typing = document.getElementById('chatTyping');
 
-  const contextKey = mode === 'directory' ? `chat_${mode}_${directoryData.directory}` : 
-                     mode === 'listing' ? `chat_${mode}_${listingData.slug}` : 
-                     'chat_homepage';
-  
-  const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000; 
+  const contextKey =
+    mode === 'directory'
+      ? `chat_${mode}_${directoryData?.directory || 'dir'}`
+      : mode === 'listing'
+        ? `chat_${mode}_${listingData?.slug || 'listing'}`
+        : 'chat_homepage';
+
+  const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000;
 
   let isOpen = false;
   let isWaiting = false;
   let chatHistory = [];
 
-  function loadHistory() {
-    const savedData = localStorage.getItem(contextKey);
-    if (!savedData) return [];
+  const isMobileViewport = () => window.innerWidth <= 640;
 
+  function scrollToBottom() {
+    requestAnimationFrame(() => {
+      messages.scrollTop = messages.scrollHeight;
+    });
+  }
+
+  function syncMobileViewport() {
+    if (!isOpen) return;
+
+    if (!isMobileViewport()) {
+      document.documentElement.classList.remove('chat-mobile-lock');
+      windowEl.style.top = '';
+      windowEl.style.height = '';
+      windowEl.style.bottom = '';
+      return;
+    }
+
+    document.documentElement.classList.add('chat-mobile-lock');
+
+    const vv = window.visualViewport;
+    if (vv) {
+      windowEl.style.top = `${Math.max(0, vv.offsetTop)}px`;
+      windowEl.style.height = `${vv.height}px`;
+      windowEl.style.bottom = 'auto';
+    } else {
+      windowEl.style.top = '0px';
+      windowEl.style.height = '100dvh';
+      windowEl.style.bottom = 'auto';
+    }
+
+    scrollToBottom();
+  }
+
+  function openChat(focusInput = true) {
+    isOpen = true;
+    container.classList.add('is-open');
+    windowEl.style.display = 'flex';
+    syncMobileViewport();
+    scrollToBottom();
+    if (focusInput && !isMobileViewport()) {
+      input.focus();
+    }
+  }
+
+  function closeChat() {
+    isOpen = false;
+    container.classList.remove('is-open');
+    windowEl.style.display = 'none';
+    document.documentElement.classList.remove('chat-mobile-lock');
+    windowEl.style.top = '';
+    windowEl.style.height = '';
+    windowEl.style.bottom = '';
+    input.blur();
+  }
+
+  function loadHistory() {
     try {
+      const savedData = localStorage.getItem(contextKey);
+      if (!savedData) return [];
       const parsed = JSON.parse(savedData);
       if (Date.now() - parsed.timestamp > CHAT_EXPIRY_MS) {
         localStorage.removeItem(contextKey);
         return [];
       }
-      return parsed.history || [];
+      return Array.isArray(parsed.history) ? parsed.history : [];
     } catch (e) {
       return [];
     }
   }
 
   function saveHistory() {
-    const data = { timestamp: Date.now(), history: chatHistory };
-    localStorage.setItem(contextKey, JSON.stringify(data));
+    try {
+      const data = { timestamp: Date.now(), history: chatHistory };
+      localStorage.setItem(contextKey, JSON.stringify(data));
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getQuickSuggestions() {
+    if (mode === 'homepage') {
+      return [
+        'Best guesthouses in Lamu',
+        'Affordable hotels in Nairobi',
+        'Help me find a local business'
+      ];
+    }
+    if (mode === 'directory') {
+      return [
+        'Compare prices here',
+        'Which place do you recommend?',
+        'Best option for amenities'
+      ];
+    }
+    if (gated) {
+      return [
+        'What services do they offer?',
+        'Where are they located?',
+        'What are their opening hours?'
+      ];
+    }
+    return [
+      'What services & prices do they offer?',
+      'Where are they located?',
+      'How can I contact or book?'
+    ];
+  }
+
+  function renderSuggestions() {
+    const existing = document.getElementById('chatSuggestions');
+    if (existing) existing.remove();
+
+    if (chatHistory.length > 0) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'chatSuggestions';
+    wrap.className = 'chat-suggestions';
+
+    getQuickSuggestions().forEach((q) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chat-suggestion-chip';
+      btn.textContent = q;
+      btn.addEventListener('click', () => sendMessage(q));
+      wrap.appendChild(btn);
+    });
+
+    messages.appendChild(wrap);
+  }
+
+  function removeSuggestions() {
+    const existing = document.getElementById('chatSuggestions');
+    if (existing) existing.remove();
   }
 
   chatHistory = loadHistory();
 
-  function toggleChat() {
-    isOpen = !isOpen;
-    windowEl.style.display = isOpen ? 'flex' : 'none';
-    if (isOpen) input.focus();
+  toggle.addEventListener('click', () => {
+    if (isOpen) closeChat();
+    else openChat(true);
+  });
+
+  closeBtn.addEventListener('click', closeChat);
+
+  window.addEventListener('resize', syncMobileViewport);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncMobileViewport);
+    window.visualViewport.addEventListener('scroll', syncMobileViewport);
   }
 
-  toggle.addEventListener('click', toggleChat);
-  closeBtn.addEventListener('click', toggleChat);
+  input.addEventListener('focus', () => {
+    if (!isMobileViewport()) return;
+    setTimeout(syncMobileViewport, 80);
+    setTimeout(syncMobileViewport, 280);
+  });
 
   function initChat() {
-    messages.innerHTML = ''; 
-    
+    messages.innerHTML = '';
+
     if (chatHistory.length === 0) {
       let greeting = '';
       if (mode === 'homepage') {
-        greeting = 'Hello! I am the <strong>Kedirectory Global Assistant</strong>. <br /><br />Ask me to find a specific business, compare prices, or locate a service anywhere in Kenya!';
+        greeting =
+          'Hello! I am the <strong>Kedirectory Assistant</strong>.<br />Ask me to find a business, compare prices, or locate a service anywhere in Kenya.';
       } else if (mode === 'directory') {
-        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${directoryData?.nicheDisplay} in ${directoryData?.locationDisplay}</strong>.<br /><br />Ask me to compare prices, find a specific amenity, or recommend a place!`;
+        const placeLabel = [directoryData?.nicheDisplay, directoryData?.locationDisplay].filter(Boolean).join(' in ') || 'this directory';
+        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(placeLabel)}</strong>.<br />Ask me to compare prices, check amenities, or recommend a place.`;
       } else {
-        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${businessName}</strong>.<br /><br />Ask me anything about their services, location, or hours!`;
+        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(businessName || listingData?.name || 'this business')}</strong>.<br />Ask me anything about their services, location, or hours.`;
       }
       addMessageToDOM(greeting, 'bot');
+      renderSuggestions();
     } else {
-      chatHistory.forEach(msg => {
+      chatHistory.forEach((msg) => {
         addMessageToDOM(msg.text, msg.role === 'bot' ? 'bot' : 'user');
       });
     }
+
+    typing.style.display = 'none';
+    messages.appendChild(typing);
+    scrollToBottom();
   }
 
   async function sendMessage(prefilledQuestion = null) {
-    const question = prefilledQuestion || input.value.trim();
+    const question = (prefilledQuestion !== null ? prefilledQuestion : input.value).trim();
     if (!question || isWaiting) return;
 
     if (!isOpen) {
-      isOpen = true;
-      windowEl.style.display = 'flex';
+      openChat(false);
     }
 
+    removeSuggestions();
+
     if (gated && mode === 'listing') {
-      const answered = chatHistory.filter(m => m.role === 'user').length;
+      const answered = chatHistory.filter((m) => m.role === 'user').length;
       if (answered >= 3) {
-        addMessageToDOM("You've reached the free question limit for this listing. Its Kedirectory subscription has lapsed, so for anything more — including reaching the business — please use the 📞 Kedirectory Helpline button at the bottom of the page.", 'bot');
+        addMessageToDOM(
+          "You've reached the free question limit for this listing. Its Kedirectory subscription has lapsed, so for anything more — including reaching the business — please use the 📞 Kedirectory Helpline button at the bottom of the page.",
+          'bot'
+        );
         return;
       }
     }
@@ -199,11 +757,13 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
     saveHistory();
     addMessageToDOM(question, 'user');
 
-    if (!prefilledQuestion) input.value = ''; 
-    
+    if (prefilledQuestion === null) input.value = '';
+
     isWaiting = true;
+    sendBtn.disabled = true;
     typing.style.display = 'flex';
-    messages.scrollTop = messages.scrollHeight;
+    messages.appendChild(typing);
+    scrollToBottom();
 
     try {
       const functions = firebase.functions();
@@ -247,20 +807,21 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
         gated: gated === true
       });
 
-      const botResponse = result.data.answer || 'I could not process your question.';
-      
+      const botResponse = result?.data?.answer || 'I could not process your question.';
+
       chatHistory.push({ role: 'bot', text: botResponse });
       saveHistory();
+      typing.style.display = 'none';
       addMessageToDOM(botResponse, 'bot');
-
     } catch (error) {
       console.error('FAQ error:', error);
-      addMessageToDOM('I am having trouble connecting. Please try again.', 'bot');
+      typing.style.display = 'none';
+      addMessageToDOM('I am having trouble connecting right now. Please try again.', 'bot');
     }
 
     isWaiting = false;
-    typing.style.display = 'none';
-    messages.scrollTop = messages.scrollHeight;
+    sendBtn.disabled = false;
+    scrollToBottom();
   }
 
   function addMessageToDOM(text, sender) {
@@ -273,18 +834,21 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
 
     const bubble = document.createElement('div');
     bubble.className = 'message-bubble';
-    
-    let formattedText = text
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n/g, '<br>');
-      
-    bubble.innerHTML = formattedText;
-    
-    const links = bubble.querySelectorAll('a');
-    links.forEach(link => {
-      link.setAttribute('target', '_self'); 
-    });
-    
+
+    if (sender === 'user') {
+      bubble.innerHTML = escapeHtml(text).replace(/\n/g, '<br>');
+    } else {
+      const formattedText = String(text)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+      bubble.innerHTML = formattedText;
+
+      const links = bubble.querySelectorAll('a');
+      links.forEach((link) => {
+        link.setAttribute('target', '_self');
+      });
+    }
+
     if (sender === 'user') {
       div.appendChild(bubble);
       div.appendChild(avatar);
@@ -292,9 +856,13 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
       div.appendChild(avatar);
       div.appendChild(bubble);
     }
-    
-    messages.appendChild(div);
-    messages.scrollTop = messages.scrollHeight;
+
+    if (typing.parentNode === messages) {
+      messages.insertBefore(div, typing);
+    } else {
+      messages.appendChild(div);
+    }
+    scrollToBottom();
   }
 
   sendBtn.addEventListener('click', () => sendMessage());
@@ -306,7 +874,7 @@ const title = businessName || (directoryData ? directoryData.locationDisplay : '
   });
 
   window.addEventListener('open-ai-chat', (e) => {
-    const { question } = e.detail;
+    const question = e?.detail?.question;
     if (question) {
       sendMessage(question);
     }
