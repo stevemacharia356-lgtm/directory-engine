@@ -1,4 +1,5 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.9 (CURRENT STATE)
+
+# Knowledge Base — KEDIRECTORY ENGINE V2.9.1 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -79,15 +80,7 @@ Dispatches `open-ai-chat` custom event.
 `ChatWidget.astro` listens and sends to backend in `homepage` mode.
 Backend `askDirectoryAssistant` (Homepage mode) trained to handle diverse user intents (recommendations, price comparisons, amenities, quick contacts) with welcoming concierge tone and clickable directory links.
 
-PROGRESSIVE DISCLOSURE (V1.8)
-Location Description: Truncated to 3 lines with "Read More" toggle.
-Business Summary: Truncated to 3 lines with "Read More" toggle in Hero.
-
-DIRECTORY POSITION SORTING & PRICING PRIVACY (V2.5.2)
-`src/pages/[directory]/index.astro` sorts `listings` ascending by `directoryPosition` (preserving array order as tie-breaker when unset). Each card displays its top 3 quick facts.
-`annualPriceKES` (platform subscription fee) is NEVER displayed on the public website; customer-facing prices shown in `BookingShowcase` are the business's own `bookingItems` menu/room/service prices.
-
-AI ASSISTANT CHAT WIDGET (V2.8.1 / V2.7)
+AI ASSISTANT CHAT WIDGET (V2.9.1 / V2.8.1 / V2.7)
 Feature: Floating chat widget on Listing, Directory, and Homepage. Remains 100% free/included for all active, trial, unclaimed, directory, and homepage views (NOT tied to SMS wallet balance).
 AI Engine: DeepSeek Primary, Gemini Fallback.
 Persistence: Chat history saved to `localStorage` with 3-hour expiration.
@@ -95,6 +88,7 @@ Memory: Last 5 messages sent as `chatHistory`.
 Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link.
 Owner Story E-E-A-T (V2.6.1): In Listing mode, `ChatWidget.astro` forwards `listingData.ownerStory` to `askDirectoryAssistant` for richer, authentic answers. `ownerStory` is NEVER rendered raw on the public page.
 Gated listings (V2.8.1): When gated, contacts are stripped (including regex-stripping phone numbers from `ownerStory`, `blog`, and `faqs`), AI refuses to share phone/WhatsApp, and blocks the 4th question client-side with helpline instructions.
+Mobile Full-Sheet & Keyboard UX (V2.9.1): On mobile (`<= 640px`), opens as a full-screen sheet synced to `window.visualViewport` (`height` & `offsetTop`) with background scroll lock so the `Kedirectory AI` header, context subtitle, and `✕` button stay pinned when the keyboard opens; uses `16px` mobile input font, places `#chatTyping` inside the message stream, renders context-aware gated-safe quick-ask suggestion chips, and collapses on browser/Android Back button (`history.pushState` + `popstate`) without leaving the page.
 
 CLAIM & TRIAL WORKFLOW (V2.4 / V2.6)
 Unclaimed Listings (`ownerUid: null`): Orange "Unclaimed" badge + "Claim this business →" button. Page is fully open.
@@ -124,7 +118,7 @@ src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init, `<MyBookingsDraw
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer (gated-aware + owner guide link)
 src/components/LocationIntro.astro — Truncated location description
-src/components/ChatWidget.astro — AI Assistant widget (gated-aware, forwards `ownerStory`)
+src/components/ChatWidget.astro — AI Assistant widget (gated-aware, forwards `ownerStory`, mobile `visualViewport` pinning & Back-button collapse)
 src/components/BookingShowcase.astro — Option B visual catalog showcase (0–3 item photos, KES prices, categories, payment options & rules)
 src/components/BookingModal.astro — Dynamic AI booking request modal with item cart, optional direct payment choices, rules agreement, math challenge, honeypot, Kenya phone validation & 30-day local save
 src/components/MyBookingsDrawer.astro — Floating 30-day customer booking tracker with live status check & Call/WhatsApp follow-up
