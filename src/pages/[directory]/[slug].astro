@@ -672,8 +672,7 @@ function hasValue(v: any): boolean {
 
   <ChatWidget 
     mode="listing" 
-    listingData={listing} 
-    data-directory={directoryData.directory}
+    listingData={{ ...listing, niche: nicheDisplay, location: locationDisplay, directory: directoryData.directory, bookingsEnabled: showBookNow }}
     businessName={listing.name}
     gated={isGated}
   />

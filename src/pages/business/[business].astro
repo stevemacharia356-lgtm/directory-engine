@@ -8,6 +8,7 @@ import WrittenDirections from '../../components/WrittenDirections.astro';
 import MapFacade from '../../components/MapFacade.astro';
 import BookingModal from '../../components/BookingModal.astro';
 import BookingShowcase from '../../components/BookingShowcase.astro';
+import ChatWidget from '../../components/ChatWidget.astro';
 import { getAllBusinessSlugs, getBusinessData, getAllDirectorySlugs, getDirectoryData } from '../../lib/firestore';
 
 export async function getStaticPaths() {
@@ -450,10 +451,29 @@ gallery.forEach((cat: any) => {
     `} />
   </main>
 
+  <ChatWidget
+    mode="listing"
+    listingData={{
+      ...data,
+      slug: business,
+      niche: data.category || 'Local Business',
+      location: data.location || 'Kenya',
+      summary: data.description || data.tagline || '',
+      ownerStory: data.ownerStory || data.blogOwnerStory || '',
+      bookingsEnabled: showBookNow,
+      phone: (isVerified && !isGated) ? data.phone : '',
+      phoneDisplay: (isVerified && !isGated) ? (data.phoneDisplay || data.phone || '') : '',
+      whatsapp: (isVerified && !isGated) ? data.whatsapp : ''
+    }}
+    businessName={data.name}
+    gated={isGated}
+  />
+
   <Footer 
     businessName={data.name}
     phone={data.phone}
     phoneDisplay={data.phoneDisplay}
     whatsapp={data.whatsapp}
+    gated={isGated}
   />
 </BaseLayout>
