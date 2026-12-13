@@ -1,5 +1,4 @@
-
-# Knowledge Base — KEDIRECTORY ENGINE V2.9.1 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.9.2 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine for Kenya Accommodation & Business Directory. Reads from Firestore, generates pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at kedirectory.co.ke. Deployed via GitHub Actions to Firebase Hosting.
@@ -74,20 +73,24 @@ VISUAL BOOKING SHOWCASE, DIRECT PAYMENTS, RULES & 30-DAY TRACKER (V2.9)
 VALUE GUARD & FALLBACK (V2.3)
 `hasValue()` hides values that are null, undefined, empty string, 0, boolean, or empty array. Zero-value chips never render.
 
-GLOBAL HOMEPAGE AI & TRAINING (V2.7)
+GLOBAL HOMEPAGE AI & TRAINING (V2.7 / V2.9.2)
 Modern compact hero section with AI Search Bar.
 Dispatches `open-ai-chat` custom event.
 `ChatWidget.astro` listens and sends to backend in `homepage` mode.
-Backend `askDirectoryAssistant` (Homepage mode) trained to handle diverse user intents (recommendations, price comparisons, amenities, quick contacts) with welcoming concierge tone and clickable directory links.
+Backend `askDirectoryAssistant` (Homepage mode) uses the Pre-Computed Hybrid AI Brain (`searchIndex` + Zero-Read Intent Gate + 5-min cached `directory_overview` + Vector/Keyword RRF fusion + 5-provider task router) to handle diverse intents, Swahili/Sheng/typo queries, follow-up memory, and clean bulleted recommendations with clickable links.
 
-AI ASSISTANT CHAT WIDGET (V2.9.1 / V2.8.1 / V2.7)
-Feature: Floating chat widget on Listing, Directory, and Homepage. Remains 100% free/included for all active, trial, unclaimed, directory, and homepage views (NOT tied to SMS wallet balance).
-AI Engine: DeepSeek Primary, Gemini Fallback.
-Persistence: Chat history saved to `localStorage` with 3-hour expiration.
-Memory: Last 5 messages sent as `chatHistory`.
-Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link.
-Owner Story E-E-A-T (V2.6.1): In Listing mode, `ChatWidget.astro` forwards `listingData.ownerStory` to `askDirectoryAssistant` for richer, authentic answers. `ownerStory` is NEVER rendered raw on the public page.
-Gated listings (V2.8.1): When gated, contacts are stripped (including regex-stripping phone numbers from `ownerStory`, `blog`, and `faqs`), AI refuses to share phone/WhatsApp, and blocks the 4th question client-side with helpline instructions.
+AI ASSISTANT CHAT WIDGET (V2.9.2 / V2.9.1 / V2.8.1 / V2.7)
+Feature: Floating chat widget rendered across Listing (`[slug].astro`), Standalone Business (`[business].astro`), Directory (`[directory]/index.astro`), and Homepage (`index.astro`). Remains 100% free/included for all active, trial, unclaimed, directory, and homepage views (NOT tied to SMS wallet balance).
+AI Engine: 5-provider task-routed fallback matrix (DeepSeek, Gemini, Groq, OpenAI, Mistral).
+Persistence & Memory: Chat history saved to `localStorage` with 3-hour expiration (`contextKey` uses `slug || pathname` in listing mode to prevent collisions). Sends up to 6 prior turns (`priorHistory`) without duplicating the current user question.
+Director Rule: In Directory mode, contacts are limited to first 3 (Premium slots) + "View Full Directory" link, with `isListingLocked()` protection.
+Sales Representative Mode (Listing & Business Pages, V2.9.2):
+- `[slug].astro` enriches `listingData` with `niche`, `location`, `directory`, and `bookingsEnabled: showBookNow`; `[business].astro` renders `<ChatWidget mode="listing" ... />` with `bookingItems`, `bookingsEnabled: showBookNow`, `ownerStory`, and Standing Gate protection.
+- `ChatWidget.astro` forwards `niche`, `location`, `hours`, `directions`, `services`, `bookingsEnabled`, `bookingItems` (top 25 available items), `bookingPaymentConfig`, `bookingRulesConfig`, `website`, and `ownerStory` (E-E-A-T, never rendered raw on the public page).
+- Renders a slim **Sales Quick-Action Bar** (`📞 Call`, `💬 WhatsApp`, and `#ea580c` `📅 Book / Order` when `bookingsEnabled === true`) right above the input bar (omitted at build time when `gated === true`).
+- Cleanly formats bulleted rows (`•`/`-`), `**bold**`, and styled action pills (`tel:`, `wa.me`, `#book-now`), where clicking `#book-now` or `📅 Book / Order` closes chat and calls `window.openBookingModal()`.
+- Quick-ask chips dynamically adapt when `bookingsEnabled === true && !gated`.
+Gated listings (V2.8.1 / V2.9.2): When `gated === true`, Sales Action Bar and all contact/booking fields are omitted, `ownerStory`/`blog`/`faqs`/`summary`/`hours`/`directions` are phone-stripped server-side, any `tel:`/`wa.me`/`#book-now` links are defensively blocked in DOM, AI refuses contacts/bookings, and the 4th question stops client-side with helpline instructions.
 Mobile Full-Sheet & Keyboard UX (V2.9.1): On mobile (`<= 640px`), opens as a full-screen sheet synced to `window.visualViewport` (`height` & `offsetTop`) with background scroll lock so the `Kedirectory AI` header, context subtitle, and `✕` button stay pinned when the keyboard opens; uses `16px` mobile input font, places `#chatTyping` inside the message stream, renders context-aware gated-safe quick-ask suggestion chips, and collapses on browser/Android Back button (`history.pushState` + `popstate`) without leaving the page.
 
 CLAIM & TRIAL WORKFLOW (V2.4 / V2.6)
@@ -100,7 +103,7 @@ When gated: Phone, WhatsApp, Book Now, BookingShowcase `Book This` buttons, Webs
 Main Page Cover Photo (thumbnail): Updates live and remains visible on the page even when gated.
 
 DYNAMIC FOOTER (V1.6 / V2.7)
-Listing & Business Pages: Shows specific business's phone and WhatsApp (gated-aware).
+Listing & Business Pages: Shows specific business's phone and WhatsApp (gated-aware, including `gated={isGated}` on `[business].astro`).
 Directory & Home Pages: Shows "Kedirectory Helpline" button.
 Includes direct link to **"How It Works (Owner Guide)"** pointing to `owners.kedirectory.co.ke/how-it-works.html`.
 
@@ -118,7 +121,7 @@ src/layouts/BaseLayout.astro — HTML shell, Firebase SDK init, `<MyBookingsDraw
 src/components/Header.astro — Sticky header
 src/components/Footer.astro — Dynamic footer (gated-aware + owner guide link)
 src/components/LocationIntro.astro — Truncated location description
-src/components/ChatWidget.astro — AI Assistant widget (gated-aware, forwards `ownerStory`, mobile `visualViewport` pinning & Back-button collapse)
+src/components/ChatWidget.astro — Sales-rep & hybrid AI Assistant widget (quick-action bar, BookingModal hook, bulleted formatting, gated-aware, forwards `bookingItems` & `ownerStory`, mobile `visualViewport` pinning & Back-button collapse)
 src/components/BookingShowcase.astro — Option B visual catalog showcase (0–3 item photos, KES prices, categories, payment options & rules)
 src/components/BookingModal.astro — Dynamic AI booking request modal with item cart, optional direct payment choices, rules agreement, math challenge, honeypot, Kenya phone validation & 30-day local save
 src/components/MyBookingsDrawer.astro — Floating 30-day customer booking tracker with live status check & Call/WhatsApp follow-up
@@ -132,8 +135,8 @@ src/components/PhoneButton.astro — Call button (gated-aware)
 src/components/WhatsAppButton.astro — WhatsApp button (gated-aware)
 src/pages/index.astro — Premium Booking.com style homepage with dark hero, AI search bar, capability chips, and scalable location dropdown
 src/pages/[directory]/index.astro — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card)
-src/pages/[directory]/[slug].astro — Listing page with polished UX hierarchy, BookingShowcase, compact gallery, lightbox browsing, Book Now + BookingModal, social buttons, and Standing Gate
-src/pages/business/[business].astro — Standalone Business page with BookingShowcase, Book Now + BookingModal, and Standing Gate
+src/pages/[directory]/[slug].astro — Listing page with polished UX hierarchy, BookingShowcase, compact gallery, lightbox browsing, Book Now + BookingModal, enriched ChatWidget, social buttons, and Standing Gate
+src/pages/business/[business].astro — Standalone Business page with BookingShowcase, Book Now + BookingModal, ChatWidget, and Standing Gate
 astro.config.mjs — site: kedirectory.co.ke
 firebase.json — Hosting config (no-cache HTML)
 .github/workflows/deploy.yml — CI/CD with `push: branches: [main]` trigger
