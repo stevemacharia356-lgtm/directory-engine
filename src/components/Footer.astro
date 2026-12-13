@@ -30,20 +30,23 @@ const helplineDisplay = '0741 986 556';
         <a 
           href={`tel:${helplinePhone}`} 
           id="helplineBtn" 
-          style="display:inline-block; background:#2563eb; color:white; padding:0.75rem 1.5rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.95rem;"
+          style="display:inline-flex; align-items:center; justify-content:center; gap:0.45rem; background:#2563eb; color:white; padding:0.75rem 1.5rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.95rem;"
         >
-          📞 Kedirectory Helpline: {helplineDisplay}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+          <span>Kedirectory Helpline: {helplineDisplay}</span>
         </a>
       ) : (
         <div style="display:flex; justify-content:center; gap:0.75rem; flex-wrap:wrap;">
           {cleanPhone && (
-            <a href={`tel:${cleanPhone}`} style="background:#2563eb; color:white; padding:0.65rem 1.25rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.9rem;">
-              📞 Call {displayPhone}
+            <a href={`tel:${cleanPhone}`} style="display:inline-flex; align-items:center; gap:0.4rem; background:#2563eb; color:white; padding:0.65rem 1.25rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.9rem;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+              <span>Call {displayPhone}</span>
             </a>
           )}
           {cleanWhatsapp && (
-            <a href={`https://wa.me/${cleanWhatsapp}`} target="_blank" rel="noopener noreferrer" style="background:#16a34a; color:white; padding:0.65rem 1.25rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.9rem;">
-              💬 WhatsApp
+            <a href={`https://wa.me/${cleanWhatsapp}`} target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:0.4rem; background:#16a34a; color:white; padding:0.65rem 1.25rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.9rem;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+              <span>WhatsApp</span>
             </a>
           )}
         </div>
@@ -53,8 +56,9 @@ const helplineDisplay = '0741 986 556';
     <div style="margin-bottom:1.5rem;">
       <h3 style="margin:0 0 0.5rem 0; font-size:1.15rem; color:white;">Kedirectory Helpline</h3>
       <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:1rem; line-height:1.5;">Need assistance finding a business or managing your listing?</p>
-      <a href={`tel:${helplinePhone}`} id="helplineBtn" style="display:inline-block; background:#2563eb; color:white; padding:0.75rem 1.5rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.95rem;">
-        📞 Call Support: {helplineDisplay}
+      <a href={`tel:${helplinePhone}`} id="helplineBtn" style="display:inline-flex; align-items:center; justify-content:center; gap:0.45rem; background:#2563eb; color:white; padding:0.75rem 1.5rem; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.95rem;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+        <span>Call Support: {helplineDisplay}</span>
       </a>
     </div>
   )}

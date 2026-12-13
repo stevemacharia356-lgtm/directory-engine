@@ -4,23 +4,33 @@ export interface Props {
 }
 
 const { faqs = [] } = Astro.props;
-
-if (!Array.isArray(faqs) || faqs.length === 0) return null;
+const validFaqs = Array.isArray(faqs) ? faqs.filter((f) => f && f.question && f.answer) : [];
 ---
 
-<section style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
-  <h2 style="font-size:1.35rem; margin-top:0; padding-bottom:0.5rem; border-bottom:2px solid #f1f5f9; color:#0f172a;">❓ Frequently Asked Questions</h2>
-  <div style="margin-top:0.75rem;">
-    {faqs.map((faq) => (
-      <details style="margin:0.6rem 0; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; background:#f8fafc;">
-        <summary style="padding:0.9rem 1.1rem; cursor:pointer; font-weight:600; color:#0f172a; list-style:none; display:flex; align-items:center; justify-content:space-between;">
-          <span>{faq.question}</span>
-          <span style="font-size:0.8rem; color:#64748b; font-weight:normal;">View ↓</span>
-        </summary>
-        <div style="padding:1rem 1.1rem; background:#fff; color:#334155; line-height:1.65; border-top:1px solid #e2e8f0; font-size:0.95rem;">
-          {faq.answer}
-        </div>
-      </details>
-    ))}
-  </div>
-</section>
+{validFaqs.length > 0 && (
+  <section style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+    <h2 class="ke-section-heading" style="padding-bottom:0.65rem; border-bottom:1px solid #f1f5f9;">
+      <svg class="ke-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+      <span>Frequently Asked Questions</span>
+    </h2>
+    <div style="margin-top:0.85rem; display:flex; flex-direction:column; gap:0.6rem;">
+      {validFaqs.map((faq) => (
+        <details class="ke-accordion">
+          <summary>
+            <span class="ke-accordion-title">{faq.question}</span>
+            <svg class="ke-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div style="padding:1rem 1.15rem; background:#ffffff; color:#334155; line-height:1.65; border-top:1px solid #e2e8f0; font-size:0.95rem;">
+            {faq.answer}
+          </div>
+        </details>
+      ))}
+    </div>
+  </section>
+)}
