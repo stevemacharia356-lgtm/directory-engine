@@ -177,12 +177,98 @@ const DEFAULT_BOOKING_FIELDS: BookingFormField[] = [
 
 const DEFAULT_CATALOG_TITLE = 'Prices, Menu & Booking';
 
+const ALLOWED_HTML_TAGS = new Set([
+  'p', 'br', 'hr',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'strong', 'b', 'em', 'i', 'u', 's',
+  'blockquote', 'code', 'pre',
+  'ul', 'ol', 'li',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+  'a', 'img'
+]);
+
+function escapeAttr(val: string): string {
+  return String(val || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function decodeHtmlEntitiesQuick(val: string): string {
+  return String(val || '')
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);?/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&colon;/gi, ':');
+}
+
+function extractAttr(attrs: string, attrName: string): string {
+  const re = new RegExp(`(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + '`' + `]+))`, 'i');
+  const match = attrs.match(re);
+  if (!match) return '';
+  return (match[1] ?? match[2] ?? match[3] ?? '').trim();
+}
+
+function isSafeLinkUrl(rawUrl: string): boolean {
+  const cleaned = decodeHtmlEntitiesQuick(rawUrl).replace(/[\x00-\x20]/g, '').trim();
+  if (!cleaned) return false;
+  if (cleaned.startsWith('/') || cleaned.startsWith('#')) return true;
+  return /^(https?:|tel:|mailto:)/i.test(cleaned);
+}
+
+function isSafeImageUrl(rawUrl: string): boolean {
+  const cleaned = decodeHtmlEntitiesQuick(rawUrl).replace(/[\x00-\x20]/g, '').trim();
+  if (!cleaned) return false;
+  if (cleaned.startsWith('/')) return true;
+  return /^https?:\/\//i.test(cleaned);
+}
+
 function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/on\w+\s*=\s*"[^"]*"/gi, '')
-    .replace(/on\w+\s*=\s*'[^']*'/gi, '');
+  let clean = String(html || '');
+
+  // Strip dangerous multi-line blocks iteratively to defeat nested tag tricks
+  let prev = '';
+  while (clean !== prev) {
+    prev = clean;
+    clean = clean
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<(script|style|iframe|object|embed|svg|form|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  }
+
+  // Filter every remaining tag against a strict allowlist & strip unsafe attributes
+  return clean.replace(/<\/?([a-zA-Z0-9-]+)([^>]*)>/g, (full, rawTag, rawAttrs) => {
+    const tag = String(rawTag || '').toLowerCase();
+    if (!ALLOWED_HTML_TAGS.has(tag)) return '';
+
+    const isClosing = full.startsWith('</');
+    if (isClosing) {
+      if (tag === 'br' || tag === 'hr' || tag === 'img') return '';
+      return `</${tag}>`;
+    }
+
+    if (tag === 'br' || tag === 'hr') return `<${tag}>`;
+
+    if (tag === 'a') {
+      const href = extractAttr(rawAttrs, 'href');
+      if (!href || !isSafeLinkUrl(href)) {
+        return '<a>';
+      }
+      const isExternal = /^https?:\/\//i.test(href) && !/^https:\/\/kedirectory\.co\.ke/i.test(href);
+      const relAttr = isExternal ? ' rel="noopener noreferrer"' : '';
+      return `<a href="${escapeAttr(href)}"${relAttr}>`;
+    }
+
+    if (tag === 'img') {
+      const src = extractAttr(rawAttrs, 'src');
+      if (!src || !isSafeImageUrl(src)) return '';
+      const alt = extractAttr(rawAttrs, 'alt');
+      return `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy">`;
+    }
+
+    // All other allowed tags render with zero attributes (strips all on* handlers & inline styles)
+    return `<${tag}>`;
+  });
 }
 
 function validateListing(listing: any, directorySlug: string): Listing | null {

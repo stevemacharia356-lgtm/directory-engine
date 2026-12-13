@@ -32,6 +32,10 @@ if (!data) {
   return Astro.redirect('/404');
 }
 
+function safeJson(obj: unknown): string {
+  return JSON.stringify(obj).replace(/</g, '\\u003c');
+}
+
 const allSlugs = await getAllBusinessSlugs();
 const otherBusinesses = [];
 for (const otherSlug of allSlugs) {
@@ -153,9 +157,9 @@ gallery.forEach((cat: any) => {
   geoPlacename={data.location ? data.location + ', Kenya' : 'Kenya'}
 >
   <slot name="head">
-    <script type="application/ld+json" set:html={JSON.stringify(localBusinessSchema)} />
-    {faqSchema && <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />}
-    {articleSchema && <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />}
+    <script type="application/ld+json" set:html={safeJson(localBusinessSchema)} />
+    {faqSchema && <script type="application/ld+json" set:html={safeJson(faqSchema)} />}
+    {articleSchema && <script type="application/ld+json" set:html={safeJson(articleSchema)} />}
   </slot>
 
   <Header breadcrumbs={[{ label: 'Home', url: '/' }, { label: data.name }]} />
@@ -395,7 +399,7 @@ gallery.forEach((cat: any) => {
     </div>
 
     <script set:html={`
-      const galleryPhotos = ${JSON.stringify(allPhotos)};
+      const galleryPhotos = ${safeJson(allPhotos)};
       let currentPhotoIndex = 0;
 
       function openLightbox(index) {

@@ -88,6 +88,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
         id="chatInput"
         class="chat-input"
         placeholder="Ask a question..."
+        maxlength="400"
         autocomplete="off"
         enterkeyhint="send"
       />
@@ -318,6 +319,10 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
     color: #ffffff;
     border-bottom-right-radius: 4px;
     box-shadow: 0 1px 4px rgba(0, 102, 204, 0.22);
+  }
+
+  .chat-line {
+    margin: 3px 0;
   }
 
   .chat-bullet-item {
@@ -788,7 +793,94 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
       .replace(/'/g, '&#39;');
   }
 
-  function formatBotHtml(rawText) {
+  function isSafeHref(rawHref) {
+    const href = String(rawHref || '').trim();
+    if (!href) return false;
+    if (href === '#book-now') return true;
+    if (/^tel:\+?[0-9\s-]{5,22}$/.test(href)) return true;
+    if (/^https?:\/\//i.test(href)) return true;
+    return false;
+  }
+
+  function sanitizeDomNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return document.createTextNode(node.nodeValue || '');
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return null;
+    }
+
+    const tag = node.tagName.toUpperCase();
+    const blockedSubtree = ['SCRIPT', 'STYLE', 'IFRAME', 'SVG', 'IMG', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'TEXTAREA', 'BUTTON', 'LINK', 'META'];
+    if (blockedSubtree.includes(tag)) {
+      return null;
+    }
+
+    const allowedTags = ['A', 'STRONG', 'B', 'EM', 'I', 'BR', 'DIV', 'SPAN', 'P', 'UL', 'OL', 'LI'];
+    if (!allowedTags.includes(tag)) {
+      const frag = document.createDocumentFragment();
+      node.childNodes.forEach((child) => {
+        const cleanChild = sanitizeDomNode(child);
+        if (cleanChild) frag.appendChild(cleanChild);
+      });
+      return frag;
+    }
+
+    if (tag === 'A') {
+      const rawHref = (node.getAttribute('href') || '').trim();
+      if (gated && mode === 'listing' && (rawHref.startsWith('tel:') || rawHref.includes('wa.me') || rawHref === '#book-now')) {
+        const span = document.createElement('span');
+        span.textContent = '[contact unavailable]';
+        return span;
+      }
+      if (!isSafeHref(rawHref)) {
+        const span = document.createElement('span');
+        node.childNodes.forEach((child) => {
+          const cleanChild = sanitizeDomNode(child);
+          if (cleanChild) span.appendChild(cleanChild);
+        });
+        return span;
+      }
+
+      const a = document.createElement('a');
+      a.setAttribute('href', rawHref);
+      if (rawHref === '#book-now') {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          triggerBookingFromChat();
+        });
+      } else if (/^https?:\/\//i.test(rawHref) && !rawHref.startsWith('https://kedirectory.co.ke')) {
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener noreferrer');
+      } else {
+        a.setAttribute('target', '_self');
+      }
+
+      node.childNodes.forEach((child) => {
+        const cleanChild = sanitizeDomNode(child);
+        if (cleanChild) a.appendChild(cleanChild);
+      });
+      return a;
+    }
+
+    const el = document.createElement(tag.toLowerCase());
+    if (tag === 'DIV' || tag === 'SPAN') {
+      const cls = (node.getAttribute('class') || '').trim();
+      if (cls === 'chat-bullet-item' || cls === 'chat-bullet-dot' || cls === 'chat-line') {
+        el.className = cls;
+      }
+    }
+
+    if (tag !== 'BR') {
+      node.childNodes.forEach((child) => {
+        const cleanChild = sanitizeDomNode(child);
+        if (cleanChild) el.appendChild(cleanChild);
+      });
+    }
+    return el;
+  }
+
+  function sanitizeBotToFragment(rawText) {
     let txt = String(rawText || '').trim();
     txt = txt.replace(/^#{1,4}\s*(.+)$/gm, '<strong>$1</strong>');
     txt = txt.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
@@ -802,10 +894,18 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
         const content = trimmed.replace(/^[•\-*]\s+/, '');
         htmlParts.push(`<div class="chat-bullet-item"><span class="chat-bullet-dot">•</span><span>${content}</span></div>`);
       } else {
-        htmlParts.push(`<div style="margin:3px 0;">${trimmed}</div>`);
+        htmlParts.push(`<div class="chat-line">${trimmed}</div>`);
       }
     }
-    return htmlParts.join('') || txt.replace(/\n/g, '<br>');
+
+    const formattedHtml = htmlParts.join('') || txt.replace(/\n/g, '<br>');
+    const parsedDoc = new DOMParser().parseFromString(formattedHtml, 'text/html');
+    const fragment = document.createDocumentFragment();
+    parsedDoc.body.childNodes.forEach((child) => {
+      const cleanChild = sanitizeDomNode(child);
+      if (cleanChild) fragment.appendChild(cleanChild);
+    });
+    return fragment;
   }
 
   function getQuickSuggestions() {
@@ -934,7 +1034,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
   }
 
   async function sendMessage(prefilledQuestion = null) {
-    const question = (prefilledQuestion !== null ? prefilledQuestion : input.value).trim();
+    const question = (prefilledQuestion !== null ? prefilledQuestion : input.value).trim().slice(0, 400);
     if (!question || isWaiting) return;
 
     if (!isOpen) {
@@ -974,6 +1074,9 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
       let contextData = {};
       if (mode === 'listing' && listingData) {
         contextData = {
+          directory: listingData.directory || '',
+          slug: listingData.slug || '',
+          id: listingData.id || '',
           name: listingData.name,
           niche: listingData.niche || listingData.category || '',
           category: listingData.category || '',
@@ -1065,33 +1168,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
     if (sender === 'user') {
       bubble.innerHTML = escapeHtml(text).replace(/\n/g, '<br>');
     } else {
-      bubble.innerHTML = formatBotHtml(text);
-
-      const links = bubble.querySelectorAll('a');
-      links.forEach((link) => {
-        const href = link.getAttribute('href') || '';
-        if (gated && mode === 'listing' && (href.startsWith('tel:') || href.includes('wa.me') || href === '#book-now')) {
-          const span = document.createElement('span');
-          span.textContent = '[contact unavailable]';
-          link.replaceWith(span);
-          return;
-        }
-        if (href === '#book-now') {
-          link.addEventListener('click', (e) => {
-            e.preventDefault();
-            triggerBookingFromChat();
-          });
-        } else if (href.startsWith('https://wa.me') || href.startsWith('http://') || href.startsWith('https://')) {
-          if (!href.startsWith('https://kedirectory.co.ke')) {
-            link.setAttribute('target', '_blank');
-            link.setAttribute('rel', 'noopener noreferrer');
-          } else {
-            link.setAttribute('target', '_self');
-          }
-        } else {
-          link.setAttribute('target', '_self');
-        }
-      });
+      bubble.appendChild(sanitizeBotToFragment(text));
     }
 
     if (sender === 'user') {

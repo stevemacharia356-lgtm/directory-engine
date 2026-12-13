@@ -55,17 +55,27 @@ const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
 const isClaimed = listing.verified === true;
 
+function safeExternalUrl(rawUrl: string): string {
+  const s = String(rawUrl || '').trim();
+  if (!s || /^(javascript|data|vbscript):/i.test(s)) return '';
+  return /^https?:\/\//i.test(s) ? s : `https://${s}`;
+}
+
+function safeJson(obj: unknown): string {
+  return JSON.stringify(obj).replace(/</g, '\\u003c');
+}
+
 // Gallery filter
 const rawGallery = Array.isArray(listing.gallery) ? listing.gallery : [];
 const gallery = rawGallery.filter((cat: any) => cat && cat.category && Array.isArray(cat.photos) && cat.photos.length > 0);
 const hasGallery = gallery.length > 0;
 
 // Social links & website
-const websiteUrl = (listing.website || '').trim();
+const websiteUrl = safeExternalUrl(listing.website || '');
 const socials = listing.socialLinks || {};
-const fbUrl = (socials.facebook || '').trim();
-const igUrl = (socials.instagram || '').trim();
-const twUrl = (socials.twitter || '').trim();
+const fbUrl = safeExternalUrl(socials.facebook || '');
+const igUrl = safeExternalUrl(socials.instagram || '');
+const twUrl = safeExternalUrl(socials.twitter || '');
 const hasSocials = !!(fbUrl || igUrl || twUrl);
 
 // Coordinates guard
@@ -188,8 +198,8 @@ function hasValue(v: any): boolean {
   geoPlacename={`${locationDisplay}, Kenya`}
 >
   <slot name="head">
-    {schema && <script type="application/ld+json" set:html={JSON.stringify(schema)} />}
-    {articleSchema && <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />}
+    {schema && <script type="application/ld+json" set:html={safeJson(schema)} />}
+    {articleSchema && <script type="application/ld+json" set:html={safeJson(articleSchema)} />}
   </slot>
 
   <Header 
@@ -266,7 +276,7 @@ function hasValue(v: any): boolean {
                 )}
                 {websiteUrl && (
                   <a 
-                    href={websiteUrl.startsWith('http') ? websiteUrl : `https://${websiteUrl}`} 
+                    href={websiteUrl} 
                     target="_blank" 
                     rel="noopener noreferrer" 
                     data-gated={isGated ? '1' : undefined}
@@ -281,13 +291,13 @@ function hasValue(v: any): boolean {
                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid #f1f5f9;">
                   <span style="font-size:0.85rem; color:#64748b; font-weight:600;">Social Media:</span>
                   {fbUrl && (
-                    <a href={fbUrl.startsWith('http') ? fbUrl : `https://${fbUrl}`} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">Facebook ↗</a>
+                    <a href={fbUrl} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">Facebook ↗</a>
                   )}
                   {igUrl && (
-                    <a href={igUrl.startsWith('http') ? igUrl : `https://${igUrl}`} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">Instagram ↗</a>
+                    <a href={igUrl} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">Instagram ↗</a>
                   )}
                   {twUrl && (
-                    <a href={twUrl.startsWith('http') ? twUrl : `https://${twUrl}`} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">X (Twitter) ↗</a>
+                    <a href={twUrl} target="_blank" rel="noopener noreferrer" data-gated={isGated ? '1' : undefined} style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.35rem 0.85rem; background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; text-decoration:none; border-radius:20px; font-size:0.82rem; font-weight:600;">X (Twitter) ↗</a>
                   )}
                 </div>
               )}
@@ -546,7 +556,7 @@ function hasValue(v: any): boolean {
     )}
 
     <script set:html={`
-      const galleryPhotos = ${JSON.stringify(allPhotos)};
+      const galleryPhotos = ${safeJson(allPhotos)};
       let currentPhotoIndex = 0;
 
       window.toggleSummary = function() {
