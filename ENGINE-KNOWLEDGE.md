@@ -1,10 +1,10 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.9.3 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.9.4 (CURRENT STATE)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location plus standalone business pages. Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
 
 STACK
-Astro SSG + TypeScript + Firebase Admin SDK (build-time) + Firebase Client SDK (ChatWidget only) + Cloud Functions HTTP/Callable endpoints + Firebase Hosting + GitHub Actions + Cloudflare (DNS)
+Astro SSG + TypeScript + Firebase Admin SDK (build-time) + Firebase Client SDK (ChatWidget only) + Cloud Functions HTTP/Callable endpoints + Firebase Hosting + GitHub Actions + Cloudflare (DNS & Email Routing)
 
 LIVE DOMAIN & ECOSYSTEM URLS
 - Public Site: `kedirectory.co.ke`
@@ -32,13 +32,14 @@ UNIFIED NICHE LOADING (V2.3 / V2.9)
 `nicheSlug` (the explicit field on the directory document) is the authoritative key — used intact, never split on `-` and never stripped of hyphens — so multi-word ids like `restaurant-grill-and-choma-zone` resolve accurately.
 `getBookingFormFields(nicheSlug)` and `getBookingCatalogTitle(nicheSlug)` also supply booking field definitions and catalog titles for standalone business pages (falling back to `[Preferred Date, Preferred Time]` and `'Prices, Menu & Booking'` if absent).
 
-LAYOUT SECTION CONTRACT & UX HIERARCHY (V2.7 / V2.9)
+LAYOUT SECTION CONTRACT & UX HIERARCHY (V2.7 / V2.9.4)
 `[slug].astro` renders: `hero`, `primary_actions`, (`TableOfContents` + `BookingShowcase`), `photos`, `decision_facts`, `details_table`, `location`, `deep_content`.
-UX Hierarchy Polish (V2.7):
+UX Hierarchy Polish (V2.7 / V2.9.4):
 - **Hero & Primary Actions First:** Hero (cover image, title, claim badge, expandable summary) sits at the top, followed immediately by **Primary Actions** (Call, WhatsApp, Book Now when enabled, Website, Social Media buttons).
 - **On This Page (`TableOfContents`):** Positioned immediately below primary actions so visitors can jump directly to any section without scrolling.
 - **Visual Booking Showcase (`BookingShowcase.astro`):** Rendered right below `TableOfContents` when `bookingsEnabled === true` (and items, intro, or rules exist), showcasing category filter pills, item cards with KES prices + units + 0–3 photo switcher, accepted direct payment methods, and business booking rules.
 - **Quick Facts & Details:** Shown fully without progressive disclosure toggles for instant scannability on mobile phones.
+- **Written Directions (`WrittenDirections.astro`, V2.9.4):** Automatically clamps long *"How to Get There"* directions to **3 lines** with a *"Read full directions"* / *"Show less"* toggle and smooth rotating chevron SVG (button stays hidden when directions fit within 3 lines; full text remains in DOM for Google Search SEO). Applies automatically to both `[slug].astro` and `[business].astro`.
 - **Photo Gallery:** Accordion categories (first open by default) with compact thumbnails and full-size lightbox browser (`galleryPhotos`).
 - **Listing FAQs:** Clean accordion styling matching directory-level FAQs.
 
@@ -138,10 +139,12 @@ ALL FILES
 - `src/components/BlogArticle.astro` — Renders AI-generated blog
 - `src/components/TableOfContents.astro` — Dynamic "On this page" menu
 - `src/components/MapFacade.astro` — Lazy-loaded map facade (gated-aware)
-- `src/components/WrittenDirections.astro` — Text directions block
+- `src/components/WrittenDirections.astro` — Text directions block with automatic 3-line progressive disclosure and smooth rotating chevron SVG (only appears when directions exceed 3 lines; full text remains in DOM for SEO)
 - `src/components/PhoneButton.astro` — Call button (gated-aware)
 - `src/components/WhatsAppButton.astro` — WhatsApp button (gated-aware)
 - `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, and scalable location dropdown
+- `src/pages/about.astro` — Public About page (`/about/`, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
+- `src/pages/privacy.astro` — Public Privacy Policy page (`/privacy/`, Data Controller details, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
 - `src/pages/[directory]/index.astro` — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card)
 - `src/pages/[directory]/[slug].astro` — Listing page with BookingShowcase, compact gallery, lightbox, Book Now + BookingModal, enriched ChatWidget, social buttons (`safeExternalUrl`), `safeJson` escaping, and Standing Gate
 - `src/pages/business/[business].astro` — Standalone Business page with BookingShowcase, Book Now + BookingModal, ChatWidget, `safeJson` escaping, and Standing Gate
@@ -161,4 +164,4 @@ Pushing to the Engine repo automatically triggers the GitHub Actions build via `
 
 CONTACT
 WhatsApp: 0741 986 556
-Email: stevemacharia356@gmail.com
+Email: info@kedirectory.co.ke
