@@ -9,19 +9,20 @@ import MapFacade from '../../components/MapFacade.astro';
 import BookingModal from '../../components/BookingModal.astro';
 import BookingShowcase from '../../components/BookingShowcase.astro';
 import ChatWidget from '../../components/ChatWidget.astro';
-import { getAllBusinessSlugs, getBusinessData, getAllDirectorySlugs, getDirectoryData } from '../../lib/firestore';
+import InternalLinks from '../../components/InternalLinks.astro';
+import { getAllBusinessSlugs, getBusinessData, getCrossLinks } from '../../lib/firestore';
 
 export async function getStaticPaths() {
   const slugs = await getAllBusinessSlugs();
   const paths = [];
-  
+
   for (const slug of slugs) {
     if (!slug) continue;
-    paths.push({ 
+    paths.push({
       params: { business: slug }
     });
   }
-  
+
   return paths;
 }
 
@@ -34,16 +35,6 @@ if (!data) {
 
 function safeJson(obj: unknown): string {
   return JSON.stringify(obj).replace(/</g, '\\u003c');
-}
-
-const allSlugs = await getAllBusinessSlugs();
-const otherBusinesses = [];
-for (const otherSlug of allSlugs) {
-  if (otherSlug === business) continue;
-  const otherBiz = await getBusinessData(otherSlug);
-  if (otherBiz) {
-    otherBusinesses.push({ slug: otherSlug, ...otherBiz });
-  }
 }
 
 const isVerified = data.verified === true;
@@ -77,26 +68,16 @@ const bookingPageIntro = data.bookingPageIntro || '';
 const bookingPaymentConfig = data.bookingPaymentConfig || {};
 const bookingRulesConfig = data.bookingRulesConfig || {};
 
-// Related directories at same location
-const allDirs = await getAllDirectorySlugs();
-const relatedDirs = [];
-for (const dirSlug of allDirs) {
-  const dirData = await getDirectoryData(dirSlug);
-  if (dirData && data.location && dirData.locationDisplay?.toLowerCase() === data.location.toLowerCase()) {
-    relatedDirs.push(dirData);
-  }
-}
+const locationLabel = data.locationDisplay || data.location || 'Kenya';
+const nicheLabel = data.nicheDisplay || data.category || 'Local Business';
 
-const sameLocationBiz = (otherBusinesses || []).filter(
-  (b: any) => b.location && data.location && 
-  b.location.toLowerCase() === data.location.toLowerCase()
-);
-
-const sameCategoryBiz = (otherBusinesses || []).filter(
-  (b: any) => b.category && data.category && 
-  b.category.toLowerCase() === data.category.toLowerCase() &&
-  b.location?.toLowerCase() !== data.location?.toLowerCase()
-);
+const crossLinks = await getCrossLinks({
+  currentUrl: `/business/${business}/`,
+  nicheSlug: data.nicheSlug,
+  nicheDisplay: nicheLabel,
+  locationDisplay: locationLabel,
+  limit: 8
+});
 
 const pageTitle = data.name + ' — ' + (data.tagline || 'Welcome');
 const pageDescription = data.description?.substring(0, 160) || '';
@@ -118,7 +99,7 @@ const localBusinessSchema = {
     latitude: data.coordinates.lat,
     longitude: data.coordinates.lng
   } : undefined,
-  openingHours: data.openingHours ? [
+  openingHours: data.openingHours && typeof data.openingHours === 'object' ? [
     data.openingHours.weekdays ? 'Mo-Fr ' + data.openingHours.weekdays : null,
     data.openingHours.saturday ? 'Sa ' + data.openingHours.saturday : null,
     data.openingHours.sunday ? 'Su ' + data.openingHours.sunday : null
@@ -227,7 +208,7 @@ gallery.forEach((cat: any) => {
       />
     )}
 
-    {data.openingHours && (
+    {data.openingHours && typeof data.openingHours === 'object' && (
       <section style="background:white; padding:1.35rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); border:1px solid #e2e8f0; margin:0.9rem 0;">
         <h2 class="ke-section-heading" style="margin-bottom:0.75rem;">
           <svg class="ke-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -291,13 +272,13 @@ gallery.forEach((cat: any) => {
               <div style="padding:0.85rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 160px)); gap:0.75rem; background:#ffffff; border-top:1px solid #e2e8f0;">
                 {cat.photos.map((photo: any) => (
                   <div style="aspect-ratio:4/3; border-radius:8px; overflow:hidden; background:#f1f5f9; border:1px solid #e2e8f0;">
-                    <img 
-                      src={photo.src} 
-                      alt={photo.alt || cat.category} 
-                      width="300" height="225" 
-                      loading="lazy" 
+                    <img
+                      src={photo.src}
+                      alt={photo.alt || cat.category}
+                      width="300" height="225"
+                      loading="lazy"
                       class="gallery-photo"
-                      style="border-radius:0; width:100%; height:100%; object-fit:cover; cursor:pointer;" 
+                      style="border-radius:0; width:100%; height:100%; object-fit:cover; cursor:pointer;"
                       data-photo-src={photo.src}
                       data-photo-alt={photo.alt || cat.category}
                     />
@@ -319,7 +300,7 @@ gallery.forEach((cat: any) => {
     )}
 
     {data.directions && <WrittenDirections directions={data.directions} />}
-    
+
     {isVerified && hasCoords ? (
       <MapFacade lat={data.coordinates!.lat} lng={data.coordinates!.lng} name={data.name} gated={isGated} />
     ) : !isVerified ? (
@@ -382,65 +363,14 @@ gallery.forEach((cat: any) => {
       </details>
     )}
 
-    {/* COLLAPSIBLE INTERNAL LINKING */}
-    {(relatedDirs.length > 0 || sameCategoryBiz.length > 0 || sameLocationBiz.length > 0) && (
-      <details class="ke-accordion" style="margin:1.5rem 0; box-shadow:0 2px 10px rgba(15,23,42,0.06);">
-        <summary style="padding:1.15rem 1.35rem; font-size:1.05rem;">
-          <span class="ke-accordion-title">
-            <svg class="ke-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="2" y1="12" x2="22" y2="12"></line>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-            </svg>
-            <span>Explore More in {data.location}</span>
-          </span>
-          <svg class="ke-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </summary>
-        
-        <div style="padding:1.25rem; background:#ffffff; border-top:1px solid #e2e8f0;">
-          {relatedDirs.length > 0 && (
-            <div style="margin-bottom:1.5rem;">
-              <h3 style="font-size:1rem; margin-top:0; padding-bottom:0.45rem; border-bottom:1px solid #f1f5f9; color:#0f172a;">Directories in {data.location}</h3>
-              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
-                {relatedDirs.map((dir: any) => (
-                  <a href={`/${dir.directory}/`} style="display:inline-block; padding:0.5rem 0.95rem; background:#f8fafc; border:1px solid #e2e8f0; color:#0f172a; text-decoration:none; border-radius:999px; font-size:0.88rem; font-weight:600;">
-                    {dir.nicheDisplay} in {dir.locationDisplay}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {sameCategoryBiz.length > 0 && data.category && (
-            <div style="margin-bottom:1.5rem;">
-              <h3 style="font-size:1rem; margin-top:0; padding-bottom:0.45rem; border-bottom:1px solid #f1f5f9; color:#0f172a;">Other {data.category} Businesses in Kenya</h3>
-              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
-                {sameCategoryBiz.slice(0, 6).map((biz: any) => (
-                  <a href={`/business/${biz.slug}/`} style="display:inline-block; padding:0.5rem 0.95rem; background:#f8fafc; border:1px solid #e2e8f0; color:#0f172a; text-decoration:none; border-radius:999px; font-size:0.88rem; font-weight:600;">
-                    {biz.name} {biz.location ? `— ${biz.location}` : ''}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {sameLocationBiz.length > 0 && (
-            <div>
-              <h3 style="font-size:1rem; margin-top:0; padding-bottom:0.45rem; border-bottom:1px solid #f1f5f9; color:#0f172a;">Other Businesses in {data.location}</h3>
-              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
-                {sameLocationBiz.slice(0, 6).map((biz: any) => (
-                  <a href={`/business/${biz.slug}/`} style="display:inline-block; padding:0.5rem 0.95rem; background:#f8fafc; border:1px solid #e2e8f0; color:#0f172a; text-decoration:none; border-radius:999px; font-size:0.88rem; font-weight:600;">
-                    {biz.name}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </details>
-    )}
+    <InternalLinks
+      locationDisplay={locationLabel}
+      nicheDisplay={nicheLabel}
+      sameTownDirectories={crossLinks.sameTownDirectories}
+      sameTownBusinesses={crossLinks.sameTownBusinesses}
+      sameNicheDirectories={crossLinks.sameNicheDirectories}
+      sameNicheBusinesses={crossLinks.sameNicheBusinesses}
+    />
 
     <div style="text-align:center; margin:2rem 0;">
       <a href="/" style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.5rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600;">
@@ -547,7 +477,7 @@ gallery.forEach((cat: any) => {
     gated={isGated}
   />
 
-  <Footer 
+  <Footer
     businessName={data.name}
     phone={data.phone}
     phoneDisplay={data.phoneDisplay}

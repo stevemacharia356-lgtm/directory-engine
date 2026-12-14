@@ -30,7 +30,7 @@ export interface NicheFieldDef {
   required?: boolean;
   options?: string[];
   placeholder?: string;
-  nicheSpecificKey: string;
+  nicheSpecificKey?: string;
 }
 
 export interface BookingFormField {
@@ -78,7 +78,7 @@ export interface NicheLayout {
   listingPage?: Array<{ section: string; fields: string[]; }>;
 }
 
-export type NicheSpecific = GuesthouseSpecific | HotelSpecific | ApartmentSpecific | SchoolSpecific | HealthSpecific;
+export type NicheSpecific = GuesthouseSpecific | HotelSpecific | ApartmentSpecific | SchoolSpecific | HealthSpecific | Record<string, any>;
 
 export interface Listing {
   id: string;
@@ -94,6 +94,11 @@ export interface Listing {
   whatsapp: string;
   whatsappMessage: string;
   directions: string;
+  hours?: string;
+  email?: string;
+  website?: string;
+  socialLinks?: { facebook?: string; instagram?: string; twitter?: string };
+  gallery?: Array<{ category: string; photos: Photo[] }>;
   coordinates: Coordinates;
   faqs: Faq[];
   blog: Blog;
@@ -134,21 +139,43 @@ export interface DirectoryData {
 }
 
 export interface BusinessData {
+  id?: string;
+  slug?: string;
+  routeType?: string;
+  routeDirectory?: string;
   name: string;
   category?: string;
   nicheSlug?: string;
+  nicheDisplay?: string;
   tagline?: string;
+  summary?: string;
   description: string;
+  location?: string;
+  locationDisplay?: string;
+  locationSlug?: string;
+  county?: string;
   phone?: string;
   phoneDisplay?: string;
   whatsapp?: string;
   whatsappMessage?: string;
+  email?: string;
+  website?: string;
+  socialLinks?: { facebook?: string; instagram?: string; twitter?: string };
+  hours?: string;
+  openingHours?: any;
   services?: string[];
+  nicheSpecific?: Record<string, any>;
   directions?: string;
   coordinates?: Coordinates;
+  thumbnail?: string;
+  thumbnailAlt?: string;
   heroImage?: string;
   heroImageAlt?: string;
-  blog?: { title: string; body: string; bodyHtml?: string; lastModified: string; };
+  gallery?: Array<{ category: string; photos: Photo[] }>;
+  faqs?: Faq[];
+  blog?: { title: string; excerpt?: string; body: string; bodyHtml?: string; lastModified: string; };
+  ownerStory?: string;
+  blogOwnerStory?: string;
   status: string;
   lastEditedAt: string;
   ownerUid?: string | null;
@@ -163,11 +190,62 @@ export interface BusinessData {
   trialEndsAt?: string;
   bookingFormFields?: BookingFormField[];
   bookingCatalogTitle?: string;
+  priceRange?: string;
+  source?: string;
 }
 
 export interface RelatedDirectories {
   sameNiche: DirectoryData[];
   sameLocation: DirectoryData[];
+}
+
+export interface PublishedBusinessRecord {
+  docId: string;
+  slug: string;
+  url: string;
+  isNicheLocation: boolean;
+  routeDirectory: string;
+  nicheSlug: string;
+  nicheDisplay: string;
+  locationDisplay: string;
+  locationSlug: string;
+  data: BusinessData;
+}
+
+export interface CrossLinkDirectoryItem {
+  directory: string;
+  nicheSlug: string;
+  nicheDisplay: string;
+  locationDisplay: string;
+  locationSlug: string;
+  listingCount: number;
+  url: string;
+}
+
+export interface CrossLinkBusinessItem {
+  name: string;
+  url: string;
+  nicheSlug: string;
+  nicheDisplay: string;
+  locationDisplay: string;
+  locationSlug: string;
+  isVerified: boolean;
+}
+
+export interface CrossLinksData {
+  sameTownDirectories: CrossLinkDirectoryItem[];
+  sameTownBusinesses: CrossLinkBusinessItem[];
+  sameNicheDirectories: CrossLinkDirectoryItem[];
+  sameNicheBusinesses: CrossLinkBusinessItem[];
+}
+
+export interface NicheLocationPageItem {
+  routeDirectory: string;
+  slug: string;
+  businessDocId: string;
+  hasParentDirectory: boolean;
+  directoryData: DirectoryData;
+  listing: Listing;
 }
 
 const DEFAULT_BOOKING_FIELDS: BookingFormField[] = [
@@ -186,6 +264,14 @@ const ALLOWED_HTML_TAGS = new Set([
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
   'a', 'img'
 ]);
+
+function slugifyStr(str: string): string {
+  return String(str || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 
 function escapeAttr(val: string): string {
   return String(val || '')
@@ -227,7 +313,6 @@ function isSafeImageUrl(rawUrl: string): boolean {
 function sanitizeHtml(html: string): string {
   let clean = String(html || '');
 
-  // Strip dangerous multi-line blocks iteratively to defeat nested tag tricks
   let prev = '';
   while (clean !== prev) {
     prev = clean;
@@ -236,7 +321,6 @@ function sanitizeHtml(html: string): string {
       .replace(/<(script|style|iframe|object|embed|svg|form|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
   }
 
-  // Filter every remaining tag against a strict allowlist & strip unsafe attributes
   return clean.replace(/<\/?([a-zA-Z0-9-]+)([^>]*)>/g, (full, rawTag, rawAttrs) => {
     const tag = String(rawTag || '').toLowerCase();
     if (!ALLOWED_HTML_TAGS.has(tag)) return '';
@@ -266,7 +350,6 @@ function sanitizeHtml(html: string): string {
       return `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy">`;
     }
 
-    // All other allowed tags render with zero attributes (strips all on* handlers & inline styles)
     return `<${tag}>`;
   });
 }
@@ -284,6 +367,10 @@ function validateListing(listing: any, directorySlug: string): Listing | null {
   }
 }
 
+// Build-time caches so SSG builds don't repeatedly fetch the same collections
+let cachedDirectoriesSummary: CrossLinkDirectoryItem[] | null = null;
+let cachedPublishedBusinesses: PublishedBusinessRecord[] | null = null;
+
 export async function getNicheFieldDefs(nicheSlug: string): Promise<{
   fields: NicheFieldDef[],
   layout?: NicheLayout,
@@ -294,9 +381,9 @@ export async function getNicheFieldDefs(nicheSlug: string): Promise<{
     const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
     if (!doc.exists) return null;
     const data = doc.data();
-    if (!data || !data.fields) return null;
+    if (!data) return null;
     return {
-      fields: data.fields as NicheFieldDef[],
+      fields: (data.fields || []) as NicheFieldDef[],
       layout: data.layout as NicheLayout | undefined,
       bookingFormFields: Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0
         ? (data.bookingFormFields as BookingFormField[])
@@ -345,40 +432,35 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
   try {
     const doc = await db.collection('directories').doc(directory).get();
     if (!doc.exists) return null;
-    
+
     const data = doc.data() as DirectoryData;
-    
-    // ULTIMATE SAFETY NET: Only require directory and nicheSlug
+
     if (!data || !data.directory || !data.nicheSlug) {
       console.warn(`Skipping ghost/broken document in Firestore: ${directory}`);
       return null;
     }
-    
+
     if (data.status !== 'published') return null;
-    
-    // Ensure listings is always an array, even if empty
+
     if (!data.listings || !Array.isArray(data.listings)) {
       data.listings = [];
     }
-    
+
     data.listings = data.listings
       .map(listing => validateListing(listing, directory))
       .filter((listing): listing is Listing => listing !== null);
-    
+
     for (const listing of data.listings) {
       if (listing.blog && listing.blog.body) {
         const rawHtml = marked.parse(listing.blog.body) as string;
         listing.blog.bodyHtml = sanitizeHtml(rawHtml);
       }
     }
-    
+
     if (!data.globalFaqs || !Array.isArray(data.globalFaqs)) {
       data.globalFaqs = [];
     }
 
-    // ============================================
-    // UNIFIED NICHE LOADING (V2.3 / V2.9)
-    // ============================================
     const result = await getNicheFieldDefs(data.nicheSlug);
     if (result) {
       data.nicheFieldDefs = result.fields;
@@ -390,7 +472,7 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
       data.bookingFormFields = DEFAULT_BOOKING_FIELDS;
       data.bookingCatalogTitle = DEFAULT_CATALOG_TITLE;
     }
-    
+
     return data;
   } catch (error) {
     console.warn(`Failed to fetch directory ${directory}, skipping.`, error);
@@ -404,10 +486,45 @@ export async function getAllDirectorySlugs(): Promise<string[]> {
       .where('status', '==', 'published')
       .select('directory')
       .get();
-    
+
     return snapshot.docs.map(doc => doc.id);
   } catch (error) {
     console.error('Failed to fetch directory slugs:', error);
+    return [];
+  }
+}
+
+export async function getAllPublishedDirectoriesSummary(): Promise<CrossLinkDirectoryItem[]> {
+  if (cachedDirectoriesSummary) return cachedDirectoriesSummary;
+
+  try {
+    const snapshot = await db.collection('directories')
+      .where('status', '==', 'published')
+      .select('directory', 'nicheSlug', 'nicheDisplay', 'location', 'locationDisplay', 'listings')
+      .get();
+
+    const list: CrossLinkDirectoryItem[] = [];
+    snapshot.docs.forEach(doc => {
+      const d = doc.data() as Partial<DirectoryData>;
+      if (!d || !d.nicheSlug) return;
+      const dirSlug = d.directory || doc.id;
+      const locDisplay = String(d.locationDisplay || d.location || '').trim();
+      const nicheDisplay = String(d.nicheDisplay || d.nicheSlug || '').trim();
+      list.push({
+        directory: dirSlug,
+        nicheSlug: String(d.nicheSlug).toLowerCase().trim(),
+        nicheDisplay,
+        locationDisplay: locDisplay,
+        locationSlug: slugifyStr(locDisplay),
+        listingCount: Array.isArray(d.listings) ? d.listings.length : 0,
+        url: `/${dirSlug}/`
+      });
+    });
+
+    cachedDirectoriesSummary = list;
+    return list;
+  } catch (error) {
+    console.error('Failed to fetch directory summaries:', error);
     return [];
   }
 }
@@ -418,14 +535,62 @@ export function formatPrice(numeric: number, suffix: string): string {
   return `KSh ${formatted}${suffix}`;
 }
 
-export async function getAllBusinessSlugs(): Promise<string[]> {
+export async function getAllPublishedBusinesses(): Promise<PublishedBusinessRecord[]> {
+  if (cachedPublishedBusinesses) return cachedPublishedBusinesses;
+
   try {
     const snapshot = await db.collection('businesses')
       .where('status', '==', 'published')
-      .select('name')
       .get();
-    
-    return snapshot.docs.map(doc => doc.id);
+
+    const list: PublishedBusinessRecord[] = [];
+    for (const doc of snapshot.docs) {
+      const raw = doc.data() as BusinessData;
+      if (!raw || !raw.name) continue;
+
+      const data: BusinessData = { ...raw, id: doc.id };
+      if (data.blog?.body && !data.blog.bodyHtml) {
+        const rawHtml = marked.parse(data.blog.body) as string;
+        data.blog.bodyHtml = sanitizeHtml(rawHtml);
+      }
+
+      const isNicheLoc = data.routeType === 'niche_location' && Boolean(data.routeDirectory) && Boolean(data.slug);
+      const routeDirectory = isNicheLoc ? String(data.routeDirectory).trim() : '';
+      const slug = String(data.slug || doc.id).trim();
+      const url = isNicheLoc ? `/${routeDirectory}/${slug}/` : `/business/${doc.id}/`;
+      const nicheDisplay = String(data.nicheDisplay || data.category || 'Local Business').trim();
+      const nicheSlug = String(data.nicheSlug || slugifyStr(nicheDisplay)).toLowerCase().trim();
+      const locationDisplay = String(data.locationDisplay || data.location || 'Kenya').trim();
+      const locationSlug = String(data.locationSlug || slugifyStr(locationDisplay)).toLowerCase().trim();
+
+      list.push({
+        docId: doc.id,
+        slug,
+        url,
+        isNicheLocation: isNicheLoc,
+        routeDirectory,
+        nicheSlug,
+        nicheDisplay,
+        locationDisplay,
+        locationSlug,
+        data
+      });
+    }
+
+    cachedPublishedBusinesses = list;
+    return list;
+  } catch (error) {
+    console.error('Failed to fetch published businesses:', error);
+    return [];
+  }
+}
+
+export async function getAllBusinessSlugs(): Promise<string[]> {
+  try {
+    const all = await getAllPublishedBusinesses();
+    return all
+      .filter(b => !b.isNicheLocation)
+      .map(b => b.docId);
   } catch (error) {
     console.error('Failed to fetch business slugs:', error);
     return [];
@@ -436,12 +601,12 @@ export async function getBusinessData(business: string): Promise<BusinessData | 
   try {
     const doc = await db.collection('businesses').doc(business).get();
     if (!doc.exists) return null;
-    
+
     const data = doc.data() as BusinessData;
     if (!data || !data.name) return null;
-    
+
     if (data.status !== 'published') return null;
-    
+
     if (data.blog?.body) {
       const rawHtml = marked.parse(data.blog.body) as string;
       data.blog.bodyHtml = sanitizeHtml(rawHtml);
@@ -451,12 +616,163 @@ export async function getBusinessData(business: string): Promise<BusinessData | 
       data.bookingFormFields = await getBookingFormFields(data.nicheSlug);
       data.bookingCatalogTitle = await getBookingCatalogTitle(data.nicheSlug);
     }
-    
+
     return data;
   } catch (error) {
     console.warn(`Failed to fetch business ${business}, skipping.`, error);
     return null;
   }
+}
+
+export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> {
+  const [allBiz, dirSummaries] = await Promise.all([
+    getAllPublishedBusinesses(),
+    getAllPublishedDirectoriesSummary()
+  ]);
+
+  const publishedDirSet = new Set(dirSummaries.map(d => d.directory));
+  const standaloneList = allBiz.filter(b => b.isNicheLocation);
+  const pages: NicheLocationPageItem[] = [];
+
+  for (const item of standaloneList) {
+    const b = item.data;
+    const nicheDef = item.nicheSlug ? await getNicheFieldDefs(item.nicheSlug) : null;
+
+    const thumb = b.thumbnail || b.heroImage || '';
+    const thumbAlt = b.thumbnailAlt || b.heroImageAlt || b.name;
+    const summaryText = b.summary || b.description || b.tagline || '';
+
+    const listing: Listing = {
+      id: item.docId,
+      name: b.name,
+      slug: item.slug,
+      priceNumeric: 0,
+      summary: summaryText,
+      thumbnail: thumb,
+      thumbnailAlt: thumbAlt,
+      thumbnailStatus: thumb ? 'ready' : '',
+      phone: b.phone || '',
+      phoneDisplay: b.phoneDisplay || b.phone || '',
+      whatsapp: b.whatsapp || '',
+      whatsappMessage: b.whatsappMessage || `Hello ${b.name}, I found you on Kedirectory.`,
+      directions: b.directions || '',
+      hours: typeof b.hours === 'string' ? b.hours : (typeof b.openingHours === 'string' ? b.openingHours : ''),
+      email: b.email || '',
+      website: b.website || '',
+      socialLinks: b.socialLinks || {},
+      gallery: Array.isArray(b.gallery) ? b.gallery : [],
+      coordinates: b.coordinates as Coordinates,
+      faqs: Array.isArray(b.faqs) ? b.faqs : [],
+      blog: (b.blog || {}) as Blog,
+      nicheSpecific: (b.nicheSpecific || {}) as NicheSpecific,
+      lastEditedAt: b.lastEditedAt || new Date().toISOString(),
+      ownerUid: b.ownerUid || null,
+      verified: b.verified === true,
+      bookingsEnabled: b.bookingsEnabled === true,
+      bookingItems: Array.isArray(b.bookingItems) ? b.bookingItems : [],
+      bookingPageIntro: b.bookingPageIntro || '',
+      bookingPaymentConfig: b.bookingPaymentConfig || {},
+      bookingRulesConfig: b.bookingRulesConfig || {},
+      actionsLocked: b.actionsLocked,
+      actionsUnlockedUntil: b.actionsUnlockedUntil,
+      trialEndsAt: b.trialEndsAt
+    };
+
+    const directoryData: DirectoryData = {
+      directory: item.routeDirectory,
+      nicheSlug: item.nicheSlug,
+      nicheDisplay: item.nicheDisplay,
+      location: item.locationDisplay,
+      locationDisplay: item.locationDisplay,
+      locationDescription: '',
+      heroImage: thumb,
+      heroImageAlt: thumbAlt,
+      heroImageStatus: '',
+      status: 'published',
+      lastModified: b.lastEditedAt || '',
+      lastEditedAt: b.lastEditedAt || '',
+      listings: [listing],
+      globalFaqs: [],
+      nicheFieldDefs: nicheDef?.fields,
+      nicheLayout: nicheDef?.layout,
+      bookingFormFields: nicheDef?.bookingFormFields || DEFAULT_BOOKING_FIELDS,
+      bookingCatalogTitle: nicheDef?.bookingCatalogTitle || DEFAULT_CATALOG_TITLE
+    };
+
+    pages.push({
+      routeDirectory: item.routeDirectory,
+      slug: item.slug,
+      businessDocId: item.docId,
+      hasParentDirectory: publishedDirSet.has(item.routeDirectory),
+      directoryData,
+      listing
+    });
+  }
+
+  return pages;
+}
+
+export async function getCrossLinks(params: {
+  currentUrl?: string;
+  nicheSlug?: string;
+  nicheDisplay?: string;
+  locationDisplay?: string;
+  excludeDirectorySlug?: string;
+  limit?: number;
+}): Promise<CrossLinksData> {
+  const limit = params.limit || 8;
+  const targetNicheSlug = slugifyStr(params.nicheSlug || params.nicheDisplay || '');
+  const targetLocSlug = slugifyStr(params.locationDisplay || '');
+  const currentUrl = params.currentUrl || '';
+  const excludeDir = params.excludeDirectorySlug || '';
+
+  const [allDirs, allBiz] = await Promise.all([
+    getAllPublishedDirectoriesSummary(),
+    getAllPublishedBusinesses()
+  ]);
+
+  const sameTownDirectories: CrossLinkDirectoryItem[] = [];
+  const sameNicheDirectories: CrossLinkDirectoryItem[] = [];
+
+  for (const d of allDirs) {
+    if (d.directory === excludeDir || d.url === currentUrl) continue;
+    if (targetLocSlug && d.locationSlug === targetLocSlug && d.nicheSlug !== targetNicheSlug) {
+      if (sameTownDirectories.length < limit) sameTownDirectories.push(d);
+    }
+    if (targetNicheSlug && d.nicheSlug === targetNicheSlug && d.locationSlug !== targetLocSlug) {
+      if (sameNicheDirectories.length < limit) sameNicheDirectories.push(d);
+    }
+  }
+
+  const sameTownBusinesses: CrossLinkBusinessItem[] = [];
+  const sameNicheBusinesses: CrossLinkBusinessItem[] = [];
+
+  for (const b of allBiz) {
+    if (b.url === currentUrl) continue;
+    const item: CrossLinkBusinessItem = {
+      name: b.data.name,
+      url: b.url,
+      nicheSlug: b.nicheSlug,
+      nicheDisplay: b.nicheDisplay,
+      locationDisplay: b.locationDisplay,
+      locationSlug: b.locationSlug,
+      isVerified: b.data.verified === true
+    };
+
+    if (targetLocSlug && b.locationSlug === targetLocSlug) {
+      if (sameTownBusinesses.length < limit) sameTownBusinesses.push(item);
+    }
+    if (targetNicheSlug && b.nicheSlug === targetNicheSlug && b.locationSlug !== targetLocSlug) {
+      if (sameNicheBusinesses.length < limit) sameNicheBusinesses.push(item);
+    }
+  }
+
+  return {
+    sameTownDirectories,
+    sameTownBusinesses,
+    sameNicheDirectories,
+    sameNicheBusinesses
+  };
 }
 
 export async function getRelatedDirectories(directorySlug: string, options: { limit?: number } = {}): Promise<RelatedDirectories> {
@@ -466,16 +782,16 @@ export async function getRelatedDirectories(directorySlug: string, options: { li
     if (!currentDoc.exists) { return { sameNiche: [], sameLocation: [] }; }
     const current = currentDoc.data() as DirectoryData;
     if (!current || !current.nicheSlug || !current.location) { return { sameNiche: [], sameLocation: [] }; }
-    
+
     const snapshot = await db.collection('directories').where('status', '==', 'published').select('directory', 'nicheSlug', 'nicheDisplay', 'location', 'locationDisplay', 'heroImage', 'heroImageAlt', 'listings').get();
     const sameNiche: DirectoryData[] = [];
     const sameLocation: DirectoryData[] = [];
-    
+
     for (const doc of snapshot.docs) {
       if (doc.id === directorySlug) continue;
       const data = doc.data() as Partial<DirectoryData>;
       if (!data) continue;
-      
+
       if (!data.nicheSlug || !data.location) continue;
 
       const dirData: DirectoryData = {
@@ -487,6 +803,6 @@ export async function getRelatedDirectories(directorySlug: string, options: { li
     return { sameNiche, sameLocation };
   } catch (error) {
     console.error(`Failed to get related directories for ${directorySlug}:`, error);
-    return { sameNiche: [], sameLocation: [] };
+    return { sameNiche, sameLocation: [] };
   }
 }

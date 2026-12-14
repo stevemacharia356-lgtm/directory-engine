@@ -1,29 +1,70 @@
 ---
-import { getAllDirectorySlugs, getDirectoryData } from '../lib/firestore';
+import { getAllDirectorySlugs, getDirectoryData, getAllPublishedBusinesses } from '../lib/firestore';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ChatWidget from '../components/ChatWidget.astro';
 import Footer from '../components/Footer.astro';
 
-let directories = [];
+let directories: any[] = [];
+let standaloneBusinesses: any[] = [];
+
 try {
-  const slugs = await getAllDirectorySlugs();
+  const [slugs, pubBusinesses] = await Promise.all([
+    getAllDirectorySlugs(),
+    getAllPublishedBusinesses()
+  ]);
+
   const results = await Promise.all(slugs.map(slug => getDirectoryData(slug)));
   directories = results.filter((d: any) => d && d.status === 'published' && d.listings && d.listings.length > 0);
+  standaloneBusinesses = (pubBusinesses || []).map(b => ({
+    name: b.data.name,
+    url: b.url,
+    nicheDisplay: b.nicheDisplay,
+    locationDisplay: b.locationDisplay,
+    summary: b.data.summary || b.data.description || b.data.tagline || '',
+    thumbnail: b.data.thumbnail || b.data.heroImage || '',
+    verified: b.data.verified === true,
+    lastEditedAt: b.data.lastEditedAt || ''
+  }));
 } catch (e) {
-  console.warn('Could not fetch directories for homepage:', e);
+  console.warn('Could not fetch directories/businesses for homepage:', e);
 }
 
-// Group by location
-const locationMap = new Map();
-directories.forEach((dir: any) => {
-  const loc = dir.locationDisplay || 'Kenya';
-  if (!locationMap.has(loc)) {
-    locationMap.set(loc, []);
+// Group both directories and standalone businesses by town
+const locationMap = new Map<string, { dirs: any[]; businesses: any[] }>();
+
+function ensureLocEntry(loc: string) {
+  const cleanLoc = String(loc || 'Kenya').trim() || 'Kenya';
+  if (!locationMap.has(cleanLoc)) {
+    locationMap.set(cleanLoc, { dirs: [], businesses: [] });
   }
-  locationMap.get(loc).push(dir);
+  return locationMap.get(cleanLoc)!;
+}
+
+directories.forEach((dir: any) => {
+  const entry = ensureLocEntry(dir.locationDisplay || 'Kenya');
+  entry.dirs.push({
+    directory: dir.directory,
+    nicheDisplay: dir.nicheDisplay,
+    locationDisplay: dir.locationDisplay,
+    count: dir.listings.length
+  });
 });
 
-const topLocations = Array.from(locationMap.entries());
+standaloneBusinesses.forEach((biz: any) => {
+  const entry = ensureLocEntry(biz.locationDisplay || 'Kenya');
+  entry.businesses.push({
+    name: biz.name,
+    url: biz.url,
+    nicheDisplay: biz.nicheDisplay,
+    locationDisplay: biz.locationDisplay
+  });
+});
+
+const topLocations = Array.from(locationMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+const featuredBusinesses = [...standaloneBusinesses]
+  .sort((a, b) => String(b.lastEditedAt || '').localeCompare(String(a.lastEditedAt || '')))
+  .slice(0, 12);
 ---
 
 <BaseLayout
@@ -57,13 +98,13 @@ const topLocations = Array.from(locationMap.entries());
 
       <!-- AI Search Bar Box -->
       <div style="background: white; border-radius: 14px; padding: 8px; max-width: 620px; margin: 0 auto; display: flex; gap: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25);">
-        <input 
-          type="text" 
-          id="heroSearchInput" 
-          placeholder="Ask AI: e.g., 'Where can I get a quiet guesthouse in Hindi?'" 
+        <input
+          type="text"
+          id="heroSearchInput"
+          placeholder="Ask AI: e.g., 'Where can I get a quiet guesthouse in Hindi?'"
           style="flex: 1; border: none; padding: 12px 16px; font-size: 1rem; outline: none; color: #0f172a; background: transparent;"
         />
-        <button 
+        <button
           id="heroSearchBtn"
           type="button"
           style="display: inline-flex; align-items: center; gap: 0.45rem; background: #0066cc; color: white; border: none; padding: 0 1.5rem; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; white-space: nowrap; transition: background 0.15s ease;"
@@ -120,16 +161,16 @@ const topLocations = Array.from(locationMap.entries());
     </section>
 
     <!-- SMART LOCATION & CATEGORY DISCOVERY -->
-    <section style="background: white; border-radius: 14px; padding: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15,23,42,0.04); margin-bottom: 3rem;">
+    <section style="background: white; border-radius: 14px; padding: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15,23,42,0.04); margin-bottom: 2rem;">
       <h2 class="ke-section-heading" style="margin-bottom: 0.45rem;">
         <svg class="ke-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
           <circle cx="12" cy="10" r="3"></circle>
         </svg>
-        <span>Find Directories by Location</span>
+        <span>Find Directories &amp; Businesses by Location</span>
       </h2>
       <p style="color: #64748b; font-size: 0.94rem; margin-bottom: 1.25rem;">
-        Select a town or region below to explore available business categories.
+        Select a town or region below to explore available business categories and verified local businesses.
       </p>
 
       {topLocations.length === 0 ? (
@@ -137,13 +178,13 @@ const topLocations = Array.from(locationMap.entries());
       ) : (
         <div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1.5rem;">
-            <select 
-              id="locationSelect" 
+            <select
+              id="locationSelect"
               style="flex: 1; min-width: 220px; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; outline: none; background: #f8fafc; color: #0f172a; cursor: pointer;"
               onchange="filterLocationDirectories(this.value)"
             >
               <option value="">-- Choose a location in Kenya --</option>
-              {topLocations.map(([locName]: [string, any[]]) => (
+              {topLocations.map(([locName]) => (
                 <option value={locName}>{locName}</option>
               ))}
             </select>
@@ -157,13 +198,53 @@ const topLocations = Array.from(locationMap.entries());
       )}
     </section>
 
-    <!-- HIDDEN SEO INTERNAL LINKING MESH -->
+    <!-- TOP-DOWN FEATURED & VERIFIED BUSINESSES -->
+    {featuredBusinesses.length > 0 && (
+      <section style="background: white; border-radius: 14px; padding: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15,23,42,0.04); margin-bottom: 3rem;">
+        <h2 class="ke-section-heading" style="margin-bottom: 0.45rem;">
+          <svg class="ke-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+          <span>Verified Local Businesses Across Kenya</span>
+        </h2>
+        <p style="color: #64748b; font-size: 0.94rem; margin-bottom: 1.25rem;">
+          Newly added and verified Kenyan businesses you can contact or book directly.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem;">
+          {featuredBusinesses.map((biz) => (
+            <a href={biz.url} style="display:flex; flex-direction:column; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; text-decoration:none; color:#0f172a; transition:box-shadow 0.15s;">
+              {biz.thumbnail && (
+                <img src={biz.thumbnail} alt={biz.name} width="400" height="160" loading="lazy" style="width:100%; height:140px; object-fit:cover; display:block;" />
+              )}
+              <div style="padding:0.95rem; display:flex; flex-direction:column; gap:0.3rem; flex:1;">
+                <span style="font-size:0.76rem; font-weight:700; color:#0066cc; text-transform:uppercase; letter-spacing:0.02em;">
+                  {biz.nicheDisplay} · {biz.locationDisplay}
+                </span>
+                <strong style="font-size:1rem; line-height:1.3;">{biz.name}</strong>
+                {biz.summary && (
+                  <p style="font-size:0.84rem; color:#475569; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                    {biz.summary}
+                  </p>
+                )}
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <!-- TOP-DOWN SEO INTERNAL LINKING MESH (ZERO ORPHAN PAGES) -->
     <div style="display: none;" aria-hidden="true">
-      {topLocations.map(([locName, locDirs]: [string, any[]]) => (
+      {topLocations.map(([locName, locData]) => (
         <div>
-          <h4>{locName} Directories</h4>
-          {locDirs.map((dir: any) => (
+          <h4>{locName} Businesses &amp; Directories</h4>
+          {locData.dirs.map((dir: any) => (
             <a href={`/${dir.directory}/`}>{dir.nicheDisplay} in {dir.locationDisplay}</a>
+          ))}
+          {locData.businesses.map((biz: any) => (
+            <a href={biz.url}>{biz.name} — {biz.nicheDisplay} in {biz.locationDisplay}</a>
           ))}
         </div>
       ))}
@@ -196,6 +277,23 @@ const topLocations = Array.from(locationMap.entries());
   <script define:vars={{ topLocations }}>
     const locationMapData = new Map(topLocations);
 
+    function createLinkCard(href, mainText, badgeText, isBusiness) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; background: white; border: 1px solid #e2e8f0; border-radius: 8px; color: ' + (isBusiness ? '#0f172a' : '#0066cc') + '; text-decoration: none; font-weight: 600; font-size: 0.94rem; box-shadow: 0 1px 3px rgba(15,23,42,0.04);';
+
+      const leftSpan = document.createElement('span');
+      leftSpan.textContent = mainText;
+
+      const rightSpan = document.createElement('span');
+      rightSpan.style.cssText = 'background: ' + (isBusiness ? '#f0fdf4' : '#eff6ff') + '; color: ' + (isBusiness ? '#15803d' : '#1d4ed8') + '; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.78rem; font-weight: 600; white-space: nowrap;';
+      rightSpan.textContent = badgeText;
+
+      a.appendChild(leftSpan);
+      a.appendChild(rightSpan);
+      return a;
+    }
+
     window.filterLocationDirectories = function(locName) {
       const box = document.getElementById('locationResultsBox');
       const titleEl = document.getElementById('selectedLocationTitle');
@@ -206,17 +304,19 @@ const topLocations = Array.from(locationMap.entries());
         return;
       }
 
-      const dirs = locationMapData.get(locName);
-      titleEl.textContent = `Directories in ${locName} (${dirs.length})`;
-      
-      dirsEl.innerHTML = dirs.map(dir => `
-        <a href="/${dir.directory}/" style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: white; border: 1px solid #e2e8f0; border-radius: 8px; color: #0066cc; text-decoration: none; font-weight: 600; font-size: 0.94rem; box-shadow: 0 1px 3px rgba(15,23,42,0.04);">
-          <span>${dir.nicheDisplay}</span>
-          <span style="background: #eff6ff; color: #1d4ed8; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.78rem; font-weight: 600;">
-            ${dir.listings.length} ${dir.listings.length === 1 ? 'option' : 'options'}
-          </span>
-        </a>
-      `).join('');
+      const locData = locationMapData.get(locName) || { dirs: [], businesses: [] };
+      const totalCount = (locData.dirs?.length || 0) + (locData.businesses?.length || 0);
+      titleEl.textContent = `Directories & Businesses in ${locName} (${totalCount})`;
+      dirsEl.innerHTML = '';
+
+      (locData.dirs || []).forEach(dir => {
+        const badge = `${dir.count} ${dir.count === 1 ? 'option' : 'options'}`;
+        dirsEl.appendChild(createLinkCard(`/${dir.directory}/`, dir.nicheDisplay, badge, false));
+      });
+
+      (locData.businesses || []).forEach(biz => {
+        dirsEl.appendChild(createLinkCard(biz.url, biz.name, biz.nicheDisplay || 'Business', true));
+      });
 
       box.style.display = 'block';
     };

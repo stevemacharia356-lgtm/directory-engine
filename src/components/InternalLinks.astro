@@ -1,0 +1,105 @@
+---
+import type { CrossLinkDirectoryItem, CrossLinkBusinessItem } from '../lib/firestore';
+
+export interface Props {
+  locationDisplay: string;
+  nicheDisplay: string;
+  directorySlug?: string;
+  siblingListings?: Array<{ name: string; slug: string }>;
+  sameTownDirectories?: CrossLinkDirectoryItem[];
+  sameTownBusinesses?: CrossLinkBusinessItem[];
+  sameNicheDirectories?: CrossLinkDirectoryItem[];
+  sameNicheBusinesses?: CrossLinkBusinessItem[];
+}
+
+const {
+  locationDisplay = 'Kenya',
+  nicheDisplay = 'Businesses',
+  directorySlug = '',
+  siblingListings = [],
+  sameTownDirectories = [],
+  sameTownBusinesses = [],
+  sameNicheDirectories = [],
+  sameNicheBusinesses = []
+} = Astro.props;
+
+const hasSiblings = Boolean(directorySlug && siblingListings.length > 0);
+const hasSameTown = sameTownDirectories.length > 0 || sameTownBusinesses.length > 0;
+const hasSameNiche = sameNicheDirectories.length > 0 || sameNicheBusinesses.length > 0;
+const hasAny = hasSiblings || hasSameTown || hasSameNiche;
+---
+
+{hasAny && (
+  <details class="ke-accordion" style="margin:1.5rem 0; box-shadow:0 2px 10px rgba(15,23,42,0.06);">
+    <summary style="padding:1.15rem 1.35rem; font-size:1.05rem;">
+      <span class="ke-accordion-title">
+        <svg class="ke-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="2" y1="12" x2="22" y2="12"></line>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+        </svg>
+        <span>Explore More {nicheDisplay} &amp; Businesses in {locationDisplay}</span>
+      </span>
+      <svg class="ke-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </summary>
+
+    <div style="padding:1.25rem; background:#ffffff; border-top:1px solid #e2e8f0; display:flex; flex-direction:column; gap:1.35rem;">
+      {hasSiblings && (
+        <div>
+          <h3 style="font-size:1rem; margin:0 0 0.65rem 0; padding-bottom:0.4rem; border-bottom:1px solid #f1f5f9; color:#0f172a;">
+            More {nicheDisplay} in {locationDisplay}
+          </h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem;">
+            {siblingListings.slice(0, 6).map((other) => (
+              <a href={`/${directorySlug}/${other.slug}/`} style="display:block; padding:0.75rem 0.95rem; background:#f8fafc; border:1px solid #e2e8f0; color:#0066cc; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.9rem;">
+                {other.name} — {nicheDisplay} in {locationDisplay}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {hasSameTown && (
+        <div>
+          <h3 style="font-size:1rem; margin:0 0 0.65rem 0; padding-bottom:0.4rem; border-bottom:1px solid #f1f5f9; color:#0f172a;">
+            Other Categories &amp; Businesses in {locationDisplay}
+          </h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem;">
+            {sameTownDirectories.map((dir) => (
+              <a href={dir.url} style="display:block; padding:0.75rem 0.95rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.9rem;">
+                {dir.nicheDisplay} in {dir.locationDisplay} ({dir.listingCount} {dir.listingCount === 1 ? 'listing' : 'listings'})
+              </a>
+            ))}
+            {sameTownBusinesses.map((biz) => (
+              <a href={biz.url} style="display:block; padding:0.75rem 0.95rem; background:#f8fafc; border:1px solid #e2e8f0; color:#0f172a; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.9rem;">
+                {biz.name} — {biz.nicheDisplay} in {biz.locationDisplay}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {hasSameNiche && (
+        <div>
+          <h3 style="font-size:1rem; margin:0 0 0.65rem 0; padding-bottom:0.4rem; border-bottom:1px solid #f1f5f9; color:#0f172a;">
+            {nicheDisplay} Across Kenya
+          </h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.65rem;">
+            {sameNicheDirectories.map((dir) => (
+              <a href={dir.url} style="display:block; padding:0.75rem 0.95rem; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.9rem;">
+                {dir.nicheDisplay} in {dir.locationDisplay} ({dir.listingCount} {dir.listingCount === 1 ? 'listing' : 'listings'})
+              </a>
+            ))}
+            {sameNicheBusinesses.map((biz) => (
+              <a href={biz.url} style="display:block; padding:0.75rem 0.95rem; background:#f8fafc; border:1px solid #e2e8f0; color:#0f172a; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.9rem;">
+                {biz.name} — {biz.nicheDisplay} in {biz.locationDisplay}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  </details>
+)}

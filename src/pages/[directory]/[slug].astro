@@ -1,5 +1,10 @@
 ---
-import { getDirectoryData, getAllDirectorySlugs, getRelatedDirectories } from '../../lib/firestore';
+import {
+  getDirectoryData,
+  getAllDirectorySlugs,
+  getNicheLocationPages,
+  getCrossLinks
+} from '../../lib/firestore';
 import { getDirectoryConfig } from '../../lib/registry';
 import {
   generateLocalBusinessSchema,
@@ -21,35 +26,93 @@ import ChatWidget from '../../components/ChatWidget.astro';
 import TableOfContents from '../../components/TableOfContents.astro';
 import BookingModal from '../../components/BookingModal.astro';
 import BookingShowcase from '../../components/BookingShowcase.astro';
+import InternalLinks from '../../components/InternalLinks.astro';
 
 export async function getStaticPaths() {
-  const slugs = await getAllDirectorySlugs();
-  const paths = [];
-  
+  const [slugs, standalonePages] = await Promise.all([
+    getAllDirectorySlugs(),
+    getNicheLocationPages()
+  ]);
+
+  const paths: any[] = [];
+  const generatedKeys = new Set<string>();
+
   for (const dirSlug of slugs) {
     const data = await getDirectoryData(dirSlug);
     if (data && data.directory && data.nicheSlug && data.listings) {
-      let relatedData = { sameNiche: [], sameLocation: [] };
-      try {
-        relatedData = await getRelatedDirectories(dirSlug, { limit: 6 });
-      } catch (e) {
-        console.warn(`Could not fetch related for ${dirSlug}:`, e);
-      }
-      
       for (const listing of data.listings) {
         if (!listing || !listing.slug) continue;
+        const pathKey = `${dirSlug}::${listing.slug}`;
+        if (generatedKeys.has(pathKey)) continue;
+        generatedKeys.add(pathKey);
+
         const otherListings = data.listings.filter((l: any) => l && l.slug !== listing.slug);
+        const crossLinks = await getCrossLinks({
+          currentUrl: `/${dirSlug}/${listing.slug}/`,
+          nicheSlug: data.nicheSlug,
+          nicheDisplay: data.nicheDisplay,
+          locationDisplay: data.locationDisplay,
+          excludeDirectorySlug: dirSlug,
+          limit: 6
+        });
+
         paths.push({
           params: { directory: dirSlug, slug: listing.slug },
-          props: { directoryData: data, listing: listing, relatedData: relatedData, otherListings: otherListings }
+          props: {
+            directoryData: data,
+            listing: listing,
+            otherListings: otherListings,
+            crossLinks: crossLinks,
+            isStandalone: false,
+            hasParentDirectory: true,
+            businessDocId: ''
+          }
         });
       }
     }
   }
+
+  for (const sp of standalonePages) {
+    const pathKey = `${sp.routeDirectory}::${sp.slug}`;
+    if (generatedKeys.has(pathKey)) continue;
+    generatedKeys.add(pathKey);
+
+    const crossLinks = await getCrossLinks({
+      currentUrl: `/${sp.routeDirectory}/${sp.slug}/`,
+      nicheSlug: sp.directoryData.nicheSlug,
+      nicheDisplay: sp.directoryData.nicheDisplay,
+      locationDisplay: sp.directoryData.locationDisplay,
+      excludeDirectorySlug: sp.hasParentDirectory ? sp.routeDirectory : '',
+      limit: 6
+    });
+
+    paths.push({
+      params: { directory: sp.routeDirectory, slug: sp.slug },
+      props: {
+        directoryData: sp.directoryData,
+        listing: sp.listing,
+        otherListings: [],
+        crossLinks: crossLinks,
+        isStandalone: true,
+        hasParentDirectory: sp.hasParentDirectory,
+        businessDocId: sp.businessDocId
+      }
+    });
+  }
+
   return paths;
 }
 
-const { directoryData, listing, relatedData, otherListings } = Astro.props;
+const {
+  directoryData,
+  listing,
+  otherListings,
+  crossLinks,
+  isStandalone,
+  hasParentDirectory,
+  businessDocId
+} = Astro.props;
+
 const { nicheDisplay, locationDisplay, nicheLayout } = directoryData;
 const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
@@ -112,8 +175,6 @@ const hasBookingShowcaseContent = showBookNow && (
   Boolean(bookingRulesConfig.advanceNotice || bookingRulesConfig.serviceMode || bookingRulesConfig.cancellationPolicy || (bookingRulesConfig.customRules && bookingRulesConfig.customRules.length > 0))
 );
 
-const sameNiche = relatedData?.sameNiche || [];
-const sameLocation = relatedData?.sameLocation || [];
 const siblingListings = otherListings || [];
 
 const defaultLayout = {
@@ -138,7 +199,7 @@ if (hasGallery && !layout.some((s: any) => s && s.section === 'photos')) {
   }
 }
 
-const dirLabel = directoryData.categoryTag 
+const dirLabel = directoryData.categoryTag
   ? `${directoryData.categoryTag} ${nicheDisplay} in ${locationDisplay}`
   : `${nicheDisplay} in ${locationDisplay}`;
 
@@ -172,6 +233,18 @@ const tocSections = [
   { id: 'deep_content', label: 'FAQs & Review' }
 ];
 
+// Bottom-up safe breadcrumbs: never link to a directory page unless it actually exists
+const breadcrumbs = (isStandalone && !hasParentDirectory)
+  ? [
+      { label: 'Home', url: '/' },
+      { label: listing.name }
+    ]
+  : [
+      { label: 'Home', url: '/' },
+      { label: dirLabel, url: `/${directoryData.directory}/` },
+      { label: listing.name }
+    ];
+
 function formatLabel(str: string) {
   if (!str) return '';
   const result = str.replace(/([A-Z])/g, ' $1');
@@ -202,16 +275,10 @@ function hasValue(v: any): boolean {
     {articleSchema && <script type="application/ld+json" set:html={safeJson(articleSchema)} />}
   </slot>
 
-  <Header 
-    breadcrumbs={[
-      { label: 'Home', url: '/' },
-      { label: dirLabel, url: `/${directoryData.directory}/` },
-      { label: listing.name }
-    ]} 
-  />
+  <Header breadcrumbs={breadcrumbs} />
 
   <main>
-    {layout.map((section: any, sIdx: number) => {
+    {layout.map((section: any) => {
       // 1. HERO SECTION
       if (section.section === 'hero') {
         return (
@@ -232,14 +299,17 @@ function hasValue(v: any): boolean {
                   </span>
                 )}
               </h1>
-              
+              <p style="margin:0 0 0.45rem 0; font-size:0.9rem; color:#64748b; font-weight:600;">
+                {nicheDisplay} in {locationDisplay}
+              </p>
+
               {!isClaimed && (
                 <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:1rem 1.25rem; border-radius:10px; font-size:0.95rem; margin:1rem 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
                   <span><strong>Are you the owner?</strong> Claim this business to manage details and keep your contact links active.</span>
                   <a href={`https://owners.kedirectory.co.ke/claim.html?dir=${directoryData.directory}&id=${listing.id || listing.slug}`} style="background:#f59e0b; color:white; padding:0.5rem 1.1rem; border-radius:6px; font-weight:600; text-decoration:none; white-space:nowrap;">Claim this business →</a>
                 </div>
               )}
-              
+
               {listing.summary && (
                 <div style="margin-top:0.75rem;">
                   <div id="summaryText" style={`font-size:1.05rem; color:#334155; line-height:1.65; ${listing.summary.length > 180 ? 'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;' : ''}`}>
@@ -275,10 +345,10 @@ function hasValue(v: any): boolean {
                   </button>
                 )}
                 {websiteUrl && (
-                  <a 
-                    href={websiteUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
+                  <a
+                    href={websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     data-gated={isGated ? '1' : undefined}
                     style="display:inline-flex; align-items:center; gap:0.4rem; padding:0.75rem 1.25rem; background:#0f172a; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;"
                   >
@@ -303,10 +373,8 @@ function hasValue(v: any): boolean {
               )}
             </div>
 
-            {/* Table of Contents placed right near the top for instant decision making */}
             <TableOfContents sections={tocSections} />
 
-            {/* Option B: Visual Prices, Menu, Rooms, Payments & Rules Showcase */}
             {showBookNow && (
               <BookingShowcase
                 title={bookingCatalogTitle}
@@ -338,17 +406,17 @@ function hasValue(v: any): boolean {
                 <div style="padding:0.85rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 160px)); gap:0.75rem; background:#fff;">
                   {cat.photos.map((photo: any) => (
                     <div style="aspect-ratio:4/3; border-radius:8px; overflow:hidden; background:#f1f5f9; border:1px solid #e2e8f0;">
-                      <img 
-                        src={photo.src} 
-                        alt={photo.alt || cat.category} 
-                        width="320" 
-                        height="240" 
-                        loading="lazy" 
-                        class="gallery-photo" 
-                        data-gated={isGated ? '1' : undefined} 
-                        data-photo-src={photo.src} 
+                      <img
+                        src={photo.src}
+                        alt={photo.alt || cat.category}
+                        width="320"
+                        height="240"
+                        loading="lazy"
+                        class="gallery-photo"
+                        data-gated={isGated ? '1' : undefined}
+                        data-photo-src={photo.src}
                         data-photo-alt={photo.alt || cat.category}
-                        style="width:100%; height:100%; object-fit:cover; display:block; cursor:pointer;" 
+                        style="width:100%; height:100%; object-fit:cover; display:block; cursor:pointer;"
                       />
                     </div>
                   ))}
@@ -391,18 +459,25 @@ function hasValue(v: any): boolean {
         if (validFields.length === 0 && niche) {
           validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
         }
-        if (validFields.length === 0) return null;
+        const hasHours = hasValue(listing.hours);
+        if (validFields.length === 0 && !hasHours) return null;
 
         return (
           <section id="details_table" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
             <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.75rem;">Details</h2>
             <div style="display:flex; flex-direction:column; gap:0.5rem;">
+              {hasHours && (
+                <div style="display:flex; justify-content:space-between; gap:1rem; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.95rem;">
+                  <span style="color:#64748b; font-weight:500;">Operating Hours</span>
+                  <span style="color:#0f172a; font-weight:600; text-align:right; white-space:pre-line;">{listing.hours}</span>
+                </div>
+              )}
               {validFields.map((fieldKey: string) => {
                 const value = niche[fieldKey];
                 const displayLabel = formatLabel(fieldKey);
                 const displayVal = Array.isArray(value) ? value.join(', ') : value;
                 return (
-                  <div style="display:flex; justify-content:space-between; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.95rem;">
+                  <div style="display:flex; justify-content:space-between; gap:1rem; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.95rem;">
                     <span style="color:#64748b; font-weight:500;">{displayLabel}</span>
                     <span style="color:#0f172a; font-weight:600; text-align:right;">{displayVal}</span>
                   </div>
@@ -459,66 +534,37 @@ function hasValue(v: any): boolean {
       return null;
     })}
 
-    {/* Collapsible internal linking */}
-    {(siblingListings.length > 0 || sameNiche.length > 0 || sameLocation.length > 0) && (
-      <details style="background:white; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:1.5rem 0; overflow:hidden; border:1px solid #e2e8f0;">
-        <summary style="padding:1.25rem 1.5rem; font-size:1.15rem; font-weight:600; color:#0f172a; cursor:pointer; background:#f8fafc; display:flex; align-items:center; justify-content:space-between;">
-          <span>🌐 Explore More Options in {locationDisplay} & Other Locations</span>
-          <span style="font-size:0.85rem; color:#0066cc; font-weight:500;">Tap to expand ↓</span>
-        </summary>
-        <div style="padding:1.5rem; background:#fff;">
-          {siblingListings.length > 0 && (
-            <div style="margin-bottom:1.5rem;">
-              <h3 style="font-size:1.05rem; margin-top:0; padding-bottom:0.4rem; border-bottom:2px solid #f1f5f9;">🔍 More {nicheDisplay} in {locationDisplay}</h3>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
-                {siblingListings.slice(0, 6).map((other: any) => (
-                  <a href={`/${directoryData.directory}/${other.slug}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #bfdbfe; color:#1d4ed8; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.92rem;">
-                    🏠 {other.name}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-          {sameNiche.length > 0 && (
-            <div style="margin-bottom:1.5rem;">
-              <h3 style="font-size:1.05rem; margin-top:0; padding-bottom:0.4rem; border-bottom:2px solid #f1f5f9;">📍 {nicheDisplay} in Other Locations</h3>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
-                {sameNiche.map((dir: any) => (
-                  <a href={`/${dir.directory}/`} style="display:block; padding:0.85rem 1rem; background:#f8f9ff; border:1px solid #bfdbfe; color:#1d4ed8; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.92rem;">
-                    📍 {dir.nicheDisplay} in {dir.locationDisplay}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-          {sameLocation.length > 0 && (
-            <div>
-              <h3 style="font-size:1.05rem; margin-top:0; padding-bottom:0.4rem; border-bottom:2px solid #f1f5f9;">🏢 Other Categories in {locationDisplay}</h3>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
-                {sameLocation.map((dir: any) => (
-                  <a href={`/${dir.directory}/`} style="display:block; padding:0.85rem 1rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.92rem;">
-                    🏢 {dir.nicheDisplay} in {dir.locationDisplay}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </details>
-    )}
+    {/* 3-Way Internal Linking (Sideways + Bottom-Up) */}
+    <InternalLinks
+      locationDisplay={locationDisplay}
+      nicheDisplay={nicheDisplay}
+      directorySlug={hasParentDirectory ? directoryData.directory : ''}
+      siblingListings={siblingListings}
+      sameTownDirectories={crossLinks?.sameTownDirectories || []}
+      sameTownBusinesses={crossLinks?.sameTownBusinesses || []}
+      sameNicheDirectories={crossLinks?.sameNicheDirectories || []}
+      sameNicheBusinesses={crossLinks?.sameNicheBusinesses || []}
+    />
 
     <div style="margin:2rem 0; text-align:center;">
-      <a href={`/${directoryData.directory}/`} style="display:inline-block; padding:0.75rem 1.5rem; background:var(--primary); color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;">
-        ← Back to {dirLabel}
-      </a>
+      {hasParentDirectory ? (
+        <a href={`/${directoryData.directory}/`} style="display:inline-block; padding:0.75rem 1.5rem; background:var(--primary); color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;">
+          ← Back to {dirLabel}
+        </a>
+      ) : (
+        <a href="/" style="display:inline-block; padding:0.75rem 1.5rem; background:var(--primary); color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;">
+          ← Back to Kedirectory Home
+        </a>
+      )}
     </div>
 
-    <!-- Booking Modal (only rendered for claimed, active listings with bookingsEnabled) -->
+    <!-- Booking Modal (supports both directory listings & standalone niche_location businesses) -->
     {showBookNow && !isGated && (
       <BookingModal
-        targetType="listing"
-        directoryId={directoryData.directory}
-        listingId={listing.id || listing.slug}
+        targetType={isStandalone ? 'business' : 'listing'}
+        directoryId={isStandalone ? undefined : directoryData.directory}
+        listingId={isStandalone ? undefined : (listing.id || listing.slug)}
+        businessId={isStandalone ? businessDocId : undefined}
         businessName={listing.name}
         businessUrl={`/${directoryData.directory}/${listing.slug}/`}
         bookingFormFields={bookingFormFields}
@@ -680,14 +726,21 @@ function hasValue(v: any): boolean {
     )}
   </main>
 
-  <ChatWidget 
-    mode="listing" 
-    listingData={{ ...listing, niche: nicheDisplay, location: locationDisplay, directory: directoryData.directory, bookingsEnabled: showBookNow }}
+  <ChatWidget
+    mode="listing"
+    listingData={{
+      ...listing,
+      ...(isStandalone ? { businessId: businessDocId } : {}),
+      niche: nicheDisplay,
+      location: locationDisplay,
+      directory: directoryData.directory,
+      bookingsEnabled: showBookNow
+    }}
     businessName={listing.name}
     gated={isGated}
   />
 
-  <Footer 
+  <Footer
     businessName={listing.name}
     phone={listing.phone}
     phoneDisplay={listing.phoneDisplay}
