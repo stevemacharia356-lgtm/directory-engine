@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.9.5 (CURRENT STATE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.9.6 (PHASE 3A COMPLETE)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, and self-created `niche_location` standalone business pages. Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -45,12 +45,12 @@ UX Hierarchy Polish (V2.7 / V2.9.4 / V2.9.5):
 - **Photo Gallery:** Accordion categories (first open by default) with compact thumbnails and full-size lightbox browser (`galleryPhotos`).
 - **Listing FAQs:** Clean accordion styling matching directory-level FAQs.
 
-HOMEPAGE UX & DISCOVERY (V2.7 / V2.9.5 — PHASE D)
+HOMEPAGE UX & DISCOVERY (V2.7 / V2.9.5 / V2.9.6 — PHASE D & 3A)
 `src/pages/index.astro`:
 - **Immersive Hero:** Dark navy hero (`#0f172a`) with prominent AI Search Bar (dispatches `open-ai-chat` custom event to `ChatWidget.astro`).
 - **Interactive Capability Chips:** Quick example prompt pills ("Try asking...") right under the search bar.
-- **Scalable Location Selector:** Clean dropdown selector grouping BOTH published directories AND published standalone businesses by town, instantly rendering directory cards and verified business cards in `#locationResultsBox` via safe DOM construction.
-- **Verified Local Businesses Across Kenya:** Top-down featured grid displaying newest/verified standalone businesses with thumbnails and keyword-rich links, paired with a hidden SEO internal linking mesh covering all directories and standalone businesses so zero orphan pages exist.
+- **Scalable Location Selector:** Clean dropdown selector grouping BOTH published directories AND published standalone businesses by town, instantly rendering directory cards and business cards in `#locationResultsBox` via safe DOM construction.
+- **Featured Local Businesses Across Kenya:** Top-down featured grid sorting `verified: true` standalone businesses first (followed by newest `lastEditedAt`), displaying thumbnails, keyword-rich links, and accurate `✓ Verified` (blue) or `Unclaimed` (amber) badges so unclaimed worker-created pages are never mislabeled as verified, paired with a hidden SEO internal linking mesh covering all directories and standalone businesses so zero orphan pages exist.
 
 3-WAY INTERNAL LINKING ARCHITECTURE (V2.9.5)
 - **Top-Down (`index.astro`):** Links directly to every published directory AND every published standalone business (both in the Location Selector + Featured Businesses grid and hidden SEO mesh).
@@ -111,8 +111,9 @@ SECURITY & XSS HARDENING (V2.9.3)
 4. **HTTP Security Headers (`firebase.json`):**
    - Adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and `Strict-Transport-Security: max-age=31536000; includeSubDomains` across all routes while preserving `Cache-Control` rules for assets (`max-age=31536000, immutable`) and HTML/XML/TXT (`max-age=0, must-revalidate`).
 
-CLAIM & TRIAL WORKFLOW (V2.4 / V2.6)
-- Unclaimed Listings (`ownerUid: null`): Orange "Unclaimed" badge + "Claim this business →" button. Page is fully open.
+CLAIM & TRIAL WORKFLOW (V2.4 / V2.6 / V2.9.6)
+- Unclaimed Directory Listings (`ownerUid: null`, `verified !== true`): Orange "Unclaimed" badge + `"Claim this business →"` button linking to `https://owners.kedirectory.co.ke/claim.html?dir={directory}&id={listing.id || listing.slug}`. Page is fully open.
+- Unclaimed Standalone Pages (`niche_location` in `[directory]/[slug].astro` and legacy `/business/{slug}/` in `business/[business].astro`): Orange `"Unclaimed"` badge + `"Claim this business →"` button linking to `https://owners.kedirectory.co.ke/claim.html?dir=__business__&id={businessDocId}`.
 - Claimed / Self-Created Listings (`ownerUid` present): Blue verified checkmark. Trial fields written on claim/submission approval: `trialStartedAt`, `trialEndsAt`, `actionsLocked: null` (defers to trial date), `aiUpdateCount`, `aiUpdateResetAt`.
 
 STANDING GATE (V2.4 / V2.6 / V2.8 / V2.9) — build-time, in `[slug].astro` & `[business].astro`
@@ -152,15 +153,15 @@ ALL FILES
 - `src/components/WrittenDirections.astro` — Text directions block with automatic 3-line progressive disclosure and smooth rotating chevron SVG (only appears when directions exceed 3 lines; full text remains in DOM for SEO)
 - `src/components/PhoneButton.astro` — Call button (gated-aware)
 - `src/components/WhatsAppButton.astro` — WhatsApp button (gated-aware)
-- `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, unified town/directory/business dropdown, featured verified businesses, and full SEO internal linking mesh
+- `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, unified town/directory/business dropdown, featured businesses grid (verified sorted first with `✓ Verified` / `Unclaimed` pills), and full SEO internal linking mesh
 - `src/pages/about.astro` — Public About page (`/about/`, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
 - `src/pages/privacy.astro` — Public Privacy Policy page (`/privacy/`, Data Controller details, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
 - `src/pages/[directory]/index.astro` — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card) and `<InternalLinks />`
-- `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with BookingShowcase, compact gallery, lightbox, Book Now + BookingModal, enriched ChatWidget, safe breadcrumbs, `<InternalLinks />`, social buttons (`safeExternalUrl`), `safeJson` escaping, and Standing Gate
-- `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with BookingShowcase, Book Now + BookingModal, ChatWidget, `<InternalLinks />`, `safeJson` escaping, and Standing Gate
+- `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with BookingShowcase, compact gallery, lightbox, Book Now + BookingModal, enriched ChatWidget, safe breadcrumbs, `<InternalLinks />`, social buttons (`safeExternalUrl`), `safeJson` escaping, Standing Gate, and `__business__` claim routing on standalone pages
+- `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `Unclaimed` badge + `__business__` claim link, BookingShowcase, Book Now + BookingModal, ChatWidget, `<InternalLinks />`, `safeJson` escaping, and Standing Gate
 - `astro.config.mjs` — `site: kedirectory.co.ke`
 - `firebase.json` — Hosting config (HTTP security headers + asset/HTML `Cache-Control`)
-- `.github/workflows/deploy.yml` — CI/CD with `push: branches: [main]` trigger
+- `.github/workflows/deploy.yml` — Smart CI/CD (`push: branches: [main]`, `workflow_dispatch`, `repository_dispatch: [manual-deploy]`, 6-hour `schedule` with `system/build_status.dirty` gate, `concurrency` lock with `cancel-in-progress: false`, post-deploy `dirty: false` + `lastDeployedAt` update, Bing IndexNow ping if `INDEXNOW_KEY` configured, and live page/asset health check logging `broken_asset_detected` to `adminNotifications`)
 
 KEY RULES
 - Only published directories and businesses rendered.
@@ -170,7 +171,9 @@ KEY RULES
 - HTML cache `public, max-age=0, must-revalidate`.
 
 OPERATIONAL NOTES
-Pushing to the Engine repo automatically triggers the GitHub Actions build via `push: branches: [main]`.
+- Pushing to the Engine repo automatically triggers the GitHub Actions build via `push: branches: [main]`.
+- Scheduled 6-hour builds (`cron: '0 */6 * * *'`) skip `npm ci`, Astro build, and Firebase deploy unless Firestore `system/build_status.dirty === true`. Manual triggers (`push`, `workflow_dispatch`, `manual-deploy`) always build and reset `dirty: false` + `lastDeployedAt` upon deploy.
+- Optional GitHub secret `INDEXNOW_KEY` enables automatic Bing IndexNow URL submission after deploy.
 
 CONTACT
 WhatsApp: 0741 986 556
