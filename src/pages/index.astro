@@ -63,7 +63,11 @@ standaloneBusinesses.forEach((biz: any) => {
 const topLocations = Array.from(locationMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 
 const featuredBusinesses = [...standaloneBusinesses]
-  .sort((a, b) => String(b.lastEditedAt || '').localeCompare(String(a.lastEditedAt || '')))
+  .sort((a, b) => {
+    const verDiff = Number(b.verified) - Number(a.verified);
+    if (verDiff !== 0) return verDiff;
+    return String(b.lastEditedAt || '').localeCompare(String(a.lastEditedAt || ''));
+  })
   .slice(0, 12);
 ---
 
@@ -93,7 +97,7 @@ const featuredBusinesses = [...standaloneBusinesses]
         Discover Kenya’s Best Places &amp; Services
       </h1>
       <p style="font-size: 1.05rem; color: #94a3b8; max-width: 600px; margin: 0 auto 1.75rem auto; line-height: 1.6;">
-        Instantly search verified accommodations, schools, health facilities, and local businesses with direct WhatsApp and phone contacts.
+        Instantly search accommodations, schools, health facilities, and local businesses across Kenya with direct WhatsApp and phone contacts.
       </p>
 
       <!-- AI Search Bar Box -->
@@ -170,7 +174,7 @@ const featuredBusinesses = [...standaloneBusinesses]
         <span>Find Directories &amp; Businesses by Location</span>
       </h2>
       <p style="color: #64748b; font-size: 0.94rem; margin-bottom: 1.25rem;">
-        Select a town or region below to explore available business categories and verified local businesses.
+        Select a town or region below to explore available business categories and local businesses.
       </p>
 
       {topLocations.length === 0 ? (
@@ -198,7 +202,7 @@ const featuredBusinesses = [...standaloneBusinesses]
       )}
     </section>
 
-    <!-- TOP-DOWN FEATURED & VERIFIED BUSINESSES -->
+    <!-- TOP-DOWN FEATURED BUSINESSES -->
     {featuredBusinesses.length > 0 && (
       <section style="background: white; border-radius: 14px; padding: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15,23,42,0.04); margin-bottom: 3rem;">
         <h2 class="ke-section-heading" style="margin-bottom: 0.45rem;">
@@ -206,10 +210,10 @@ const featuredBusinesses = [...standaloneBusinesses]
             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
             <polyline points="9 22 9 12 15 12 15 22"></polyline>
           </svg>
-          <span>Verified Local Businesses Across Kenya</span>
+          <span>Featured Local Businesses Across Kenya</span>
         </h2>
         <p style="color: #64748b; font-size: 0.94rem; margin-bottom: 1.25rem;">
-          Newly added and verified Kenyan businesses you can contact or book directly.
+          Explore local businesses across Kenya — call directly, book online, or claim your business page.
         </p>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem;">
@@ -219,9 +223,20 @@ const featuredBusinesses = [...standaloneBusinesses]
                 <img src={biz.thumbnail} alt={biz.name} width="400" height="160" loading="lazy" style="width:100%; height:140px; object-fit:cover; display:block;" />
               )}
               <div style="padding:0.95rem; display:flex; flex-direction:column; gap:0.3rem; flex:1;">
-                <span style="font-size:0.76rem; font-weight:700; color:#0066cc; text-transform:uppercase; letter-spacing:0.02em;">
-                  {biz.nicheDisplay} · {biz.locationDisplay}
-                </span>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                  <span style="font-size:0.76rem; font-weight:700; color:#0066cc; text-transform:uppercase; letter-spacing:0.02em;">
+                    {biz.nicheDisplay} · {biz.locationDisplay}
+                  </span>
+                  {biz.verified ? (
+                    <span style="background:#eff6ff; color:#0066cc; border:1px solid #bfdbfe; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.7rem; font-weight:600; white-space:nowrap;">
+                      ✓ Verified
+                    </span>
+                  ) : (
+                    <span style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; padding:0.1rem 0.45rem; border-radius:999px; font-size:0.7rem; font-weight:600; white-space:nowrap;">
+                      Unclaimed
+                    </span>
+                  )}
+                </div>
                 <strong style="font-size:1rem; line-height:1.3;">{biz.name}</strong>
                 {biz.summary && (
                   <p style="font-size:0.84rem; color:#475569; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
