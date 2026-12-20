@@ -325,7 +325,7 @@ const featuredBusinesses = [...standaloneBusinesses]
       dirsEl.innerHTML = '';
 
       (locData.dirs || []).forEach(dir => {
-        const badge = `${dir.count} ${dir.count === 1 ? 'option' : 'options'}`;
+        const badge = `${dir.count} ${dir.count === 1 ? 'listing' : 'listings'}`;
         dirsEl.appendChild(createLinkCard(`/${dir.directory}/`, dir.nicheDisplay, badge, false));
       });
 

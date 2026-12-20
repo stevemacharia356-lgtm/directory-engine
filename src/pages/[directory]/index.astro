@@ -92,14 +92,41 @@ const sameLocation = relatedData?.sameLocation || [];
 const geoCoords = listings[0]?.coordinates;
 const geoPlacename = `${locationDisplay}, Kenya`;
 
+const listingCount = listings.length;
+const isSingleListing = listingCount === 1;
+const singleListing = isSingleListing ? listings[0] : null;
+const faqCount = directoryData.globalFaqs?.length || 0;
+
 const tocSections = [
   { id: 'listings', label: `${nicheDisplay} in ${locationDisplay}` },
-  ...listings.map((l: any, idx: number) => ({ id: l.slug, label: `${idx + 1}. ${l.name}` })),
-  { id: 'faq', label: 'Frequently Asked Questions' }
+  ...listings.map((l: any, idx: number) => ({
+    id: l.slug,
+    label: isSingleListing ? l.name : `${idx + 1}. ${l.name}`
+  })),
+  ...(faqCount > 0 ? [{ id: 'faq', label: 'Frequently Asked Questions' }] : [])
 ];
 
-const pageTitle = `${nicheDisplay} in ${locationDisplay} — Compare All ${listings.length} Options`;
-const pageDescription = `Compare all ${listings.length} ${nicheDisplay.toLowerCase()} in ${locationDisplay}. Photos, amenities, directions, WhatsApp contacts, and honest reviews.`;
+const baseHeading = `${nicheDisplay} in ${locationDisplay}`;
+let pageTitle = `${baseHeading} — Local Business Guide`;
+if (isSingleListing && singleListing?.name) {
+  const shortTitle = `${baseHeading} — ${singleListing.name}`;
+  pageTitle = shortTitle.length <= 42 ? `${shortTitle} (Contacts & Guide)` : shortTitle;
+} else if (listingCount > 1) {
+  pageTitle = `${baseHeading} — Compare All ${listingCount} Options`;
+}
+
+let pageDescription = `Find ${nicheDisplay.toLowerCase()} in ${locationDisplay}. Photos, directions, WhatsApp contacts, and local FAQs on Kedirectory.`;
+if (isSingleListing && singleListing) {
+  const cleanSummary = String(singleListing.summary || '').trim().replace(/\s+/g, ' ');
+  if (cleanSummary) {
+    const snippet = cleanSummary.length > 95 ? `${cleanSummary.slice(0, 92).trimEnd()}...` : cleanSummary;
+    pageDescription = `${singleListing.name} — ${nicheDisplay.toLowerCase()} in ${locationDisplay}. ${snippet} Get phone, WhatsApp, directions & FAQs.`;
+  } else {
+    pageDescription = `${singleListing.name} in ${locationDisplay}. View photos, direct phone & WhatsApp contacts, opening hours, directions, and local FAQs.`;
+  }
+} else if (listingCount > 1) {
+  pageDescription = `Compare all ${listingCount} ${nicheDisplay.toLowerCase()} in ${locationDisplay}. Photos, amenities, directions, WhatsApp contacts, and direct business info.`;
+}
 
 const schemas: any[] = [];
 listings.forEach((listing: any) => {
@@ -151,7 +178,7 @@ schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${
     />
 
     <div style="text-align:center; padding:0.75rem 1rem; margin:0.5rem 0 1.5rem 0; color:#475569; font-size:0.86rem; background:white; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
-      {listings.length} {nicheDisplay.toLowerCase()} listed • {directoryData.globalFaqs?.length || 0} FAQs answered
+      {isSingleListing ? '1 featured listing' : `${listingCount} listings`} • {faqCount} {faqCount === 1 ? 'FAQ' : 'FAQs'} answered
     </div>
 
     <section id="listings" style="margin-bottom:2rem;">
@@ -162,7 +189,13 @@ schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${
         </svg>
         <span>{nicheDisplay} in {locationDisplay}</span>
       </h2>
-      <p style="color:#475569; margin:0.5rem 0 1.5rem 0;">Click on any listing for full details, photos, reviews, and contact information.</p>
+      <p style="color:#475569; margin:0.5rem 0 1.5rem 0;">
+        {isSingleListing
+          ? 'View full details, photos, directions, and direct contact information below.'
+          : listingCount === 0
+            ? 'Listings for this directory are currently being updated.'
+            : 'Click on any listing for full details, photos, reviews, and contact information.'}
+      </p>
 
       {listings.map((listing: any, idx: number) => {
         const cardFields = nicheLayout?.directoryCard;
@@ -178,7 +211,7 @@ schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${
                 )}
 
                 <h3 style="margin:0 0 0.5rem 0; font-size:1.25rem; line-height:1.3; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                  <span>{idx + 1}. {listing.name}</span>
+                  <span>{isSingleListing ? listing.name : `${idx + 1}. ${listing.name}`}</span>
                   {listing.verified ? (
                     <span style="display:inline-flex; align-items:center; gap:0.25rem; background:#eff6ff; color:#0066cc; border:1px solid #bfdbfe; padding:0.2rem 0.65rem; border-radius:999px; font-size:0.74rem; font-weight:600;">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -221,7 +254,7 @@ schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${
                 )}
 
                 <h3 style="margin:0 0 0.5rem 0; font-size:1.25rem; line-height:1.3; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                  <span>{idx + 1}. {listing.name}</span>
+                  <span>{isSingleListing ? listing.name : `${idx + 1}. ${listing.name}`}</span>
                   {listing.verified ? (
                     <span style="display:inline-flex; align-items:center; gap:0.25rem; background:#eff6ff; color:#0066cc; border:1px solid #bfdbfe; padding:0.2rem 0.65rem; border-radius:999px; font-size:0.74rem; font-weight:600;">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>

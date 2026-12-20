@@ -26,7 +26,7 @@ const canBookInChat = !gated && mode === 'listing' && listingData?.bookingsEnabl
 const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa || canBookInChat);
 ---
 
-<div id="chatWidgetContainer" class="chat-widget-container">
+<div id="chatWidgetContainer" class="chat-widget-container" data-nosnippet>
   <button id="chatToggle" class="chat-toggle" type="button" aria-label="Open AI chat assistant">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -917,6 +917,14 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
       ];
     }
     if (mode === 'directory') {
+      const dirListings = Array.isArray(directoryData?.listings) ? directoryData.listings : [];
+      if (dirListings.length === 1) {
+        return [
+          'Services & prices offered',
+          'Location & opening hours',
+          'Contact details & directions'
+        ];
+      }
       return [
         'Compare prices here',
         'Which place do you recommend?',
@@ -1016,7 +1024,13 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
           'Hello! I am the <strong>Kedirectory Assistant</strong>.<br />Ask me to find a business, compare prices, or locate a service anywhere in Kenya.';
       } else if (mode === 'directory') {
         const placeLabel = [directoryData?.nicheDisplay, directoryData?.locationDisplay].filter(Boolean).join(' in ') || 'this directory';
-        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(placeLabel)}</strong>.<br />Ask me to compare prices, check amenities, or recommend a place.`;
+        const dirListings = Array.isArray(directoryData?.listings) ? directoryData.listings : [];
+        if (dirListings.length === 1) {
+          const onlyName = dirListings[0]?.name || 'this business';
+          greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(placeLabel)}</strong>.<br />Ask me about <strong>${escapeHtml(onlyName)}</strong> — services, prices, hours, directions, or how to reach them.`;
+        } else {
+          greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(placeLabel)}</strong>.<br />Ask me to compare prices, check amenities, or recommend a place.`;
+        }
       } else {
         greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(businessName || listingData?.name || 'this business')}</strong>.<br />Ask me anything about their prices, services, location, or how to book.`;
       }
