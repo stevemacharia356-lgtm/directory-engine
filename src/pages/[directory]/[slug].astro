@@ -275,6 +275,14 @@ function hasValue(v: any): boolean {
   lastModified={listing.lastEditedAt}
   geoCoordinates={listing.coordinates}
   geoPlacename={`${locationDisplay}, Kenya`}
+  analytics={{
+    targetType: isStandalone ? 'business' : 'listing',
+    directoryId: directoryData.directory,
+    listingId: isStandalone ? '' : (listing.id || listing.slug),
+    businessId: isStandalone ? businessDocId : '',
+    slug: listing.slug,
+    gated: isGated
+  }}
 >
   <slot name="head">
     {schema && <script type="application/ld+json" set:html={safeJson(schema)} />}

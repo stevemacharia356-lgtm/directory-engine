@@ -144,6 +144,13 @@ gallery.forEach((cat: any) => {
   canonicalURL={`${Astro.url.origin}/business/${business}/`}
   geoCoordinates={data.coordinates}
   geoPlacename={data.location ? data.location + ', Kenya' : 'Kenya'}
+  analytics={{
+    targetType: 'business',
+    directoryId: '__business__',
+    businessId: business!,
+    slug: business!,
+    gated: isGated
+  }}
 >
   <slot name="head">
     <script type="application/ld+json" set:html={safeJson(localBusinessSchema)} />

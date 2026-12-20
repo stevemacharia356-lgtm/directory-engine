@@ -1,6 +1,15 @@
 ---
 import MyBookingsDrawer from '../components/MyBookingsDrawer.astro';
 
+export interface AnalyticsContext {
+  targetType: 'homepage' | 'directory' | 'listing' | 'business';
+  directoryId?: string;
+  listingId?: string;
+  businessId?: string;
+  slug?: string;
+  gated?: boolean;
+}
+
 export interface Props {
   title: string;
   description: string;
@@ -9,9 +18,19 @@ export interface Props {
   lastModified?: string;
   geoCoordinates?: { lat: number; lng: number };
   geoPlacename?: string;
+  analytics?: AnalyticsContext;
 }
 
-const { title, description, ogImage, canonicalURL, lastModified, geoCoordinates, geoPlacename } = Astro.props;
+const {
+  title,
+  description,
+  ogImage,
+  canonicalURL,
+  lastModified,
+  geoCoordinates,
+  geoPlacename,
+  analytics
+} = Astro.props;
 ---
 
 <!DOCTYPE html>
@@ -181,5 +200,193 @@ const { title, description, ogImage, canonicalURL, lastModified, geoCoordinates,
       firebase.initializeApp(firebaseConfig);
     }
   </script>
+
+  {analytics && (
+    <script define:vars={{ analytics }}>
+      (function () {
+        if (!analytics || !analytics.targetType) return;
+        const TRACK_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/trackAnalyticsEvent';
+        const lastSentByAction = {};
+
+        function sendEvent(eventType, overrideTarget) {
+          try {
+            if (!eventType) return;
+            const target = overrideTarget || analytics;
+            const key = eventType + '|' + (target.targetType || '') + '|' + (target.directoryId || '') + '|' + (target.listingId || target.businessId || target.slug || '');
+            const nowMs = Date.now();
+            if (lastSentByAction[key] && (nowMs - lastSentByAction[key]) < 800) {
+              return;
+            }
+            lastSentByAction[key] = nowMs;
+
+            const payload = JSON.stringify({
+              eventType: eventType,
+              targetType: target.targetType,
+              directoryId: target.directoryId || '',
+              listingId: target.listingId || '',
+              businessId: target.businessId || '',
+              slug: target.slug || ''
+            });
+
+            if (navigator.sendBeacon) {
+              const ok = navigator.sendBeacon(TRACK_URL, new Blob([payload], { type: 'application/json' }));
+              if (ok) return;
+            }
+            fetch(TRACK_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+              keepalive: true
+            }).catch(function () {});
+          } catch (e) {}
+        }
+
+        function resolveTargetFromElement(el) {
+          if (!el || typeof el.closest !== 'function') return analytics;
+          const card = el.closest('[data-an-type]');
+          if (!card) return analytics;
+          return {
+            targetType: card.getAttribute('data-an-type') || analytics.targetType,
+            directoryId: card.getAttribute('data-an-dir') || analytics.directoryId || '',
+            listingId: card.getAttribute('data-an-id') || '',
+            businessId: card.getAttribute('data-an-biz') || '',
+            slug: card.getAttribute('data-an-slug') || ''
+          };
+        }
+
+        // 1. Page View (non-blocking)
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', function () {
+            setTimeout(function () { sendEvent('view', analytics); }, 150);
+          });
+        } else {
+          setTimeout(function () { sendEvent('view', analytics); }, 150);
+        }
+
+        // 2. Wrap window.openBookingModal if present after DOM ready
+        document.addEventListener('DOMContentLoaded', function () {
+          if (typeof window.openBookingModal === 'function' && !window.openBookingModal.__keTracked) {
+            const origOpenBooking = window.openBookingModal;
+            const wrapped = function () {
+              if (!analytics.gated) sendEvent('book_open', analytics);
+              return origOpenBooking.apply(this, arguments);
+            };
+            wrapped.__keTracked = true;
+            window.openBookingModal = wrapped;
+          }
+        });
+
+        // 3. Delegated click tracking
+        document.addEventListener('click', function (e) {
+          const el = e.target;
+          if (!el || typeof el.closest !== 'function') return;
+
+          // Ignore clicks on gated/locked elements
+          if (el.closest('[data-gated]')) return;
+
+          // Chat toggle
+          const chatToggle = el.closest('#chatToggle');
+          if (chatToggle) {
+            const container = document.getElementById('chatWidgetContainer');
+            // Fires when opening
+            if (container && !container.classList.contains('is-open')) {
+              sendEvent('chat_open', analytics);
+            }
+            return;
+          }
+
+          // Chat send or quick suggestion chip
+          const chatSend = el.closest('#chatSend');
+          if (chatSend) {
+            const inp = document.getElementById('chatInput');
+            if (inp && inp.value && inp.value.trim()) {
+              sendEvent('chat_message', analytics);
+            }
+            return;
+          }
+          if (el.closest('.chat-suggestion-chip')) {
+            sendEvent('chat_message', analytics);
+            return;
+          }
+
+          // Hero search / capability chips
+          if (el.closest('#heroSearchBtn') || el.closest('.ai-capability-chip')) {
+            sendEvent('chat_open', analytics);
+            return;
+          }
+
+          // Book buttons
+          if (el.closest('#bookNowBtn') || el.closest('#chatBookNowBtn')) {
+            if (!analytics.gated) sendEvent('book_open', analytics);
+            return;
+          }
+
+          const anchor = el.closest('a');
+          if (!anchor) return;
+          const href = (anchor.getAttribute('href') || '').trim();
+          if (!href) return;
+
+          if (href === '#book-now') {
+            if (!analytics.gated) sendEvent('book_open', analytics);
+            return;
+          }
+
+          // Skip Kedirectory Helpline links on directory/homepage/gated pages
+          const isFooterHelpline = Boolean(anchor.closest('footer')) && (
+            analytics.gated ||
+            analytics.targetType === 'directory' ||
+            analytics.targetType === 'homepage' ||
+            anchor.id === 'helplineBtn'
+          );
+          if (isFooterHelpline) return;
+
+          const target = resolveTargetFromElement(anchor);
+
+          if (href.indexOf('tel:') === 0) {
+            sendEvent('call', target);
+            return;
+          }
+          if (href.indexOf('wa.me/') !== -1 || href.indexOf('api.whatsapp.com') !== -1) {
+            sendEvent('whatsapp', target);
+            return;
+          }
+          if (href.indexOf('google.com/maps') !== -1 || href.indexOf('maps.google.com') !== -1) {
+            sendEvent('map', target);
+            return;
+          }
+
+          // External website / social links inside main listing section
+          if (
+            /^https?:\/\//i.test(href) &&
+            anchor.closest('main') &&
+            href.indexOf('kedirectory.co.ke') === -1
+          ) {
+            sendEvent('website', target);
+          }
+        }, true);
+
+        // 4. Chat Enter key & open-ai-chat event
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && e.target && e.target.id === 'chatInput') {
+            if (e.target.value && e.target.value.trim()) {
+              sendEvent('chat_message', analytics);
+            }
+          }
+        }, true);
+
+        window.addEventListener('open-ai-chat', function () {
+          sendEvent('chat_open', analytics);
+          sendEvent('chat_message', analytics);
+        });
+
+        // 5. Successful booking submission
+        window.addEventListener('kedirectory-bookings-updated', function () {
+          if (!analytics.gated) {
+            sendEvent('booking_submit', analytics);
+          }
+        });
+      })();
+    </script>
+  )}
 </body>
 </html>

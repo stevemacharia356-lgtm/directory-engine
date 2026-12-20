@@ -152,6 +152,7 @@ schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${
   lastModified={directoryData.lastModified}
   geoCoordinates={geoCoords}
   geoPlacename={geoPlacename}
+  analytics={{ targetType: 'directory', directoryId: currentSlug }}
 >
   <slot name="head">
     {schemas.map((schema: any) => (
@@ -202,7 +203,14 @@ schemas.push(generateItemListSchema(sortedDirectoryData, `${Astro.url.origin}/${
         const isCustomCard = cardFields && cardFields.length > 0;
 
         return (
-          <div id={listing.slug} style="background:white; border-radius:12px; padding:1.25rem; margin:1.25rem 0; box-shadow:0 2px 10px rgba(15,23,42,0.06); border:1px solid #e2e8f0; transition:box-shadow 0.2s;">
+          <div
+            id={listing.slug}
+            data-an-type="listing"
+            data-an-dir={currentSlug}
+            data-an-id={listing.id || listing.slug}
+            data-an-slug={listing.slug}
+            style="background:white; border-radius:12px; padding:1.25rem; margin:1.25rem 0; box-shadow:0 2px 10px rgba(15,23,42,0.06); border:1px solid #e2e8f0; transition:box-shadow 0.2s;"
+          >
 
             {isCustomCard ? (
               <>
