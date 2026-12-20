@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.9.7 (PHASE 3A COMPLETE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.9.8 (PHASE 5B COMPLETE)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, and self-created `niche_location` standalone business pages. Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -88,6 +88,14 @@ VISUAL BOOKING SHOWCASE, DIRECT PAYMENTS, RULES & 30-DAY TRACKER (V2.9)
   - Bottom-left floating `📋 My Bookings` pill (automatically hidden when empty; never overlaps bottom-right `ChatWidget`).
   - Lets returning visitors within **30 days** check live booking status (`Pending / Confirmed / Declined / Completed`) via `POST https://us-central1-directory-engine-7a41f.cloudfunctions.net/checkBookingStatus`, view owner payment details, and follow up via **Call**, **WhatsApp** (pre-filled reference message), or **View Page**.
 
+VISITOR & LEAD ANALYTICS TRACKING (V2.9.8 — PHASE 5B)
+- **Central Non-Blocking Tracker (`src/layouts/BaseLayout.astro`):**
+  - Accepts optional `analytics: AnalyticsContext` prop (`targetType: 'homepage'|'directory'|'listing'|'business'`, `directoryId`, `listingId`, `businessId`, `slug`, `gated`) passed by `index.astro`, `[directory]/index.astro`, `[directory]/[slug].astro` (handling both directory listings and standalone `niche_location` `businesses`), and `business/[business].astro`.
+  - Dispatches events via `navigator.sendBeacon` (with `fetch(..., { keepalive: true })` fallback and 800ms client-side debounce) to `https://us-central1-directory-engine-7a41f.cloudfunctions.net/trackAnalyticsEvent`.
+  - **Events Recorded:** `view` (150ms post-DOM), `call` (`tel:`), `whatsapp` (`wa.me` / `api.whatsapp.com`), `map` (`google.com/maps` / `maps.google.com`), `website` (external non-kedirectory links inside `<main>`), `book_open` (wraps `window.openBookingModal` + `#bookNowBtn` + `#chatBookNowBtn` + `a[href="#book-now"]`), `chat_open` (`#chatToggle`, `#heroSearchBtn`, `.ai-capability-chip`, `open-ai-chat`), `chat_message` (`#chatSend`, `Enter` in `#chatInput`, `.chat-suggestion-chip`, `open-ai-chat`), and `booking_submit` (`kedirectory-bookings-updated` custom event).
+  - **Directory Card Attribution (`[directory]/index.astro`):** Listing cards carry `data-an-type="listing"`, `data-an-dir`, `data-an-id`, and `data-an-slug` so Call/WhatsApp taps directly on directory comparison cards credit the specific listing.
+  - **Gate & Helpline Guards:** Clicks inside `[data-gated]` elements are ignored, and Kedirectory Helpline footer links (`#helplineBtn` or footer links on `directory`/`homepage`/`gated` pages) are excluded from business lead counts.
+
 VALUE GUARD & FALLBACK (V2.3)
 `hasValue()` hides values that are `null`, `undefined`, `''`, `0`, `boolean`, or `[]`. Zero-value chips never render.
 
@@ -146,7 +154,7 @@ ALL FILES
 - `src/lib/registry.ts` — Regex patterns per niche
 - `src/lib/firestore.ts` — Firebase Admin SDK, types (`BookingItem`, `BookingPaymentConfig`, `BookingRulesConfig`, `PublishedBusinessRecord`, `CrossLinksData`, `NicheLocationPageItem`), `getRelatedDirectories()`, `getAllPublishedBusinesses()`, `getAllPublishedDirectoriesSummary()`, `getNicheLocationPages()`, `getCrossLinks()`, `getBookingFormFields()`, `getBookingCatalogTitle()`, niche loading, and strict allowlist `sanitizeHtml()` for `bodyHtml`
 - `src/lib/schema.ts` — JSON-LD generators
-- `src/layouts/BaseLayout.astro` — HTML shell, Firebase SDK init, `<MyBookingsDrawer />`, CSS design tokens
+- `src/layouts/BaseLayout.astro` — HTML shell, Firebase SDK init, `<MyBookingsDrawer />`, CSS design tokens, and central non-blocking `AnalyticsContext` visitor/lead beacon tracker (`trackAnalyticsEvent`)
 - `src/components/Header.astro` — Sticky header
 - `src/components/Footer.astro` — Dynamic footer (gated-aware + owner guide link)
 - `src/components/InternalLinks.astro` — Reusable 3-way internal linking accordion connecting sibling listings, same-town directories & standalone businesses, and same-niche directories & standalone businesses
@@ -163,12 +171,12 @@ ALL FILES
 - `src/components/WrittenDirections.astro` — Text directions block with automatic 3-line progressive disclosure and smooth rotating chevron SVG (only appears when directions exceed 3 lines; full text remains in DOM for SEO)
 - `src/components/PhoneButton.astro` — Call button (gated-aware)
 - `src/components/WhatsAppButton.astro` — WhatsApp button (gated-aware)
-- `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, unified town/directory/business dropdown (`1 listing` / `listings` badges), featured businesses grid (verified sorted first with `✓ Verified` / `Unclaimed` pills), and full SEO internal linking mesh
+- `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, unified town/directory/business dropdown (`1 listing` / `listings` badges), featured businesses grid (verified sorted first with `✓ Verified` / `Unclaimed` pills), full SEO internal linking mesh, and homepage `analytics` context
 - `src/pages/about.astro` — Public About page (`/about/`, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
 - `src/pages/privacy.astro` — Public Privacy Policy page (`/privacy/`, Data Controller details, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
-- `src/pages/[directory]/index.astro` — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card), single-listing SEO `<title>` / `<meta description>` / unnumbered card & TOC adaptation (`1 featured listing` vs `Compare All X Options`), conditional `#faq` TOC link, and `<InternalLinks />`
-- `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with BookingShowcase, compact gallery, lightbox, Book Now + BookingModal, enriched ChatWidget, safe breadcrumbs, `<InternalLinks />`, social buttons (`safeExternalUrl`), `safeJson` escaping, Standing Gate, and `__business__` claim routing on standalone pages
-- `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `Unclaimed` badge + `__business__` claim link, BookingShowcase, Book Now + BookingModal, ChatWidget, `<InternalLinks />`, `safeJson` escaping, and Standing Gate
+- `src/pages/[directory]/index.astro` — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card), single-listing SEO `<title>` / `<meta description>` / unnumbered card & TOC adaptation (`1 featured listing` vs `Compare All X Options`), conditional `#faq` TOC link, `<InternalLinks />`, directory `analytics` context, and per-card `data-an-*` listing attribution
+- `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with BookingShowcase, compact gallery, lightbox, Book Now + BookingModal, enriched ChatWidget, safe breadcrumbs, `<InternalLinks />`, social buttons (`safeExternalUrl`), `safeJson` escaping, Standing Gate, `__business__` claim routing on standalone pages, and listing/business `analytics` context
+- `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `Unclaimed` badge + `__business__` claim link, BookingShowcase, Book Now + BookingModal, ChatWidget, `<InternalLinks />`, `safeJson` escaping, Standing Gate, and business `analytics` context
 - `astro.config.mjs` — `site: kedirectory.co.ke`
 - `firebase.json` — Hosting config (HTTP security headers + asset/HTML `Cache-Control`)
 - `.github/workflows/deploy.yml` — Smart CI/CD (`push: branches: [main]`, `workflow_dispatch`, `repository_dispatch: [manual-deploy]`, 6-hour `schedule` with `system/build_status.dirty` gate, `concurrency` lock with `cancel-in-progress: false`, post-deploy `dirty: false` + `lastDeployedAt` update, Bing IndexNow ping if `INDEXNOW_KEY` configured, and live page/asset health check logging `broken_asset_detected` to `adminNotifications`)
