@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V2.9.6 (PHASE 3A COMPLETE)
+# Knowledge Base — KEDIRECTORY ENGINE V2.9.7 (PHASE 3A COMPLETE)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, and self-created `niche_location` standalone business pages. Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -45,11 +45,21 @@ UX Hierarchy Polish (V2.7 / V2.9.4 / V2.9.5):
 - **Photo Gallery:** Accordion categories (first open by default) with compact thumbnails and full-size lightbox browser (`galleryPhotos`).
 - **Listing FAQs:** Clean accordion styling matching directory-level FAQs.
 
-HOMEPAGE UX & DISCOVERY (V2.7 / V2.9.5 / V2.9.6 — PHASE D & 3A)
+SINGLE-LISTING DIRECTORY SEO & UX (V2.9.7)
+`src/pages/[directory]/index.astro` adapts dynamically to `listings.length` so single-business directories never show awkward `"Compare All 1 Options"` copy:
+- **1 Listing (`listings.length === 1`):**
+  - `<title>` renders `{nicheDisplay} in {locationDisplay} — {listing.name} (Contacts & Guide)` (omitting `(Contacts & Guide)` when `shortTitle.length > 42`), keeping the primary local niche keyword first while spotlighting the featured business.
+  - `<meta name="description">` highlights `{listing.name}`, `{nicheDisplay}`, `{locationDisplay}`, its trimmed `summary` (up to 95 chars) when available, and direct phone/WhatsApp/directions/FAQs.
+  - Summary bar renders `1 featured listing • {faqCount} FAQ(s) answered`, section intro shifts to single-business wording, and `"1. "` list numbering is omitted from `TableOfContents` and listing card `<h3>` headings.
+- **0 Listings (`listings.length === 0`):** Safe fallback `<title>` (`{nicheDisplay} in {locationDisplay} — Local Business Guide`) and update message.
+- **Multiple Listings (`listings.length > 1`):** Preserves `{nicheDisplay} in {locationDisplay} — Compare All {listingCount} Options` and numbered `TableOfContents` / card headings.
+- `TableOfContents` only appends the `#faq` anchor when `globalFaqs.length > 0`.
+
+HOMEPAGE UX & DISCOVERY (V2.7 / V2.9.5 / V2.9.6 / V2.9.7 — PHASE D & 3A)
 `src/pages/index.astro`:
 - **Immersive Hero:** Dark navy hero (`#0f172a`) with prominent AI Search Bar (dispatches `open-ai-chat` custom event to `ChatWidget.astro`).
 - **Interactive Capability Chips:** Quick example prompt pills ("Try asking...") right under the search bar.
-- **Scalable Location Selector:** Clean dropdown selector grouping BOTH published directories AND published standalone businesses by town, instantly rendering directory cards and business cards in `#locationResultsBox` via safe DOM construction.
+- **Scalable Location Selector:** Clean dropdown selector grouping BOTH published directories AND published standalone businesses by town, instantly rendering directory cards (badged `1 listing` / `{count} listings`) and business cards in `#locationResultsBox` via safe DOM construction.
 - **Featured Local Businesses Across Kenya:** Top-down featured grid sorting `verified: true` standalone businesses first (followed by newest `lastEditedAt`), displaying thumbnails, keyword-rich links, and accurate `✓ Verified` (blue) or `Unclaimed` (amber) badges so unclaimed worker-created pages are never mislabeled as verified, paired with a hidden SEO internal linking mesh covering all directories and standalone businesses so zero orphan pages exist.
 
 3-WAY INTERNAL LINKING ARCHITECTURE (V2.9.5)
@@ -85,10 +95,10 @@ GLOBAL HOMEPAGE AI & TRAINING (V2.7 / V2.9.2)
 Homepage AI Search Bar dispatches `open-ai-chat` to `ChatWidget.astro` (`homepage` mode).
 Backend `askDirectoryAssistant` (Homepage mode) uses the Pre-Computed Hybrid AI Brain (`searchIndex` + Zero-Read Intent Gate + 5-min cached `directory_overview` + Vector/Keyword RRF fusion + 5-provider task router) to handle diverse intents, Swahili/Sheng/typo queries, follow-up memory, and clean bulleted recommendations with clickable links.
 
-AI ASSISTANT CHAT WIDGET (V2.9.3 / V2.9.5)
-Floating chat widget rendered across Listing (`[slug].astro`, including standalone `niche_location` pages), Legacy Standalone Business (`[business].astro`), Directory (`[directory]/index.astro`), and Homepage (`index.astro`). Remains 100% free/included for all views (NOT tied to SMS wallet balance).
+AI ASSISTANT CHAT WIDGET (V2.9.3 / V2.9.5 / V2.9.7)
+Floating chat widget rendered across Listing (`[slug].astro`, including standalone `niche_location` pages), Legacy Standalone Business (`[business].astro`), Directory (`[directory]/index.astro`), and Homepage (`index.astro`). Remains 100% free/included for all views (NOT tied to SMS wallet balance). `#chatWidgetContainer` carries `data-nosnippet` so Google Search does not extract hidden chat widget greeting text into search snippets.
 - **Persistence & Memory:** Saved in `localStorage` with 3-hour expiration (`contextKey` uses `slug || pathname` in listing mode). Sends up to 6 prior turns (`priorHistory`) without duplicating the current user question.
-- **Director Rule:** In Directory mode, contacts are limited to first 3 slots + "View Full Directory" link, with `isListingLocked()` protection.
+- **Director Rule:** In Directory mode, contacts are limited to first 3 slots + "View Full Directory" link, with `isListingLocked()` protection. When `directoryData.listings.length === 1`, the initial greeting and quick-ask suggestion chips (`Services & prices offered`, `Location & opening hours`, `Contact details & directions`) focus on the single featured business instead of multi-listing comparison prompts.
 - **Sales Representative Mode (`[slug].astro` & `[business].astro`):**
   - `[slug].astro` enriches `listingData` with `niche`, `location`, `directory`, `bookingsEnabled: showBookNow`, and `businessId` (when `isStandalone === true` so `askDirectoryAssistant` verifies directly against `businesses`); `[business].astro` passes `slug: business`, `niche`, `location`, `summary`, `ownerStory`, and `bookingsEnabled: showBookNow`.
   - `ChatWidget.astro` forwards `directory`, `slug`, and `id` (enabling authoritative Firestore lookup & server-side Standing Gate validation in `askDirectoryAssistant`), plus `bookingItems` (top 25 available items), `bookingPaymentConfig`, `bookingRulesConfig`, `hours`, `directions`, `services`, `website`, and `ownerStory`.
@@ -141,7 +151,7 @@ ALL FILES
 - `src/components/Footer.astro` — Dynamic footer (gated-aware + owner guide link)
 - `src/components/InternalLinks.astro` — Reusable 3-way internal linking accordion connecting sibling listings, same-town directories & standalone businesses, and same-niche directories & standalone businesses
 - `src/components/LocationIntro.astro` — Truncated location description
-- `src/components/ChatWidget.astro` — Sales-rep & hybrid AI Assistant widget (`DOMParser` node/URL sanitizer, quick-action bar, `BookingModal` hook, ID forwarding, `400`-char cap, gated-aware, mobile `visualViewport` pinning & Back-button collapse)
+- `src/components/ChatWidget.astro` — Sales-rep & hybrid AI Assistant widget (`DOMParser` node/URL sanitizer, `data-nosnippet` SEO snippet guard, single-listing directory greeting/suggestions, quick-action bar, `BookingModal` hook, ID forwarding, `400`-char cap, gated-aware, mobile `visualViewport` pinning & Back-button collapse)
 - `src/components/BookingShowcase.astro` — Option B visual catalog showcase (0–3 item photos, KES prices, categories, payment options & rules)
 - `src/components/BookingModal.astro` — Dynamic AI booking request modal with item cart, optional direct payment choices, rules agreement, math challenge, honeypot, Kenya phone validation & 30-day local save
 - `src/components/MyBookingsDrawer.astro` — Floating 30-day customer booking tracker with live status check & Call/WhatsApp follow-up
@@ -153,10 +163,10 @@ ALL FILES
 - `src/components/WrittenDirections.astro` — Text directions block with automatic 3-line progressive disclosure and smooth rotating chevron SVG (only appears when directions exceed 3 lines; full text remains in DOM for SEO)
 - `src/components/PhoneButton.astro` — Call button (gated-aware)
 - `src/components/WhatsAppButton.astro` — WhatsApp button (gated-aware)
-- `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, unified town/directory/business dropdown, featured businesses grid (verified sorted first with `✓ Verified` / `Unclaimed` pills), and full SEO internal linking mesh
+- `src/pages/index.astro` — Dark hero homepage with AI search bar, capability chips, unified town/directory/business dropdown (`1 listing` / `listings` badges), featured businesses grid (verified sorted first with `✓ Verified` / `Unclaimed` pills), and full SEO internal linking mesh
 - `src/pages/about.astro` — Public About page (`/about/`, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
 - `src/pages/privacy.astro` — Public Privacy Policy page (`/privacy/`, Data Controller details, WhatsApp `0741 986 556` & official email `info@kedirectory.co.ke`)
-- `src/pages/[directory]/index.astro` — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card) and `<InternalLinks />`
+- `src/pages/[directory]/index.astro` — Directory page with AI cards (sorted by `directoryPosition`, top 3 quick facts per card), single-listing SEO `<title>` / `<meta description>` / unnumbered card & TOC adaptation (`1 featured listing` vs `Compare All X Options`), conditional `#faq` TOC link, and `<InternalLinks />`
 - `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with BookingShowcase, compact gallery, lightbox, Book Now + BookingModal, enriched ChatWidget, safe breadcrumbs, `<InternalLinks />`, social buttons (`safeExternalUrl`), `safeJson` escaping, Standing Gate, and `__business__` claim routing on standalone pages
 - `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `Unclaimed` badge + `__business__` claim link, BookingShowcase, Book Now + BookingModal, ChatWidget, `<InternalLinks />`, `safeJson` escaping, and Standing Gate
 - `astro.config.mjs` — `site: kedirectory.co.ke`
