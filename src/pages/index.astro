@@ -197,7 +197,7 @@ const featuredBusinesses = [...standaloneBusinesses]
 
           <div id="locationResultsBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; display: none;">
             <h3 id="selectedLocationTitle" style="font-size: 1.15rem; margin-top: 0; margin-bottom: 0.85rem; color: #0f172a;"></h3>
-            <div id="selectedLocationDirs" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;"></div>
+            <div id="selectedLocationDirs" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0.75rem;"></div>
           </div>
         </div>
       )}
@@ -288,24 +288,88 @@ const featuredBusinesses = [...standaloneBusinesses]
       color: white;
       border-color: rgba(56, 189, 248, 0.5);
     }
+    :global(.ke-loc-card) {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.8rem 1rem;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.94rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    :global(.ke-loc-card:hover) {
+      border-color: #93c5fd;
+      box-shadow: 0 4px 12px rgba(0, 102, 204, 0.08);
+      transform: translateY(-1px);
+    }
+    :global(.ke-loc-card-main) {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.18rem;
+    }
+    :global(.ke-loc-card-title) {
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    :global(.ke-loc-card-sub) {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #64748b;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    :global(.ke-loc-card-badge) {
+      flex-shrink: 0;
+      white-space: nowrap;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
   </style>
 
   <script define:vars={{ topLocations }}>
     const locationMapData = new Map(topLocations);
 
-    function createLinkCard(href, mainText, badgeText, isBusiness) {
+    function createLinkCard(href, mainText, badgeText, isBusiness, subText) {
       const a = document.createElement('a');
       a.href = href;
-      a.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; background: white; border: 1px solid #e2e8f0; border-radius: 8px; color: ' + (isBusiness ? '#0f172a' : '#0066cc') + '; text-decoration: none; font-weight: 600; font-size: 0.94rem; box-shadow: 0 1px 3px rgba(15,23,42,0.04);';
+      a.className = 'ke-loc-card';
 
-      const leftSpan = document.createElement('span');
-      leftSpan.textContent = mainText;
+      const leftWrap = document.createElement('span');
+      leftWrap.className = 'ke-loc-card-main';
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'ke-loc-card-title';
+      titleSpan.textContent = mainText;
+      leftWrap.appendChild(titleSpan);
+
+      if (subText) {
+        const subSpan = document.createElement('span');
+        subSpan.className = 'ke-loc-card-sub';
+        subSpan.textContent = subText;
+        leftWrap.appendChild(subSpan);
+      }
 
       const rightSpan = document.createElement('span');
-      rightSpan.style.cssText = 'background: ' + (isBusiness ? '#f0fdf4' : '#eff6ff') + '; color: ' + (isBusiness ? '#15803d' : '#1d4ed8') + '; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.78rem; font-weight: 600; white-space: nowrap;';
+      rightSpan.className = 'ke-loc-card-badge';
+      rightSpan.style.background = isBusiness ? '#f0fdf4' : '#eff6ff';
+      rightSpan.style.color = isBusiness ? '#15803d' : '#1d4ed8';
       rightSpan.textContent = badgeText;
 
-      a.appendChild(leftSpan);
+      a.appendChild(leftWrap);
       a.appendChild(rightSpan);
       return a;
     }
@@ -327,11 +391,11 @@ const featuredBusinesses = [...standaloneBusinesses]
 
       (locData.dirs || []).forEach(dir => {
         const badge = `${dir.count} ${dir.count === 1 ? 'listing' : 'listings'}`;
-        dirsEl.appendChild(createLinkCard(`/${dir.directory}/`, dir.nicheDisplay, badge, false));
+        dirsEl.appendChild(createLinkCard(`/${dir.directory}/`, dir.nicheDisplay, badge, false, ''));
       });
 
       (locData.businesses || []).forEach(biz => {
-        dirsEl.appendChild(createLinkCard(biz.url, biz.name, biz.nicheDisplay || 'Business', true));
+        dirsEl.appendChild(createLinkCard(biz.url, biz.name, 'Business', true, biz.nicheDisplay || ''));
       });
 
       box.style.display = 'block';

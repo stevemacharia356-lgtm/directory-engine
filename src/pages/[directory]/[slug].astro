@@ -265,6 +265,9 @@ function hasValue(v: any): boolean {
   if (Array.isArray(v) && v.length === 0) return false;
   return true;
 }
+
+const INITIAL_FACTS_LIMIT = 8;
+const INITIAL_DETAILS_LIMIT = 5;
 ---
 
 <BaseLayout
@@ -441,32 +444,66 @@ function hasValue(v: any): boolean {
         );
       }
 
-      // 4. DECISION FACTS
+      // 4. DECISION FACTS (with Progressive Disclosure after 8 highlights; full DOM preserved for SEO)
       if (section.section === 'decision_facts') {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
         if (validFields.length === 0 && niche) {
           validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
         }
-        if (validFields.length === 0) return null;
+        const factItems: string[] = [];
+        validFields.forEach((fieldKey: string) => {
+          const value = niche[fieldKey];
+          if (Array.isArray(value)) {
+            value.forEach((v: any) => {
+              if (hasValue(v)) factItems.push(String(v));
+            });
+          } else if (hasValue(value)) {
+            factItems.push(String(value));
+          }
+        });
+        if (factItems.length === 0) return null;
+
+        const hasExtraFacts = factItems.length > INITIAL_FACTS_LIMIT;
 
         return (
-          <section id="decision_facts" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
-            <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.75rem;">Quick Facts</h2>
-            <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
-              {validFields.map((fieldKey: string) => {
-                const value = niche[fieldKey];
-                if (Array.isArray(value)) {
-                  return value.map((v: string) => <span style="background:#eff6ff; color:#1d4ed8; padding:0.35rem 0.85rem; border-radius:20px; font-size:0.85rem; font-weight:500; border:1px solid #bfdbfe;">✓ {v}</span>);
-                }
-                return <span style="background:#eff6ff; color:#1d4ed8; padding:0.35rem 0.85rem; border-radius:20px; font-size:0.85rem; font-weight:500; border:1px solid #bfdbfe;">✓ {value}</span>;
-              })}
+          <section id="decision_facts" class="ke-card-section">
+            <div class="ke-section-head">
+              <h2 class="ke-section-title">Quick Facts</h2>
+              {hasExtraFacts && (
+                <span class="ke-count-pill">{factItems.length} highlights</span>
+              )}
             </div>
+            <div id="factsGrid" class={`ke-facts-grid ${hasExtraFacts ? 'ke-facts-collapsed' : ''}`}>
+              {factItems.map((item: string, idx: number) => (
+                <span class={`ke-fact-chip ${idx >= INITIAL_FACTS_LIMIT ? 'ke-fact-extra' : ''}`}>
+                  ✓ {item}
+                </span>
+              ))}
+            </div>
+            {hasExtraFacts && (
+              <button
+                type="button"
+                class="ke-expand-btn"
+                data-toggle-group="facts"
+                data-target="factsGrid"
+                data-collapsed-class="ke-facts-collapsed"
+                data-more-label={`Show all ${factItems.length} highlights`}
+                data-less-label="Show fewer highlights"
+                aria-expanded="false"
+                aria-controls="factsGrid"
+              >
+                <span class="ke-expand-label">Show all {factItems.length} highlights</span>
+                <svg class="ke-expand-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            )}
           </section>
         );
       }
 
-      // 5. DETAILS TABLE
+      // 5. DETAILS TABLE (with Progressive Disclosure after 5 rows; full DOM preserved for SEO)
       if (section.section === 'details_table') {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
@@ -474,30 +511,57 @@ function hasValue(v: any): boolean {
           validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
         }
         const hasHours = hasValue(listing.hours);
-        if (validFields.length === 0 && !hasHours) return null;
+        const detailRows: { label: string; value: string; isHours?: boolean }[] = [];
+
+        if (hasHours) {
+          detailRows.push({ label: 'Operating Hours', value: String(listing.hours), isHours: true });
+        }
+        validFields.forEach((fieldKey: string) => {
+          const value = niche[fieldKey];
+          detailRows.push({
+            label: formatLabel(fieldKey),
+            value: Array.isArray(value) ? value.join(', ') : String(value)
+          });
+        });
+
+        if (detailRows.length === 0) return null;
+
+        const hasExtraDetails = detailRows.length > INITIAL_DETAILS_LIMIT;
 
         return (
-          <section id="details_table" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
-            <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.75rem;">Details</h2>
-            <div style="display:flex; flex-direction:column; gap:0.5rem;">
-              {hasHours && (
-                <div style="display:flex; justify-content:space-between; gap:1rem; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.95rem;">
-                  <span style="color:#64748b; font-weight:500;">Operating Hours</span>
-                  <span style="color:#0f172a; font-weight:600; text-align:right; white-space:pre-line;">{listing.hours}</span>
-                </div>
+          <section id="details_table" class="ke-card-section">
+            <div class="ke-section-head">
+              <h2 class="ke-section-title">Details</h2>
+              {hasExtraDetails && (
+                <span class="ke-count-pill">{detailRows.length} items</span>
               )}
-              {validFields.map((fieldKey: string) => {
-                const value = niche[fieldKey];
-                const displayLabel = formatLabel(fieldKey);
-                const displayVal = Array.isArray(value) ? value.join(', ') : value;
-                return (
-                  <div style="display:flex; justify-content:space-between; gap:1rem; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.95rem;">
-                    <span style="color:#64748b; font-weight:500;">{displayLabel}</span>
-                    <span style="color:#0f172a; font-weight:600; text-align:right;">{displayVal}</span>
-                  </div>
-                );
-              })}
             </div>
+            <div id="detailsList" class={`ke-details-list ${hasExtraDetails ? 'ke-details-collapsed' : ''}`}>
+              {detailRows.map((row, idx: number) => (
+                <div class={`ke-detail-row ${idx >= INITIAL_DETAILS_LIMIT ? 'ke-detail-extra' : ''}`}>
+                  <span class="ke-detail-label">{row.label}</span>
+                  <span class={`ke-detail-value ${row.isHours ? 'ke-detail-pre' : ''}`}>{row.value}</span>
+                </div>
+              ))}
+            </div>
+            {hasExtraDetails && (
+              <button
+                type="button"
+                class="ke-expand-btn"
+                data-toggle-group="details"
+                data-target="detailsList"
+                data-collapsed-class="ke-details-collapsed"
+                data-more-label={`Show all ${detailRows.length} details`}
+                data-less-label="Show fewer details"
+                aria-expanded="false"
+                aria-controls="detailsList"
+              >
+                <span class="ke-expand-label">Show all {detailRows.length} details</span>
+                <svg class="ke-expand-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            )}
           </section>
         );
       }
@@ -524,18 +588,36 @@ function hasValue(v: any): boolean {
           <div id="deep_content" style="margin:0.75rem 0;">
             <ListingFaqs faqs={listing.faqs} />
             {listing.blog?.title && (
-              <section style="background:white; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; overflow:hidden; border:1px solid #e2e8f0;">
-                <details style="border:none; margin:0; padding:0;">
-                  <summary style="padding:1.25rem 1.5rem; font-size:1.2rem; font-weight:600; color:#0f172a; cursor:pointer; background:#f8fafc; display:flex; align-items:center; justify-content:space-between;">
-                    <span>📖 Read the Full Review: {listing.blog.title}</span>
-                    <span style="font-size:0.85rem; color:#0066cc; font-weight:500;">Tap to expand ↓</span>
+              <section class="ke-blog-card">
+                <details class="ke-blog-accordion">
+                  <summary class="ke-blog-summary">
+                    <span class="ke-blog-summary-left">
+                      <svg class="ke-blog-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10 9 9 9 8 9"></polyline>
+                      </svg>
+                      <span class="ke-blog-title-wrap">
+                        <span class="ke-blog-eyebrow">Full Review &amp; Local Guide</span>
+                        <span class="ke-blog-title">{listing.blog.title}</span>
+                      </span>
+                    </span>
+                    <svg class="ke-accordion-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
                   </summary>
-                  <div style="padding:1.5rem; line-height:1.8; color:#334155;">
-                    <p style="font-style:italic; color:#64748b; margin-bottom:1rem; font-size:1.02rem;">{listing.blog.excerpt}</p>
-                    <time datetime={listing.blog.lastModified} style="font-size:0.82rem; color:#94a3b8; display:block; margin-bottom:1.25rem;">
-                      🕐 Last updated: {new Date(listing.blog.lastModified).toLocaleDateString('en-KE', { year: 'numeric', month: 'long', day: 'numeric' })}
-                    </time>
-                    <div style="margin-top:1rem;">
+                  <div class="ke-blog-body">
+                    {listing.blog.excerpt && (
+                      <p class="ke-blog-excerpt">{listing.blog.excerpt}</p>
+                    )}
+                    {listing.blog.lastModified && (
+                      <time datetime={listing.blog.lastModified} class="ke-blog-date">
+                        Last updated: {new Date(listing.blog.lastModified).toLocaleDateString('en-KE', { year: 'numeric', month: 'long', day: 'numeric' })}
+                      </time>
+                    )}
+                    <div class="ke-blog-prose">
                       <Fragment set:html={listing.blog.bodyHtml || ''} />
                     </div>
                   </div>
@@ -633,6 +715,30 @@ function hasValue(v: any): boolean {
           btn.innerHTML = 'Read More ↓';
         }
       };
+
+      document.querySelectorAll('.ke-expand-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          const targetId = btn.getAttribute('data-target');
+          const collapsedClass = btn.getAttribute('data-collapsed-class');
+          const targetEl = targetId ? document.getElementById(targetId) : null;
+          if (!targetEl || !collapsedClass) return;
+
+          const isCollapsed = targetEl.classList.contains(collapsedClass);
+          if (isCollapsed) {
+            targetEl.classList.remove(collapsedClass);
+            btn.classList.add('ke-expanded');
+            btn.setAttribute('aria-expanded', 'true');
+            const labelEl = btn.querySelector('.ke-expand-label');
+            if (labelEl) labelEl.textContent = btn.getAttribute('data-less-label') || 'Show less';
+          } else {
+            targetEl.classList.add(collapsedClass);
+            btn.classList.remove('ke-expanded');
+            btn.setAttribute('aria-expanded', 'false');
+            const labelEl = btn.querySelector('.ke-expand-label');
+            if (labelEl) labelEl.textContent = btn.getAttribute('data-more-label') || 'Show more';
+          }
+        });
+      });
 
       function openLightbox(index) {
         currentPhotoIndex = index;
@@ -761,4 +867,219 @@ function hasValue(v: any): boolean {
     whatsapp={listing.whatsapp}
     gated={isGated}
   />
+
+  <style>
+    .ke-card-section {
+      background: #ffffff;
+      padding: 1.4rem 1.5rem;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      margin: 0.75rem 0;
+      border: 1px solid #e2e8f0;
+    }
+    .ke-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .ke-section-title {
+      margin: 0;
+      font-size: 1.25rem;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .ke-count-pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .ke-facts-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .ke-fact-chip {
+      background: #eff6ff;
+      color: #1d4ed8;
+      padding: 0.36rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      border: 1px solid #bfdbfe;
+      line-height: 1.3;
+    }
+    .ke-facts-collapsed .ke-fact-extra {
+      display: none;
+    }
+    .ke-details-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .ke-detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.25rem;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.94rem;
+    }
+    .ke-detail-row:last-child {
+      border-bottom: none;
+    }
+    .ke-detail-label {
+      color: #64748b;
+      font-weight: 500;
+      flex: 0 0 auto;
+      min-width: 110px;
+      max-width: 40%;
+      line-height: 1.45;
+    }
+    .ke-detail-value {
+      color: #0f172a;
+      font-weight: 600;
+      text-align: right;
+      flex: 1;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .ke-detail-pre {
+      white-space: pre-line;
+    }
+    .ke-details-collapsed .ke-detail-extra {
+      display: none;
+    }
+    .ke-expand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-top: 0.9rem;
+      padding: 0.45rem 0.85rem;
+      background: #f8fafc;
+      color: #0066cc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .ke-expand-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .ke-expand-chevron {
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .ke-expand-btn.ke-expanded .ke-expand-chevron {
+      transform: rotate(180deg);
+    }
+
+    /* Blog Accordion matching TableOfContents / InternalLinks / FAQs */
+    .ke-blog-card {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      margin: 0.75rem 0;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    .ke-blog-accordion {
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+    .ke-blog-summary {
+      padding: 1.15rem 1.35rem;
+      cursor: pointer;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      list-style: none;
+      transition: background 0.15s ease;
+    }
+    .ke-blog-summary::-webkit-details-marker {
+      display: none;
+    }
+    .ke-blog-summary:hover {
+      background: #f8fafc;
+    }
+    .ke-blog-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      flex: 1;
+    }
+    .ke-blog-icon {
+      color: #0066cc;
+      flex-shrink: 0;
+    }
+    .ke-blog-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+    .ke-blog-eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0066cc;
+    }
+    .ke-blog-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1.35;
+    }
+    .ke-accordion-chevron {
+      color: #64748b;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+    .ke-blog-accordion[open] .ke-accordion-chevron {
+      transform: rotate(180deg);
+    }
+    .ke-blog-accordion[open] .ke-blog-summary {
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .ke-blog-body {
+      padding: 1.35rem 1.5rem;
+      line-height: 1.78;
+      color: #334155;
+    }
+    .ke-blog-excerpt {
+      font-style: italic;
+      color: #475569;
+      margin: 0 0 0.85rem 0;
+      font-size: 1rem;
+    }
+    .ke-blog-date {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      display: block;
+      margin-bottom: 1.15rem;
+    }
+    .ke-blog-prose :global(h2),
+    .ke-blog-prose :global(h3) {
+      color: #0f172a;
+      margin-top: 1.35rem;
+      margin-bottom: 0.5rem;
+    }
+    .ke-blog-prose :global(p) {
+      margin: 0 0 0.9rem 0;
+    }
+  </style>
 </BaseLayout>
