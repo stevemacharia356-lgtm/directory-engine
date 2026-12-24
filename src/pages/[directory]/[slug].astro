@@ -120,9 +120,13 @@ const config = getDirectoryConfig(directoryData.directory);
 const niche = listing.nicheSpecific as any;
 const isClaimed = listing.verified === true;
 
+const resolvedBusinessId = isStandalone
+  ? (businessDocId || (listing as any).id || `${directoryData.directory}__${listing.slug}`)
+  : '';
+
 const claimDirParam = isStandalone ? '__business__' : directoryData.directory;
 const claimIdParam = isStandalone
-  ? (businessDocId || listing.id || listing.slug)
+  ? resolvedBusinessId
   : (listing.id || listing.slug);
 const claimHref = `https://owners.kedirectory.co.ke/claim.html?dir=${encodeURIComponent(claimDirParam)}&id=${encodeURIComponent(claimIdParam)}`;
 
@@ -296,7 +300,7 @@ const INITIAL_DETAILS_LIMIT = 5;
     targetType: isStandalone ? 'business' : 'listing',
     directoryId: directoryData.directory,
     listingId: isStandalone ? '' : (listing.id || listing.slug),
-    businessId: isStandalone ? businessDocId : '',
+    businessId: resolvedBusinessId,
     slug: listing.slug,
     gated: isGated
   }}
@@ -355,8 +359,7 @@ const INITIAL_DETAILS_LIMIT = 5;
           </section>
         );
       }
-
-      // 2. PRIMARY ACTIONS + 1-Tap Anchor Pills + Table of Contents + Shop / Booking Showcase
+// 2. PRIMARY ACTIONS + 1-Tap Anchor Pills + Table of Contents + Shop / Booking Showcase
       if (section.section === 'primary_actions') {
         return (
           <>
@@ -689,7 +692,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         targetType={isStandalone ? 'business' : 'listing'}
         directoryId={isStandalone ? undefined : directoryData.directory}
         listingId={isStandalone ? undefined : (listing.id || listing.slug)}
-        businessId={isStandalone ? businessDocId : undefined}
+        businessId={isStandalone ? resolvedBusinessId : undefined}
         businessName={listing.name}
         businessUrl={`/${directoryData.directory}/${listing.slug}/`}
         bookingFormFields={bookingFormFields}
@@ -881,7 +884,7 @@ const INITIAL_DETAILS_LIMIT = 5;
     commerceMode={commerceMode}
     listingData={{
       ...listing,
-      ...(isStandalone ? { businessId: businessDocId } : {}),
+      ...(isStandalone ? { businessId: resolvedBusinessId } : {}),
       niche: nicheDisplay,
       nicheSlug: directoryData.nicheSlug,
       commerceMode,
