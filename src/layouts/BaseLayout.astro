@@ -66,6 +66,7 @@ const {
       --primary: #0f172a;
       --accent: #0066cc;
       --accent-hover: #004999;
+      --booking: #ea580c;
       --bg: #f8fafc;
       --card-bg: #ffffff;
       --text: #1e293b;
@@ -241,6 +242,8 @@ const {
           } catch (e) {}
         }
 
+        window.__keTrackAnalyticsEvent = sendEvent;
+
         function resolveTargetFromElement(el) {
           if (!el || typeof el.closest !== 'function') return analytics;
           const card = el.closest('[data-an-type]');
@@ -288,7 +291,6 @@ const {
           const chatToggle = el.closest('#chatToggle');
           if (chatToggle) {
             const container = document.getElementById('chatWidgetContainer');
-            // Fires when opening
             if (container && !container.classList.contains('is-open')) {
               sendEvent('chat_open', analytics);
             }
@@ -317,7 +319,8 @@ const {
 
           // Book buttons
           if (el.closest('#bookNowBtn') || el.closest('#chatBookNowBtn')) {
-            if (!analytics.gated) sendEvent('book_open', analytics);
+            const target = resolveTargetFromElement(el);
+            if (!analytics.gated) sendEvent('book_open', target);
             return;
           }
 
@@ -327,7 +330,8 @@ const {
           if (!href) return;
 
           if (href === '#book-now') {
-            if (!analytics.gated) sendEvent('book_open', analytics);
+            const target = resolveTargetFromElement(anchor);
+            if (!analytics.gated) sendEvent('book_open', target);
             return;
           }
 
@@ -379,10 +383,11 @@ const {
           sendEvent('chat_message', analytics);
         });
 
-        // 5. Successful booking submission
-        window.addEventListener('kedirectory-bookings-updated', function () {
+        // 5. Successful booking/order submission (supports target override from Marketplace Quick-Order Drawer)
+        window.addEventListener('kedirectory-bookings-updated', function (ev) {
           if (!analytics.gated) {
-            sendEvent('booking_submit', analytics);
+            const customTarget = ev && ev.detail && ev.detail.target ? ev.detail.target : null;
+            sendEvent('booking_submit', customTarget || analytics);
           }
         });
       })();

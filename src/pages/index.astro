@@ -1,16 +1,22 @@
 ---
-import { getAllDirectorySlugs, getDirectoryData, getAllPublishedBusinesses } from '../lib/firestore';
+import { getAllDirectorySlugs, getDirectoryData, getAllPublishedBusinesses, getMarketplaceData } from '../lib/firestore';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ChatWidget from '../components/ChatWidget.astro';
 import Footer from '../components/Footer.astro';
 
 let directories: any[] = [];
 let standaloneBusinesses: any[] = [];
+let marketplaceSummary = {
+  itemCount: 0,
+  shopCount: 0,
+  townHubs: [] as Array<{ locationSlug: string; locationDisplay: string; itemCount: number; shopCount: number; url: string }>
+};
 
 try {
-  const [slugs, pubBusinesses] = await Promise.all([
+  const [slugs, pubBusinesses, mktData] = await Promise.all([
     getAllDirectorySlugs(),
-    getAllPublishedBusinesses()
+    getAllPublishedBusinesses(),
+    getMarketplaceData()
   ]);
 
   const results = await Promise.all(slugs.map(slug => getDirectoryData(slug)));
@@ -25,6 +31,11 @@ try {
     verified: b.data.verified === true,
     lastEditedAt: b.data.lastEditedAt || ''
   }));
+  marketplaceSummary = {
+    itemCount: mktData.items.length,
+    shopCount: mktData.shops.length,
+    townHubs: mktData.townHubs.slice(0, 8)
+  };
 } catch (e) {
   console.warn('Could not fetch directories/businesses for homepage:', e);
 }
@@ -82,32 +93,39 @@ const FEATURED_PAGE_SIZE = 12;
 
 <BaseLayout
   title="Kedirectory | Kenya Accommodation & Business Directory"
-  description="Find trusted guesthouses, hotels, apartments, schools, health facilities, and local businesses across Kenya. Direct owner contacts and AI search."
+  description="Find trusted guesthouses, hotels, apartments, schools, health facilities, and local businesses across Kenya. Direct owner contacts, local marketplace prices, and AI search."
   canonicalURL="https://kedirectory.co.ke/"
   analytics={{ targetType: 'homepage' }}
 >
   <!-- HEADER / NAV -->
-  <header style="display:flex; justify-content:space-between; align-items:center; padding:1.25rem 0; margin-bottom:1.5rem; border-bottom:1px solid #e2e8f0;">
-    <a href="/" style="font-size:1.4rem; font-weight:800; color:#0f172a; text-decoration:none; display:flex; align-items:center; gap:0.5rem;">
-      <span style="background:#0066cc; color:white; padding:0.25rem 0.6rem; border-radius:8px; font-size:1.1rem;">KE</span>Directory
+  <header class="ke-home-header">
+    <a href="/" class="ke-home-brand">
+      <span class="ke-home-badge">KE</span>
+      <span>Directory</span>
     </a>
-    <div style="display:flex; gap:1rem; align-items:center; font-size:0.95rem; font-weight:600;">
-      <a href="https://owners.kedirectory.co.ke" target="_blank" rel="noopener noreferrer" style="color:#0066cc; text-decoration:none;">Owner Portal ↗</a>
+
+    <nav class="ke-home-tabs" aria-label="Main site sections">
+      <a href="/" class="ke-home-tab is-active">Businesses</a>
+      <a href="/marketplace/" class="ke-home-tab ke-home-tab-mkt">Marketplace</a>
+    </nav>
+
+    <div class="ke-home-right">
+      <a href="https://owners.kedirectory.co.ke" target="_blank" rel="noopener noreferrer" class="ke-home-owner-link">Owner Portal ↗</a>
     </div>
   </header>
 
   <main>
     <!-- PREMIUM HERO SECTION -->
-    <section style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 20px; padding: 3.5rem 2rem; color: white; text-align: center; margin-bottom: 2rem; box-shadow: 0 10px 30px rgba(15,23,42,0.15);">
+    <section style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 20px; padding: 3.25rem 1.75rem; color: white; text-align: center; margin-bottom: 1.75rem; box-shadow: 0 10px 30px rgba(15,23,42,0.15);">
       <span style="background: rgba(255,255,255,0.08); color: #38bdf8; padding: 0.35rem 1rem; border-radius: 999px; font-size: 0.84rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.45rem; margin-bottom: 1.1rem; border: 1px solid rgba(56,189,248,0.3);">
         <span style="width:7px; height:7px; border-radius:50%; background:#38bdf8;"></span>
-        <span>AI Search · Direct Owner Verification</span>
+        <span>Kenya Directory &amp; Zero-Commission Local Marketplace</span>
       </span>
-      <h1 style="font-size: 2.3rem; font-weight: 800; margin-bottom: 1rem; color: white; line-height: 1.2; letter-spacing: -0.02em;">
+      <h1 style="font-size: 2.25rem; font-weight: 800; margin-bottom: 1rem; color: white; line-height: 1.2; letter-spacing: -0.02em;">
         Discover Kenya’s Best Places &amp; Services
       </h1>
-      <p style="font-size: 1.05rem; color: #94a3b8; max-width: 600px; margin: 0 auto 1.75rem auto; line-height: 1.6;">
-        Instantly search accommodations, schools, health facilities, and local businesses across Kenya with direct WhatsApp and phone contacts.
+      <p style="font-size: 1.04rem; color: #94a3b8; max-width: 600px; margin: 0 auto 1.65rem auto; line-height: 1.6;">
+        Instantly search accommodations, schools, health facilities, local shops, and real KES marketplace prices across Kenya with direct owner contacts.
       </p>
 
       <!-- AI Search Bar Box -->
@@ -116,12 +134,12 @@ const FEATURED_PAGE_SIZE = 12;
           type="text"
           id="heroSearchInput"
           placeholder="Ask AI: e.g., 'Where can I get a quiet guesthouse in Hindi?'"
-          style="flex: 1; border: none; padding: 12px 16px; font-size: 1rem; outline: none; color: #0f172a; background: transparent;"
+          style="flex: 1; min-width: 0; border: none; padding: 12px 14px; font-size: 1rem; outline: none; color: #0f172a; background: transparent;"
         />
         <button
           id="heroSearchBtn"
           type="button"
-          style="display: inline-flex; align-items: center; gap: 0.45rem; background: #0066cc; color: white; border: none; padding: 0 1.5rem; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; white-space: nowrap; transition: background 0.15s ease;"
+          style="display: inline-flex; align-items: center; gap: 0.45rem; background: #0066cc; color: white; border: none; padding: 0 1.35rem; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; white-space: nowrap; transition: background 0.15s ease;"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
@@ -132,7 +150,7 @@ const FEATURED_PAGE_SIZE = 12;
       </div>
 
       <!-- CAPABILITY CHIPS -->
-      <div style="margin-top: 1.25rem; display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; max-width: 640px; margin-left: auto; margin-right: auto;">
+      <div style="margin-top: 1.2rem; display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; max-width: 640px; margin-left: auto; margin-right: auto;">
         <span style="font-size: 0.8rem; color: #94a3b8; align-self: center; margin-right: 4px;">Try asking:</span>
         <button type="button" class="ai-capability-chip" onclick="askAiPrompt('Where can I get a guesthouse in Hindi with Wi-Fi?')">Guesthouses with Wi-Fi</button>
         <button type="button" class="ai-capability-chip" onclick="askAiPrompt('What are the top schools in Mpeketoni?')">Top Schools in Mpeketoni</button>
@@ -141,7 +159,7 @@ const FEATURED_PAGE_SIZE = 12;
     </section>
 
     <!-- VALUE PROPS BAR -->
-    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2.5rem;">
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
       <div style="background: white; padding: 1.35rem 1.25rem; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
         <div style="width: 40px; height: 40px; margin: 0 auto 0.65rem auto; border-radius: 50%; background: #eff6ff; display: flex; align-items: center; justify-content: center; color: #0066cc;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -159,7 +177,7 @@ const FEATURED_PAGE_SIZE = 12;
           </svg>
         </div>
         <h3 style="font-size: 1rem; margin: 0 0 0.25rem 0; color: #0f172a;">Zero Middlemen</h3>
-        <p style="font-size: 0.86rem; color: #64748b; margin: 0;">Call or WhatsApp business owners directly.</p>
+        <p style="font-size: 0.86rem; color: #64748b; margin: 0;">Pay owners directly via M-Pesa or on delivery.</p>
       </div>
 
       <div style="background: white; padding: 1.35rem 1.25rem; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
@@ -172,6 +190,37 @@ const FEATURED_PAGE_SIZE = 12;
         <h3 style="font-size: 1rem; margin: 0 0 0.25rem 0; color: #0f172a;">Smart AI Search</h3>
         <p style="font-size: 0.86rem; color: #64748b; margin: 0;">Compare prices, items &amp; amenities in seconds.</p>
       </div>
+    </section>
+
+    <!-- COMPACT LOCAL MARKETPLACE CALLOUT (LIGHTWEIGHT & FAST) -->
+    <section class="ke-mkt-banner">
+      <div class="ke-mkt-banner-body">
+        <div class="ke-mkt-banner-copy">
+          <span class="ke-mkt-eyebrow">NEW · LOCAL MARKETPLACE</span>
+          <h2 style="margin: 0.25rem 0 0.35rem; font-size: 1.25rem; color: #0f172a;">
+            {marketplaceSummary.itemCount > 0
+              ? `Shop ${marketplaceSummary.itemCount}+ Products & Bookable Services Across Kenya`
+              : 'Browse Local Shops, Prices & Direct Booking'}
+          </h2>
+          <p style="margin: 0; font-size: 0.9rem; color: #475569;">
+            See real KES prices, product photos, and order or book straight from verified Kenyan shops — 0% commission.
+          </p>
+        </div>
+        <a href="/marketplace/" class="ke-mkt-cta-btn">
+          Browse Marketplace →
+        </a>
+      </div>
+
+      {marketplaceSummary.townHubs.length > 0 && (
+        <div class="ke-mkt-towns">
+          <span class="ke-mkt-towns-label">Town Markets:</span>
+          {marketplaceSummary.townHubs.map((hub) => (
+            <a href={hub.url} class="ke-mkt-town-chip">
+              {hub.locationDisplay} ({hub.itemCount})
+            </a>
+          ))}
+        </div>
+      )}
     </section>
 
     <!-- SMART LOCATION & CATEGORY DISCOVERY -->
@@ -223,7 +272,7 @@ const FEATURED_PAGE_SIZE = 12;
           <span>Featured Local Businesses Across Kenya</span>
         </h2>
         <p style="color: #64748b; font-size: 0.94rem; margin-bottom: 1.25rem;">
-          Select a town or search by business name or service — call directly, book online, or claim your page.
+          Select a town or search by business name or service — call directly, order or book online, or claim your page.
         </p>
 
         <!-- Search & Location Filter Bar -->
@@ -267,6 +316,10 @@ const FEATURED_PAGE_SIZE = 12;
 
     <!-- TOP-DOWN SEO INTERNAL LINKING MESH (ZERO ORPHAN PAGES) -->
     <div style="display: none;" aria-hidden="true">
+      <a href="/marketplace/">Kedirectory Local Marketplace — Kenya Products, Prices &amp; Direct Booking</a>
+      {marketplaceSummary.townHubs.map((hub) => (
+        <a href={hub.url}>Local Marketplace in {hub.locationDisplay}</a>
+      ))}
       {topLocations.map(([locName, locData]) => (
         <div>
           <h4>{locName} Businesses &amp; Directories</h4>
@@ -286,6 +339,166 @@ const FEATURED_PAGE_SIZE = 12;
   <Footer />
 
   <style>
+    .ke-home-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.9rem 0;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    .ke-home-brand {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #0f172a;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .ke-home-brand:hover {
+      text-decoration: none;
+      color: #0f172a;
+    }
+    .ke-home-badge {
+      background: #0066cc;
+      color: #ffffff;
+      padding: 0.2rem 0.52rem;
+      border-radius: 7px;
+      font-size: 0.98rem;
+      font-weight: 800;
+    }
+    .ke-home-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      gap: 2px;
+    }
+    .ke-home-tab {
+      padding: 0.34rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #475569;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .ke-home-tab:hover {
+      color: #0f172a;
+      text-decoration: none;
+    }
+    .ke-home-tab.is-active {
+      background: #0066cc;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 102, 204, 0.28);
+    }
+    .ke-home-tab-mkt:hover {
+      color: #ea580c;
+    }
+    .ke-home-right {
+      display: flex;
+      align-items: center;
+    }
+    .ke-home-owner-link {
+      color: #0066cc;
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .ke-mkt-banner {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffffff 70%);
+      border: 1px solid #fed7aa;
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.75rem;
+      box-shadow: 0 2px 10px rgba(234, 88, 12, 0.06);
+    }
+    .ke-mkt-banner-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .ke-mkt-banner-copy {
+      flex: 1 1 260px;
+      min-width: 0;
+    }
+    .ke-mkt-eyebrow {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #c2410c;
+      background: #ffedd5;
+      padding: 0.16rem 0.55rem;
+      border-radius: 999px;
+    }
+    .ke-mkt-cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #ea580c;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.94rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: 10px;
+      text-decoration: none;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.22);
+      transition: background 0.15s ease;
+    }
+    .ke-mkt-cta-btn:hover {
+      background: #c2410c;
+      color: #ffffff;
+      text-decoration: none;
+    }
+    .ke-mkt-towns {
+      margin-top: 0.9rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid #ffedd5;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .ke-mkt-towns-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #9a3412;
+      margin-right: 0.15rem;
+    }
+    .ke-mkt-town-chip {
+      display: inline-block;
+      background: #ffffff;
+      border: 1px solid #fed7aa;
+      color: #c2410c;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .ke-mkt-town-chip:hover {
+      background: #ffedd5;
+      text-decoration: none;
+    }
+    @media (max-width: 540px) {
+      .ke-home-right {
+        display: none;
+      }
+      .ke-mkt-cta-btn {
+        width: 100%;
+      }
+    }
     .ai-capability-chip {
       background: rgba(255, 255, 255, 0.12);
       color: #e2e8f0;

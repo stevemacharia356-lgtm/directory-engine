@@ -3,7 +3,9 @@ import {
   getDirectoryData,
   getAllDirectorySlugs,
   getNicheLocationPages,
-  getCrossLinks
+  getCrossLinks,
+  inferCommerceMode,
+  getCommerceLabels
 } from '../../lib/firestore';
 import { getDirectoryConfig } from '../../lib/registry';
 import {
@@ -167,16 +169,27 @@ const isGated = isClaimed && (
   ((rawLock === null || rawLock === undefined) && trialExpired)
 );
 
-// Bookings visibility (only when claimed AND bookingsEnabled === true)
+// Commerce Mode & Storefront visibility
+const commerceMode = inferCommerceMode(
+  (listing as any).commerceMode || directoryData.commerceMode,
+  directoryData.nicheSlug,
+  nicheDisplay
+);
+const commerceLabels = getCommerceLabels(commerceMode);
+const primaryActionCta = commerceMode === 'order'
+  ? '🛒 Order Now'
+  : (commerceMode === 'both' ? '🛒 Order / Book Now' : '📅 Book Now');
+
 const showBookNow = isClaimed && (listing as any).bookingsEnabled === true;
 const bookingFormFields = directoryData.bookingFormFields || [];
-const bookingCatalogTitle = directoryData.bookingCatalogTitle || 'Prices, Menu & Booking';
+const bookingCatalogTitle = directoryData.bookingCatalogTitle || commerceLabels.sectionTitle || 'Prices, Menu & Booking';
 const bookingItems = Array.isArray((listing as any).bookingItems) ? (listing as any).bookingItems : [];
+const activeBookingItems = bookingItems.filter((it: any) => it && it.available !== false && String(it.name || '').trim());
 const bookingPageIntro = (listing as any).bookingPageIntro || '';
 const bookingPaymentConfig = (listing as any).bookingPaymentConfig || {};
 const bookingRulesConfig = (listing as any).bookingRulesConfig || {};
 const hasBookingShowcaseContent = showBookNow && (
-  bookingItems.some((it: any) => it && it.available !== false) ||
+  activeBookingItems.length > 0 ||
   Boolean(bookingPageIntro) ||
   Boolean(bookingRulesConfig.advanceNotice || bookingRulesConfig.serviceMode || bookingRulesConfig.cancellationPolicy || (bookingRulesConfig.customRules && bookingRulesConfig.customRules.length > 0))
 );
@@ -209,18 +222,20 @@ const dirLabel = directoryData.categoryTag
   ? `${directoryData.categoryTag} ${nicheDisplay} in ${locationDisplay}`
   : `${nicheDisplay} in ${locationDisplay}`;
 
+const canonicalUrl = `https://kedirectory.co.ke/${directoryData.directory}/${listing.slug}/`;
 const pageTitle = `${listing.name} — ${dirLabel}`;
 const pageDescription = listing.summary;
 
+const schemaOpts = { gated: isGated, canonicalUrl, locationDisplay };
 let schema = null;
-if (directoryData.nicheSlug === 'guesthouse') schema = generateLocalBusinessSchema(listing, directoryData.directory);
-else if (directoryData.nicheSlug === 'hotel') schema = generateHotelSchema(listing, directoryData.directory);
-else if (directoryData.nicheSlug === 'apartment') schema = generateApartmentSchema(listing, directoryData.directory);
-else if (directoryData.nicheSlug === 'school') schema = generateSchoolSchema(listing, directoryData.directory);
-else if (directoryData.nicheSlug === 'health') schema = generateMedicalSchema(listing, directoryData.directory);
-else schema = generateLocalBusinessSchema(listing, directoryData.directory);
+if (directoryData.nicheSlug === 'guesthouse') schema = generateLocalBusinessSchema(listing, directoryData.directory, schemaOpts);
+else if (directoryData.nicheSlug === 'hotel') schema = generateHotelSchema(listing, directoryData.directory, schemaOpts);
+else if (directoryData.nicheSlug === 'apartment') schema = generateApartmentSchema(listing, directoryData.directory, schemaOpts);
+else if (directoryData.nicheSlug === 'school') schema = generateSchoolSchema(listing, directoryData.directory, schemaOpts);
+else if (directoryData.nicheSlug === 'health') schema = generateMedicalSchema(listing, directoryData.directory, schemaOpts);
+else schema = generateLocalBusinessSchema(listing, directoryData.directory, schemaOpts);
 
-const articleSchema = listing.blog?.title ? generateArticleSchema(listing, `${Astro.url.origin}/${directoryData.directory}/${listing.slug}/`) : null;
+const articleSchema = listing.blog?.title ? generateArticleSchema(listing, canonicalUrl) : null;
 
 const allPhotos: any[] = [];
 gallery.forEach((cat: any) => {
@@ -231,7 +246,7 @@ gallery.forEach((cat: any) => {
 
 const tocSections = [
   { id: 'hero', label: 'Overview' },
-  ...(hasBookingShowcaseContent ? [{ id: 'booking_showcase', label: 'Prices & Booking' }] : []),
+  ...(hasBookingShowcaseContent ? [{ id: 'shop', label: commerceMode === 'order' ? 'Shop & Prices' : 'Prices & Booking' }] : []),
   ...(hasGallery ? [{ id: 'photos', label: 'Photos' }] : []),
   { id: 'decision_facts', label: 'Quick Facts' },
   { id: 'details_table', label: 'Details' },
@@ -239,7 +254,6 @@ const tocSections = [
   { id: 'deep_content', label: 'FAQs & Review' }
 ];
 
-// Bottom-up safe breadcrumbs: never link to a directory page unless it actually exists
 const breadcrumbs = (isStandalone && !hasParentDirectory)
   ? [
       { label: 'Home', url: '/' },
@@ -274,7 +288,7 @@ const INITIAL_DETAILS_LIMIT = 5;
   title={pageTitle}
   description={pageDescription}
   ogImage={listing.thumbnail}
-  canonicalURL={`${Astro.url.origin}/${directoryData.directory}/${listing.slug}/`}
+  canonicalURL={canonicalUrl}
   lastModified={listing.lastEditedAt}
   geoCoordinates={listing.coordinates}
   geoPlacename={`${locationDisplay}, Kenya`}
@@ -322,7 +336,7 @@ const INITIAL_DETAILS_LIMIT = 5;
 
               {!isClaimed && (
                 <div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:1rem 1.25rem; border-radius:10px; font-size:0.95rem; margin:1rem 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
-                  <span><strong>Are you the owner?</strong> Claim this business to manage details and keep your contact links active.</span>
+                  <span><strong>Are you the owner?</strong> Claim this business to manage details, add Marketplace prices, and keep your contact links active.</span>
                   <a href={claimHref} style="background:#f59e0b; color:white; padding:0.5rem 1.1rem; border-radius:6px; font-weight:600; text-decoration:none; white-space:nowrap;">Claim this business →</a>
                 </div>
               )}
@@ -342,7 +356,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         );
       }
 
-      // 2. PRIMARY ACTIONS + Table of Contents + Booking Showcase
+      // 2. PRIMARY ACTIONS + 1-Tap Anchor Pills + Table of Contents + Shop / Booking Showcase
       if (section.section === 'primary_actions') {
         return (
           <>
@@ -358,7 +372,7 @@ const INITIAL_DETAILS_LIMIT = 5;
                     onclick={!isGated ? 'window.openBookingModal && window.openBookingModal()' : undefined}
                     style="display:inline-flex; align-items:center; gap:0.45rem; padding:0.75rem 1.35rem; background:#ea580c; color:white; border:none; border-radius:8px; font-weight:700; font-size:0.95rem; cursor:pointer; box-shadow:0 2px 6px rgba(234,88,12,0.28);"
                   >
-                    📅 Book Now
+                    {primaryActionCta}
                   </button>
                 )}
                 {websiteUrl && (
@@ -388,6 +402,17 @@ const INITIAL_DETAILS_LIMIT = 5;
                   )}
                 </div>
               )}
+
+              {/* 1-Tap Quick-Jump Anchor Pills (keeps 100% of Shop + Full Profile visible on one canonical page) */}
+              <div class="ke-quick-jumps" aria-label="Jump to section">
+                {hasBookingShowcaseContent && (
+                  <a href="#shop" class="ke-jump-pill ke-jump-shop">
+                    🛍️ {commerceMode === 'order' ? 'Shop & Prices' : 'Prices & Booking'}{activeBookingItems.length > 0 ? ` (${activeBookingItems.length})` : ''}
+                  </a>
+                )}
+                <a href="#location" class="ke-jump-pill">📍 Map &amp; Directions</a>
+                <a href="#deep_content" class="ke-jump-pill">💬 FAQs &amp; Review</a>
+              </div>
             </div>
 
             <TableOfContents sections={tocSections} />
@@ -401,6 +426,10 @@ const INITIAL_DETAILS_LIMIT = 5;
                 bookingPaymentConfig={bookingPaymentConfig}
                 bookingRulesConfig={bookingRulesConfig}
                 isGated={isGated}
+                commerceMode={commerceMode}
+                updatedAt={(listing as any).bookingCatalogUpdatedAt || listing.lastEditedAt}
+                fallbackCoverImage={listing.thumbnail || ''}
+                whatsapp={listing.whatsapp || listing.phone || ''}
               />
             )}
           </>
@@ -444,7 +473,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         );
       }
 
-      // 4. DECISION FACTS (with Progressive Disclosure after 8 highlights; full DOM preserved for SEO)
+      // 4. DECISION FACTS
       if (section.section === 'decision_facts') {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
@@ -503,7 +532,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         );
       }
 
-      // 5. DETAILS TABLE (with Progressive Disclosure after 5 rows; full DOM preserved for SEO)
+      // 5. DETAILS TABLE
       if (section.section === 'details_table') {
         const fields = section.fields || [];
         let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
@@ -654,7 +683,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       )}
     </div>
 
-    <!-- Booking Modal (supports both directory listings & standalone niche_location businesses) -->
+    <!-- Booking / Order Modal -->
     {showBookNow && !isGated && (
       <BookingModal
         targetType={isStandalone ? 'business' : 'listing'}
@@ -667,6 +696,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         bookingItems={bookingItems}
         bookingPaymentConfig={bookingPaymentConfig}
         bookingRulesConfig={bookingRulesConfig}
+        commerceMode={commerceMode}
       />
     )}
 
@@ -848,10 +878,13 @@ const INITIAL_DETAILS_LIMIT = 5;
 
   <ChatWidget
     mode="listing"
+    commerceMode={commerceMode}
     listingData={{
       ...listing,
       ...(isStandalone ? { businessId: businessDocId } : {}),
       niche: nicheDisplay,
+      nicheSlug: directoryData.nicheSlug,
+      commerceMode,
       location: locationDisplay,
       directory: directoryData.directory,
       bookingsEnabled: showBookNow
@@ -869,6 +902,43 @@ const INITIAL_DETAILS_LIMIT = 5;
   />
 
   <style>
+    .ke-quick-jumps {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.85rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid #f1f5f9;
+    }
+    .ke-jump-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.34rem 0.78rem;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .ke-jump-pill:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .ke-jump-shop {
+      background: #fff7ed;
+      border-color: #fdba74;
+      color: #c2410c;
+    }
+    .ke-jump-shop:hover {
+      background: #ffedd5;
+      border-color: #ea580c;
+      color: #9a3412;
+    }
     .ke-card-section {
       background: #ffffff;
       padding: 1.4rem 1.5rem;

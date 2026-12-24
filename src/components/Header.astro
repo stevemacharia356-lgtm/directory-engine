@@ -1,9 +1,12 @@
 ---
 export interface Props {
   breadcrumbs: Array<{ label: string; url?: string }>;
+  activeSection?: 'businesses' | 'marketplace';
 }
 
-const { breadcrumbs } = Astro.props;
+const { breadcrumbs, activeSection } = Astro.props;
+const currentPath = Astro.url?.pathname || '/';
+const activeTab = activeSection || (currentPath.startsWith('/marketplace') ? 'marketplace' : 'businesses');
 
 const filteredCrumbs = breadcrumbs.filter(c => c.url);
 const crumbItems = filteredCrumbs.map((crumb, i) => ({
@@ -12,25 +15,167 @@ const crumbItems = filteredCrumbs.map((crumb, i) => ({
   name: crumb.label,
   item: `https://kedirectory.co.ke${crumb.url}`
 }));
+const safeCrumbJson = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: crumbItems
+}).replace(/</g, '\\u003c');
 ---
 
-<header style="position:sticky; top:0; z-index:100; background:white; border-bottom:1px solid #e8e8e8; box-shadow:0 1px 4px rgba(0,0,0,0.05); padding:0.75rem 1rem; margin:0 -1rem 1.5rem;">
-  <nav aria-label="Breadcrumb">
-    <ol style="display:flex; gap:0.35rem; list-style:none; font-size:0.85rem; flex-wrap:wrap;">
-      {breadcrumbs.map((crumb, i) => (
-        <li>
-          {crumb.url ? <a href={crumb.url} style="color:#0066cc; font-weight:500;">{crumb.label}</a> : <span style="color:#555; font-weight:600;">{crumb.label}</span>}
-          {i < breadcrumbs.length - 1 && <span aria-hidden="true" style="color:#bbb;"> / </span>}
-        </li>
-      ))}
-    </ol>
-  </nav>
+<header class="ke-sticky-header">
+  <div class="ke-header-top-row">
+    <a href="/" class="ke-brand-mini" aria-label="Kedirectory Home">
+      <span class="ke-brand-badge">KE</span>
+      <span class="ke-brand-word">Kedirectory</span>
+    </a>
+
+    <nav class="ke-mode-tabs" aria-label="Main site sections">
+      <a
+        href="/"
+        class={`ke-mode-tab ${activeTab === 'businesses' ? 'is-active' : ''}`}
+      >
+        Businesses
+      </a>
+      <a
+        href="/marketplace/"
+        class={`ke-mode-tab ke-mode-market ${activeTab === 'marketplace' ? 'is-active' : ''}`}
+      >
+        Marketplace
+      </a>
+    </nav>
+  </div>
+
+  {breadcrumbs.length > 0 && (
+    <nav aria-label="Breadcrumb" class="ke-breadcrumb-nav">
+      <ol class="ke-breadcrumb-list">
+        {breadcrumbs.map((crumb, i) => (
+          <li>
+            {crumb.url
+              ? <a href={crumb.url} class="ke-crumb-link">{crumb.label}</a>
+              : <span class="ke-crumb-current">{crumb.label}</span>}
+            {i < breadcrumbs.length - 1 && <span aria-hidden="true" class="ke-crumb-sep"> / </span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )}
 </header>
 
+<style>
+  .ke-sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    padding: 0.6rem 1rem;
+    margin: 0 -1rem 1.25rem;
+  }
+  .ke-header-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+  .ke-brand-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    text-decoration: none;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 0.98rem;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+  }
+  .ke-brand-mini:hover {
+    text-decoration: none;
+    color: #0f172a;
+  }
+  .ke-brand-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: #0066cc;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
+  .ke-mode-tabs {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    gap: 2px;
+  }
+  .ke-mode-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.32rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #475569;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .ke-mode-tab:hover {
+    color: #0f172a;
+    text-decoration: none;
+  }
+  .ke-mode-tab.is-active {
+    background: #0066cc;
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 102, 204, 0.28);
+  }
+  .ke-mode-market.is-active {
+    background: #ea580c;
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(234, 88, 12, 0.28);
+  }
+  .ke-breadcrumb-nav {
+    margin-top: 0.45rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid #f1f5f9;
+  }
+  .ke-breadcrumb-list {
+    display: flex;
+    gap: 0.3rem;
+    list-style: none;
+    font-size: 0.8rem;
+    flex-wrap: wrap;
+    line-height: 1.4;
+  }
+  .ke-crumb-link {
+    color: #0066cc;
+    font-weight: 500;
+  }
+  .ke-crumb-current {
+    color: #475569;
+    font-weight: 600;
+  }
+  .ke-crumb-sep {
+    color: #cbd5e1;
+  }
+  @media (max-width: 480px) {
+    .ke-brand-word {
+      display: none;
+    }
+    .ke-mode-tab {
+      padding: 0.32rem 0.72rem;
+      font-size: 0.8rem;
+    }
+  }
+</style>
+
 {crumbItems.length > 0 && (
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: crumbItems
-  })} />
+  <script type="application/ld+json" set:html={safeCrumbJson} />
 )}

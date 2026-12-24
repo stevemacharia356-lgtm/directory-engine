@@ -1,20 +1,41 @@
 ---
+import type { CommerceMode } from '../lib/firestore';
+
 export interface Props {
-  mode: 'listing' | 'directory' | 'homepage';
+  mode: 'listing' | 'directory' | 'homepage' | 'marketplace';
   listingData?: any;
   directoryData?: any;
   businessName?: string;
   relatedDirectories?: any[];
   gated?: boolean;
+  buyerTown?: string;
+  commerceMode?: CommerceMode;
 }
 
-const { mode, listingData, directoryData, businessName, relatedDirectories, gated = false } = Astro.props;
+const {
+  mode,
+  listingData,
+  directoryData,
+  businessName,
+  relatedDirectories,
+  gated = false,
+  buyerTown = '',
+  commerceMode
+} = Astro.props;
+
+const resolvedCommerceMode: CommerceMode =
+  commerceMode ||
+  listingData?.commerceMode ||
+  'booking';
+
 const contextSubtitle =
   mode === 'listing'
     ? (businessName || listingData?.name || 'Business Assistant')
     : mode === 'directory'
       ? [directoryData?.nicheDisplay, directoryData?.locationDisplay].filter(Boolean).join(' in ') || 'Directory Assistant'
-      : 'Kenya Business & Travel Guide';
+      : mode === 'marketplace'
+        ? (buyerTown ? `Shopkeeper AI · ${buyerTown}` : 'Marketplace Shopkeeper AI')
+        : 'Kenya Business & Travel Guide';
 
 const rawPhone = !gated && mode === 'listing' ? String(listingData?.phone || '').replace(/[^0-9+]/g, '') : '';
 const displayPhone = !gated && mode === 'listing' ? String(listingData?.phoneDisplay || listingData?.phone || '').trim() : '';
@@ -24,6 +45,9 @@ if (rawWa.length === 10 && rawWa.startsWith('0')) {
 }
 const canBookInChat = !gated && mode === 'listing' && listingData?.bookingsEnabled === true;
 const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa || canBookInChat);
+const bookPillLabel = resolvedCommerceMode === 'order'
+  ? '🛒 Order Now'
+  : (resolvedCommerceMode === 'both' ? '🛒 Order / Book' : '📅 Book Now');
 ---
 
 <div id="chatWidgetContainer" class="chat-widget-container" data-nosnippet>
@@ -31,7 +55,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
     </svg>
-    <span>Ask AI</span>
+    <span>{mode === 'marketplace' ? 'Shop AI' : 'Ask AI'}</span>
   </button>
 
   <div id="chatWindow" class="chat-window" style="display:none;" role="dialog" aria-modal="true" aria-label="Kedirectory AI Assistant">
@@ -39,7 +63,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
       <div class="chat-header-info">
         <div class="chat-header-title">
           <span class="chat-status-dot" aria-hidden="true"></span>
-          <span>Kedirectory AI</span>
+          <span>{mode === 'marketplace' ? 'Marketplace Shopkeeper AI' : 'Kedirectory AI'}</span>
         </div>
         <div class="chat-header-subtitle">{contextSubtitle}</div>
       </div>
@@ -76,7 +100,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
         )}
         {canBookInChat && (
           <button type="button" id="chatBookNowBtn" class="chat-action-pill pill-book">
-            📅 Book / Order
+            {bookPillLabel}
           </button>
         )}
       </div>
@@ -87,7 +111,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
         type="text"
         id="chatInput"
         class="chat-input"
-        placeholder="Ask a question..."
+        placeholder={mode === 'marketplace' ? 'Ask e.g. "cement in Mpeketoni under 900"...' : 'Ask a question...'}
         maxlength="400"
         autocomplete="off"
         enterkeyhint="send"
@@ -562,7 +586,8 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
     margin-right: 4px;
   }
 
-  .message-bubble a[href="#book-now"] {
+  .message-bubble a[href="#book-now"],
+  .message-bubble a[href*="?item="] {
     display: inline-block;
     background: #ea580c;
     color: #ffffff;
@@ -574,7 +599,8 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
     margin-right: 4px;
   }
 
-  .message-bubble a[href="#book-now"]:hover {
+  .message-bubble a[href="#book-now"]:hover,
+  .message-bubble a[href*="?item="]:hover {
     color: #ffffff;
     opacity: 0.92;
   }
@@ -644,7 +670,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
   }
 </style>
 
-<script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories, gated }}>
+<script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories, gated, buyerTown, resolvedCommerceMode }}>
   const container = document.getElementById('chatWidgetContainer');
   const toggle = document.getElementById('chatToggle');
   const windowEl = document.getElementById('chatWindow');
@@ -661,7 +687,9 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
       ? `chat_${mode}_${directoryData?.directory || 'dir'}`
       : mode === 'listing'
         ? `chat_${mode}_${safeSlug}`
-        : 'chat_homepage';
+        : mode === 'marketplace'
+          ? `chat_marketplace_${(buyerTown || 'all').toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+          : 'chat_homepage';
 
   const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000;
 
@@ -671,6 +699,16 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
   let pushedHistoryState = false;
 
   const isMobileViewport = () => window.innerWidth <= 640;
+
+  function getActiveBuyerTown() {
+    if (buyerTown && String(buyerTown).trim()) return String(buyerTown).trim();
+    if (window.__keBuyerTown && String(window.__keBuyerTown).trim()) return String(window.__keBuyerTown).trim();
+    try {
+      return localStorage.getItem('kedirectory_buyer_town_v1') || '';
+    } catch (e) {
+      return '';
+    }
+  }
 
   function scrollToBottom() {
     requestAnimationFrame(() => {
@@ -779,9 +817,7 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
     try {
       const data = { timestamp: Date.now(), history: chatHistory };
       localStorage.setItem(contextKey, JSON.stringify(data));
-    } catch (e) {
-      // Ignore storage quota errors
-    }
+    } catch (e) {}
   }
 
   function escapeHtml(str) {
@@ -849,6 +885,18 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
           e.preventDefault();
           triggerBookingFromChat();
         });
+      } else if (
+        mode === 'marketplace' &&
+        rawHref.includes('?item=') &&
+        typeof window.openMarketplaceItemByUrl === 'function'
+      ) {
+        a.addEventListener('click', (e) => {
+          const handled = window.openMarketplaceItemByUrl(rawHref);
+          if (handled) {
+            e.preventDefault();
+            closeChat(false);
+          }
+        });
       } else if (/^https?:\/\//i.test(rawHref) && !rawHref.startsWith('https://kedirectory.co.ke')) {
         a.setAttribute('target', '_blank');
         a.setAttribute('rel', 'noopener noreferrer');
@@ -909,6 +957,21 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
   }
 
   function getQuickSuggestions() {
+    if (mode === 'marketplace') {
+      const t = getActiveBuyerTown();
+      if (t) {
+        return [
+          `Cheapest items in ${t}`,
+          `Shops that deliver in ${t}`,
+          'Pay on delivery options'
+        ];
+      }
+      return [
+        'Find cheapest in my town',
+        'Shops that deliver',
+        'Pay on delivery items'
+      ];
+    }
     if (mode === 'homepage') {
       return [
         'Best guesthouses in Lamu',
@@ -939,6 +1002,13 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
       ];
     }
     if (listingData?.bookingsEnabled === true) {
+      if (resolvedCommerceMode === 'order') {
+        return [
+          'Products & prices in KES',
+          'Delivery & M-Pesa payment info',
+          'Location & opening hours'
+        ];
+      }
       return [
         'Prices & available items',
         'How do I book or order?',
@@ -1019,7 +1089,12 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
 
     if (chatHistory.length === 0) {
       let greeting = '';
-      if (mode === 'homepage') {
+      if (mode === 'marketplace') {
+        const t = getActiveBuyerTown();
+        greeting = t
+          ? `Tell me what you're looking to buy or book in <strong>${escapeHtml(t)}</strong> — item, budget in KES, or delivery — and I'll find real prices from verified local shops.`
+          : 'What are you looking to buy or book today? Tell me the item, your town, and budget in KES and I will match you with verified local shops.';
+      } else if (mode === 'homepage') {
         greeting =
           'Hello! I am the <strong>Kedirectory Assistant</strong>.<br />Ask me to find a business, compare prices, or locate a service anywhere in Kenya.';
       } else if (mode === 'directory') {
@@ -1032,7 +1107,8 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
           greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(placeLabel)}</strong>.<br />Ask me to compare prices, check amenities, or recommend a place.`;
         }
       } else {
-        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(businessName || listingData?.name || 'this business')}</strong>.<br />Ask me anything about their prices, services, location, or how to book.`;
+        const actionWord = resolvedCommerceMode === 'order' ? 'order' : 'book';
+        greeting = `Hello! I'm the <strong>Kedirectory AI assistant</strong> for <strong>${escapeHtml(businessName || listingData?.name || 'this business')}</strong>.<br />Ask me anything about their prices, items, location, or how to ${actionWord}.`;
       }
       addMessageToDOM(greeting, 'bot');
       renderSuggestions();
@@ -1093,6 +1169,8 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
           id: listingData.id || '',
           name: listingData.name,
           niche: listingData.niche || listingData.category || '',
+          nicheSlug: listingData.nicheSlug || '',
+          commerceMode: resolvedCommerceMode,
           category: listingData.category || '',
           location: listingData.location || '',
           summary: listingData.summary || listingData.description || listingData.tagline || '',
@@ -1137,13 +1215,14 @@ const showSalesBar = mode === 'listing' && !gated && Boolean(rawPhone || rawWa |
           locationDisplay: directoryData.locationDisplay,
           listings: directoryData.listings || []
         };
-      } else if (mode === 'homepage') {
+      } else {
         contextData = null;
       }
 
       const result = await askAssistant({
         question: question,
         mode: mode,
+        buyerTown: mode === 'marketplace' ? getActiveBuyerTown() : '',
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
         relatedDirectories: mode === 'directory' ? relatedDirectories : null,

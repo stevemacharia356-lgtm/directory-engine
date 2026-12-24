@@ -2,7 +2,8 @@
 import type {
   BookingItem,
   BookingPaymentConfig,
-  BookingRulesConfig
+  BookingRulesConfig,
+  CommerceMode
 } from '../lib/firestore';
 
 export interface Props {
@@ -13,6 +14,10 @@ export interface Props {
   bookingPaymentConfig?: BookingPaymentConfig;
   bookingRulesConfig?: BookingRulesConfig;
   isGated?: boolean;
+  commerceMode?: CommerceMode;
+  updatedAt?: string;
+  fallbackCoverImage?: string;
+  whatsapp?: string;
 }
 
 const {
@@ -22,7 +27,11 @@ const {
   bookingItems = [],
   bookingPaymentConfig = {},
   bookingRulesConfig = {},
-  isGated = false
+  isGated = false,
+  commerceMode = 'booking',
+  updatedAt = '',
+  fallbackCoverImage = '',
+  whatsapp = ''
 } = Astro.props;
 
 const availableItems = Array.isArray(bookingItems)
@@ -33,13 +42,35 @@ const categories = Array.from(
   new Set(availableItems.map((it) => String(it.category || 'General').trim()).filter(Boolean))
 );
 
+const isOrderMode = commerceMode === 'order';
+const isHybridMode = commerceMode === 'both';
+const ctaLabel = isOrderMode ? 'Order Now' : (isHybridMode ? 'Order / Book Now' : 'Book Now');
+const itemBtnLabel = isOrderMode ? 'Order This' : (isHybridMode ? 'Order / Book' : 'Book This');
+const topBadgeLabel = isOrderMode
+  ? 'Order Online · Pay Direct (0% Fee)'
+  : (isHybridMode ? 'Order or Book · Pay Direct (0% Fee)' : 'Book Online · Owner Confirms');
+
+let updatedLabel = '';
+if (updatedAt) {
+  const dt = new Date(updatedAt);
+  if (!isNaN(dt.getTime())) {
+    updatedLabel = dt.toLocaleDateString('en-KE', { month: 'short', year: 'numeric' });
+  }
+}
+
 const payCfg = bookingPaymentConfig || {};
 const payMethods: string[] = [];
-if (payCfg.acceptsPayOnArrival !== false) payMethods.push('Pay on Arrival / Delivery');
+if (payCfg.acceptsPayOnArrival !== false) payMethods.push('Pay on Delivery / Arrival');
 if (payCfg.acceptsPayAfterConfirm !== false) payMethods.push('Pay After Confirmation');
-if (payCfg.acceptsPayBefore !== false) payMethods.push('Optional M-Pesa Before');
-if (payCfg.tillNumber) payMethods.push(`Till ${payCfg.tillNumber}`);
-if (payCfg.paybillNumber) payMethods.push(`Paybill ${payCfg.paybillNumber}`);
+if (payCfg.acceptsPayBefore !== false) payMethods.push('Direct M-Pesa (Optional)');
+
+const copyPayTargets: Array<{ label: string; value: string }> = [];
+if (payCfg.tillNumber) copyPayTargets.push({ label: `Till: ${payCfg.tillNumber}`, value: payCfg.tillNumber });
+if (payCfg.paybillNumber) {
+  const pbText = payCfg.paybillAccount ? `${payCfg.paybillNumber} (Acc: ${payCfg.paybillAccount})` : payCfg.paybillNumber;
+  copyPayTargets.push({ label: `Paybill: ${pbText}`, value: payCfg.paybillNumber });
+}
+if (payCfg.mpesaPhone) copyPayTargets.push({ label: `M-Pesa: ${payCfg.mpesaPhone}`, value: payCfg.mpesaPhone });
 
 const rulesCfg = bookingRulesConfig || {};
 const rulesSummary: string[] = [];
@@ -52,14 +83,23 @@ if (Array.isArray(rulesCfg.customRules)) {
   });
 }
 
+const cleanWa = !isGated && whatsapp ? String(whatsapp).replace(/[^0-9]/g, '') : '';
+const INITIAL_SHOW_LIMIT = 6;
+const hasExtraItems = availableItems.length > INITIAL_SHOW_LIMIT;
 const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim()) || rulesSummary.length > 0;
 ---
 
 {shouldRender && (
   <section id="booking_showcase" class="bks-section">
+    <div id="shop" class="bks-anchor-offset" aria-hidden="true"></div>
     <div class="bks-top">
       <div>
-        <span class="bks-badge">Book Online · Owner Confirms</span>
+        <div class="bks-badges-row">
+          <span class="bks-badge">{topBadgeLabel}</span>
+          {updatedLabel && (
+            <span class="bks-fresh-pill">Prices updated {updatedLabel}</span>
+          )}
+        </div>
         <h2 class="bks-title">{title}</h2>
       </div>
       <button
@@ -68,8 +108,8 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
         data-gated={isGated ? '1' : undefined}
         onclick={!isGated ? 'window.openBookingModal && window.openBookingModal()' : undefined}
       >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-        <span>Book Now</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        <span>{ctaLabel}</span>
       </button>
     </div>
 
@@ -78,7 +118,7 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     )}
 
     {categories.length > 1 && (
-      <div class="bks-cats" role="tablist" aria-label="Booking categories">
+      <div class="bks-cats" role="tablist" aria-label="Catalog categories">
         <button type="button" class="bks-cat-pill active" data-bks-cat="all">
           All ({availableItems.length})
         </button>
@@ -91,88 +131,146 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     )}
 
     {availableItems.length > 0 && (
-      <div class="bks-grid" id="bksItemsGrid">
-        {availableItems.map((item) => {
-          const photos = Array.isArray(item.photos) ? item.photos.slice(0, 3) : [];
-          const mainPhoto = photos[0]?.src || '';
-          const mainAlt = photos[0]?.alt || item.name;
-          const priceNum = Number(item.priceKES) || 0;
-          const priceText = priceNum > 0
-            ? `KES ${priceNum.toLocaleString('en-KE')}`
-            : 'Price on request';
+      <>
+        <div class="bks-grid" id="bksItemsGrid">
+          {availableItems.map((item, idx) => {
+            const photos = Array.isArray(item.photos) ? item.photos.filter(p => p && p.src).slice(0, 3) : [];
+            const mainPhoto = photos[0]?.src || fallbackCoverImage || '';
+            const mainAlt = photos[0]?.alt || item.name;
+            const priceNum = Number(item.priceKES) || 0;
+            const priceText = priceNum > 0
+              ? `KES ${priceNum.toLocaleString('en-KE')}`
+              : 'Ask for quote';
+            const isHiddenInitially = idx >= INITIAL_SHOW_LIMIT;
+            const waText = cleanWa
+              ? encodeURIComponent(`Hi ${businessName}, I saw ${item.name}${priceNum > 0 ? ' (KES ' + priceNum.toLocaleString('en-KE') + ')' : ''} on Kedirectory. Is it available?`)
+              : '';
 
-          return (
-            <article class="bks-card" data-item-cat={String(item.category || 'General').trim()}>
-              {mainPhoto && (
-                <div class="bks-img-box">
-                  <img
-                    src={mainPhoto}
-                    alt={mainAlt}
-                    class="bks-main-img"
-                    id={`bksMainImg_${item.id}`}
-                    loading="lazy"
-                  />
-                  {photos.length > 1 && (
-                    <div class="bks-mini-strip" aria-label="Item photos">
-                      {photos.map((p, idx) => (
-                        <button
-                          type="button"
-                          class={`bks-mini-thumb ${idx === 0 ? 'active' : ''}`}
-                          data-target-img={`bksMainImg_${item.id}`}
-                          data-src={p.src}
-                          data-alt={p.alt || item.name}
-                          aria-label={`View photo ${idx + 1} of ${item.name}`}
-                        >
-                          <img src={p.src} alt="" loading="lazy" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div class="bks-card-body">
-                <div>
-                  <span class="bks-item-cat">{item.category || 'General'}</span>
-                  <h3 class="bks-item-name">{item.name}</h3>
-                  {item.description && (
-                    <p class="bks-item-desc">{item.description}</p>
-                  )}
-                </div>
-
-                <div class="bks-card-foot">
-                  <div class="bks-price-wrap">
-                    <span class="bks-price">{priceText}</span>
-                    {priceNum > 0 && item.priceUnit && (
-                      <span class="bks-unit">{item.priceUnit}</span>
+            return (
+              <article
+                id={`shop-item-${item.id}`}
+                class={`bks-card ${isHiddenInitially ? 'bks-card-extra' : ''}`}
+                data-item-id={item.id}
+                data-item-cat={String(item.category || 'General').trim()}
+              >
+                {mainPhoto && (
+                  <div class="bks-img-box">
+                    <img
+                      src={mainPhoto}
+                      alt={mainAlt}
+                      class="bks-main-img"
+                      id={`bksMainImg_${item.id}`}
+                      loading="lazy"
+                    />
+                    {photos.length > 1 && (
+                      <span class="bks-photo-count" aria-hidden="true">📷 {photos.length}</span>
+                    )}
+                    {photos.length > 1 && (
+                      <div class="bks-mini-strip" aria-label="Item photos">
+                        {photos.map((p, pIdx) => (
+                          <button
+                            type="button"
+                            class={`bks-mini-thumb ${pIdx === 0 ? 'active' : ''}`}
+                            data-target-img={`bksMainImg_${item.id}`}
+                            data-src={p.src}
+                            data-alt={p.alt || item.name}
+                            aria-label={`View photo ${pIdx + 1} of ${item.name}`}
+                          >
+                            <img src={p.src} alt="" loading="lazy" />
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    class="bks-book-btn"
-                    data-gated={isGated ? '1' : undefined}
-                    data-book-item={!isGated ? item.id : undefined}
-                  >
-                    Book This
-                  </button>
+                )}
+
+                <div class="bks-card-body">
+                  <div>
+                    <span class="bks-item-cat">{item.category || 'General'}</span>
+                    <h3 class="bks-item-name">{item.name}</h3>
+                    {item.description && (
+                      <p class="bks-item-desc">{item.description}</p>
+                    )}
+                  </div>
+
+                  <div class="bks-card-foot">
+                    <div class="bks-price-wrap">
+                      <span class="bks-price">{priceText}</span>
+                      {priceNum > 0 && item.priceUnit && (
+                        <span class="bks-unit">{item.priceUnit}</span>
+                      )}
+                    </div>
+                    <div class="bks-card-actions">
+                      {cleanWa && (
+                        <a
+                          href={`https://wa.me/${cleanWa}?text=${waText}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="bks-wa-mini"
+                          title={`Ask ${businessName} on WhatsApp about ${item.name}`}
+                          aria-label={`WhatsApp about ${item.name}`}
+                        >
+                          💬
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        class="bks-book-btn"
+                        data-gated={isGated ? '1' : undefined}
+                        data-book-item={!isGated ? item.id : undefined}
+                      >
+                        {itemBtnLabel}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {hasExtraItems && (
+          <div class="bks-toggle-wrap">
+            <button
+              type="button"
+              id="bksShowAllBtn"
+              class="bks-show-all-btn"
+              data-total={availableItems.length}
+              aria-expanded="false"
+            >
+              <span>Show all {availableItems.length} items</span>
+              <svg class="bks-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+        )}
+      </>
     )}
 
     <div class="bks-info-strip">
       {payMethods.length > 0 && (
         <div class="bks-info-block">
-          <strong>Payment Options (No prepayment required to book):</strong>
+          <strong>Payment Options (No prepayment required):</strong>
           <span> {payMethods.join(' · ')}</span>
         </div>
       )}
+
+      {!isGated && copyPayTargets.length > 0 && (
+        <div class="bks-copy-pay-row">
+          {copyPayTargets.map((pt) => (
+            <button type="button" class="bks-copy-pay-btn" data-copy-val={pt.value}>
+              <span>📋 {pt.label}</span>
+              <span class="bks-copy-tag">Copy</span>
+            </button>
+          ))}
+          <span class="bks-trust-note">Verify business name on M-Pesa before sending. 0% Kedirectory fee.</span>
+        </div>
+      )}
+
       {rulesSummary.length > 0 && (
-        <div class="bks-info-block" style="margin-top:0.45rem;">
-          <strong>{businessName} Booking Rules:</strong>
+        <div class="bks-info-block" style="margin-top:0.5rem;">
+          <strong>{businessName} {isOrderMode ? 'Order & Delivery Rules' : 'Booking Rules'}:</strong>
           <ul class="bks-rules-list">
             {rulesSummary.map((r) => (
               <li>{r}</li>
@@ -186,12 +284,20 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
 
 <style>
   .bks-section {
+    position: relative;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    padding: 1.4rem;
+    padding: 1.35rem;
     margin: 0.75rem 0;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    scroll-margin-top: 90px;
+  }
+  .bks-anchor-offset {
+    position: relative;
+    top: -85px;
+    height: 0;
+    visibility: hidden;
   }
   .bks-top {
     display: flex;
@@ -201,18 +307,34 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     gap: 0.75rem;
     margin-bottom: 0.75rem;
   }
+  .bks-badges-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
   .bks-badge {
     display: inline-block;
     background: #ffedd5;
     color: #9a3412;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 700;
     padding: 0.2rem 0.65rem;
     border-radius: 999px;
   }
+  .bks-fresh-pill {
+    display: inline-block;
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.16rem 0.55rem;
+    border-radius: 999px;
+  }
   .bks-title {
-    margin: 0.3rem 0 0 0;
-    font-size: 1.35rem;
+    margin: 0.35rem 0 0 0;
+    font-size: 1.32rem;
     color: #0f172a;
   }
   .bks-main-btn {
@@ -230,7 +352,7 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
   }
   .bks-main-btn:hover { background: #c2410c; }
   .bks-intro {
-    font-size: 0.94rem;
+    font-size: 0.93rem;
     color: #475569;
     margin-bottom: 0.9rem;
     line-height: 1.55;
@@ -258,8 +380,8 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
   }
   .bks-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 0.95rem;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.85rem;
   }
   .bks-card {
     border: 1px solid #e2e8f0;
@@ -268,6 +390,17 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     background: #ffffff;
     display: flex;
     flex-direction: column;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .bks-card.bks-card-extra {
+    display: none;
+  }
+  .bks-grid.is-expanded .bks-card.bks-card-extra {
+    display: flex;
+  }
+  .bks-card.bks-card-highlight {
+    border: 2px solid #ea580c;
+    box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.16);
   }
   .bks-img-box {
     position: relative;
@@ -275,21 +408,32 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
   }
   .bks-main-img {
     width: 100%;
-    height: 165px;
+    height: 155px;
     object-fit: cover;
     display: block;
     border-radius: 0;
   }
+  .bks-photo-count {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.14rem 0.42rem;
+    border-radius: 999px;
+  }
   .bks-mini-strip {
     display: flex;
     gap: 0.35rem;
-    padding: 0.45rem;
+    padding: 0.4rem;
     background: #f8fafc;
     border-top: 1px solid #e2e8f0;
   }
   .bks-mini-thumb {
-    width: 44px;
-    height: 36px;
+    width: 40px;
+    height: 32px;
     padding: 0;
     border: 2px solid transparent;
     border-radius: 6px;
@@ -307,43 +451,44 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     border-radius: 4px;
   }
   .bks-card-body {
-    padding: 0.9rem;
+    padding: 0.8rem;
     flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.65rem;
   }
   .bks-item-cat {
     display: inline-block;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
     text-transform: uppercase;
     color: #1d4ed8;
     background: #eff6ff;
-    padding: 0.12rem 0.5rem;
+    padding: 0.1rem 0.45rem;
     border-radius: 999px;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.25rem;
   }
   .bks-item-name {
     margin: 0;
-    font-size: 1.02rem;
+    font-size: 0.96rem;
     color: #0f172a;
-    line-height: 1.3;
+    line-height: 1.28;
   }
   .bks-item-desc {
-    margin: 0.3rem 0 0 0;
-    font-size: 0.84rem;
+    margin: 0.28rem 0 0 0;
+    font-size: 0.8rem;
     color: #475569;
-    line-height: 1.45;
+    line-height: 1.4;
   }
   .bks-card-foot {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding-top: 0.6rem;
+    align-items: flex-end;
+    gap: 0.4rem;
+    padding-top: 0.55rem;
     border-top: 1px solid #f1f5f9;
+    flex-wrap: wrap;
   }
   .bks-price-wrap {
     display: flex;
@@ -351,27 +496,79 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     line-height: 1.2;
   }
   .bks-price {
-    font-size: 1rem;
+    font-size: 0.96rem;
     font-weight: 800;
     color: #ea580c;
   }
   .bks-unit {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: #64748b;
     font-weight: 600;
+  }
+  .bks-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .bks-wa-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: #dcfce7;
+    color: #166534;
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid #bbf7d0;
+  }
+  .bks-wa-mini:hover {
+    background: #bbf7d0;
+    text-decoration: none;
   }
   .bks-book-btn {
     background: #ea580c;
     color: #ffffff;
     border: none;
-    padding: 0.48rem 0.88rem;
-    border-radius: 8px;
-    font-size: 0.82rem;
+    padding: 0.44rem 0.78rem;
+    border-radius: 7px;
+    font-size: 0.8rem;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
   }
   .bks-book-btn:hover { background: #c2410c; }
+  .bks-toggle-wrap {
+    margin-top: 0.9rem;
+    text-align: center;
+  }
+  .bks-show-all-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    padding: 0.52rem 1.05rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .bks-show-all-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #0066cc;
+  }
+  .bks-chevron {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.2s ease;
+  }
+  .bks-show-all-btn[aria-expanded="true"] .bks-chevron {
+    transform: rotate(180deg);
+  }
   .bks-info-strip {
     margin-top: 1rem;
     padding: 0.85rem 1rem;
@@ -381,26 +578,103 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
     font-size: 0.84rem;
     color: #334155;
   }
+  .bks-copy-pay-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+  }
+  .bks-copy-pay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    padding: 0.3rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .bks-copy-pay-btn:hover {
+    border-color: #0066cc;
+    background: #eff6ff;
+  }
+  .bks-copy-tag {
+    color: #0066cc;
+    font-weight: 700;
+  }
+  .bks-trust-note {
+    font-size: 0.76rem;
+    color: #64748b;
+    width: 100%;
+    margin-top: 0.15rem;
+  }
   .bks-rules-list {
     margin: 0.35rem 0 0 1.15rem;
     padding: 0;
     line-height: 1.5;
     color: #475569;
   }
+  @media (max-width: 540px) {
+    .bks-section {
+      padding: 1rem;
+    }
+    .bks-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .bks-main-img {
+      height: 125px;
+    }
+    .bks-card-body {
+      padding: 0.65rem;
+    }
+    .bks-item-desc {
+      display: none;
+    }
+  }
 </style>
 
 <script is:inline>
   document.addEventListener('DOMContentLoaded', function() {
+    var grid = document.getElementById('bksItemsGrid');
+    var showAllBtn = document.getElementById('bksShowAllBtn');
+    var toggleWrap = showAllBtn ? showAllBtn.parentElement : null;
+
+    // Show all / Show fewer items toggle (100% of items remain in DOM)
+    if (showAllBtn && grid) {
+      var totalCount = showAllBtn.getAttribute('data-total') || '';
+      showAllBtn.addEventListener('click', function() {
+        var expanded = grid.classList.toggle('is-expanded');
+        showAllBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        var labelSpan = showAllBtn.querySelector('span');
+        if (labelSpan) {
+          labelSpan.textContent = expanded ? 'Show fewer items' : ('Show all ' + totalCount + ' items');
+        }
+      });
+    }
+
     // Category pills filtering
     document.querySelectorAll('.bks-cat-pill').forEach(function(pill) {
       pill.addEventListener('click', function() {
         var cat = pill.getAttribute('data-bks-cat');
         document.querySelectorAll('.bks-cat-pill').forEach(function(p) { p.classList.remove('active'); });
         pill.classList.add('active');
-        document.querySelectorAll('#bksItemsGrid .bks-card').forEach(function(card) {
-          var itemCat = card.getAttribute('data-item-cat');
-          card.style.display = (cat === 'all' || itemCat === cat) ? 'flex' : 'none';
-        });
+        if (cat === 'all') {
+          if (toggleWrap) toggleWrap.style.display = 'block';
+          document.querySelectorAll('#bksItemsGrid .bks-card').forEach(function(card) {
+            card.style.display = '';
+          });
+        } else {
+          if (toggleWrap) toggleWrap.style.display = 'none';
+          document.querySelectorAll('#bksItemsGrid .bks-card').forEach(function(card) {
+            var itemCat = card.getAttribute('data-item-cat');
+            card.style.display = (itemCat === cat) ? 'flex' : 'none';
+          });
+        }
       });
     });
 
@@ -423,7 +697,22 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
       });
     });
 
-    // "Book This" buttons pre-select that item in BookingModal
+    // Copy M-Pesa Till/Paybill/Phone buttons
+    document.querySelectorAll('.bks-copy-pay-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var val = btn.getAttribute('data-copy-val') || '';
+        if (!val || !navigator.clipboard) return;
+        navigator.clipboard.writeText(val).then(function() {
+          var tag = btn.querySelector('.bks-copy-tag');
+          if (tag) {
+            tag.textContent = 'Copied!';
+            setTimeout(function() { tag.textContent = 'Copy'; }, 1600);
+          }
+        }).catch(function() {});
+      });
+    });
+
+    // Order / Book This buttons pre-select that item in BookingModal
     document.querySelectorAll('[data-book-item]').forEach(function(btn) {
       btn.addEventListener('click', function() {
         var itemId = btn.getAttribute('data-book-item');
@@ -432,5 +721,26 @@ const shouldRender = availableItems.length > 0 || Boolean(intro && intro.trim())
         }
       });
     });
+
+    // Deep link support: ?item=<id> highlights & opens item seamlessly
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var targetItemId = params.get('item');
+      if (targetItemId && grid) {
+        var targetCard = grid.querySelector('[data-item-id="' + CSS.escape(targetItemId) + '"]');
+        if (targetCard) {
+          grid.classList.add('is-expanded');
+          if (showAllBtn) {
+            showAllBtn.setAttribute('aria-expanded', 'true');
+            var sp = showAllBtn.querySelector('span');
+            if (sp) sp.textContent = 'Show fewer items';
+          }
+          targetCard.classList.add('bks-card-highlight');
+          setTimeout(function() {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 180);
+        }
+      }
+    } catch (e) {}
   });
 </script>

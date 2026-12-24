@@ -1,24 +1,24 @@
 ---
 ---
 
-<!-- Floating 30-Day My Bookings Pill (Bottom-Left, hidden when empty) -->
+<!-- Floating 30-Day My Orders & Bookings Pill (Bottom-Left, hidden when empty) -->
 <button
   type="button"
   id="keMyBookingsPill"
   class="ke-mybk-pill"
   style="display:none;"
-  aria-label="View your saved bookings"
+  aria-label="View your saved orders and bookings"
 >
-  📋 My Bookings <span id="keMyBookingsCount" class="ke-mybk-count">0</span>
+  📋 My Orders &amp; Bookings <span id="keMyBookingsCount" class="ke-mybk-count">0</span>
 </button>
 
-<!-- 30-Day Saved Bookings & Live Follow-Up Modal -->
+<!-- 30-Day Saved Orders & Bookings Modal -->
 <div id="keMyBookingsOverlay" class="ke-mybk-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="keMyBookingsTitle">
   <div class="ke-mybk-modal">
     <div class="ke-mybk-header">
       <div>
-        <h2 id="keMyBookingsTitle" style="margin:0; font-size:1.2rem; color:#0f172a;">📋 My Saved Bookings (30 Days)</h2>
-        <p style="margin:0.15rem 0 0 0; font-size:0.82rem; color:#64748b;">Check live confirmation updates or follow up directly with the business.</p>
+        <h2 id="keMyBookingsTitle" style="margin:0; font-size:1.18rem; color:#0f172a;">📋 My Orders &amp; Bookings (30 Days)</h2>
+        <p style="margin:0.15rem 0 0 0; font-size:0.82rem; color:#64748b;">Check live owner confirmation updates or follow up directly.</p>
       </div>
       <div style="display:flex; gap:0.45rem; align-items:center;">
         <button type="button" id="keMyBkRefreshBtn" class="ke-mybk-refresh" title="Refresh live status">↻ Refresh</button>
@@ -40,10 +40,10 @@
     background: #0f172a;
     color: #ffffff;
     border: 2px solid rgba(255, 255, 255, 0.2);
-    padding: 0.65rem 1rem;
+    padding: 0.62rem 0.95rem;
     border-radius: 999px;
     font-weight: 700;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     cursor: pointer;
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
     display: inline-flex;
@@ -188,8 +188,8 @@
     .ke-mybk-pill {
       bottom: 14px;
       left: 14px;
-      padding: 0.55rem 0.85rem;
-      font-size: 0.82rem;
+      padding: 0.52rem 0.8rem;
+      font-size: 0.8rem;
     }
   }
 </style>
@@ -258,7 +258,7 @@
     function getPrefLabel(pref) {
       if (pref === 'pay_after_confirm') return 'Pay after confirmation';
       if (pref === 'paid_now') return 'Marked Paid via M-Pesa';
-      return 'Pay on arrival / delivery';
+      return 'Pay on delivery / arrival';
     }
 
     function renderBookingsDrawer() {
@@ -267,7 +267,7 @@
       const list = readValidBookings();
 
       if (list.length === 0) {
-        listEl.innerHTML = '<p style="color:#64748b; font-size:0.9rem; text-align:center; padding:1.5rem 0;">No active bookings saved in the last 30 days.</p>';
+        listEl.innerHTML = '<p style="color:#64748b; font-size:0.9rem; text-align:center; padding:1.5rem 0;">No active orders or bookings saved in the last 30 days.</p>';
         return;
       }
 
@@ -285,7 +285,7 @@
         const waDigits = String(b.ownerWhatsapp || b.ownerPhoneDisplay || '').replace(/[^0-9]/g, '');
         const waNormalized = waDigits.startsWith('0') ? '254' + waDigits.slice(1) : waDigits;
         const followUpMsg = encodeURIComponent(
-          'Hello ' + (b.businessName || '') + ', I am following up on my booking Ref ' + (b.bookingRef || '') +
+          'Hello ' + (b.businessName || '') + ', I am following up on my order/booking Ref ' + (b.bookingRef || '') +
           (itemsTxt ? ' (' + itemsTxt + ')' : '') + ' placed on Kedirectory. Please let me know the update. Thank you!'
         );
 
@@ -297,7 +297,7 @@
           if (payCfg.tillNumber) lines.push('Till: <strong>' + esc(payCfg.tillNumber) + '</strong> <button type="button" class="ke-mybk-copy" data-bk-copy="' + esc(payCfg.tillNumber) + '">Copy</button>');
           if (payCfg.paybillNumber) lines.push('Paybill: <strong>' + esc(payCfg.paybillNumber) + '</strong>' + (payCfg.paybillAccount ? ' (Acc: <strong>' + esc(payCfg.paybillAccount) + '</strong>)' : '') + ' <button type="button" class="ke-mybk-copy" data-bk-copy="' + esc(payCfg.paybillNumber) + '">Copy</button>');
           if (payCfg.mpesaPhone) lines.push('M-Pesa: <strong>' + esc(payCfg.mpesaPhone) + '</strong> <button type="button" class="ke-mybk-copy" data-bk-copy="' + esc(payCfg.mpesaPhone) + '">Copy</button>');
-          payHtml = '<div class="ke-mybk-paybox"><strong>💳 Business Payment Details:</strong><br>' + lines.join(' · ') + (payCfg.accountName ? '<br>Name: <strong>' + esc(payCfg.accountName) + '</strong>' : '') + '</div>';
+          payHtml = '<div class="ke-mybk-paybox"><strong>💳 Direct M-Pesa Details:</strong><br>' + lines.join(' · ') + (payCfg.accountName ? '<br>Name: <strong>' + esc(payCfg.accountName) + '</strong>' : '') + '</div>';
         }
 
         return '<div class="ke-mybk-card">' +
@@ -313,9 +313,9 @@
           (b.declineReason ? '<div style="margin-top:0.4rem; font-size:0.82rem; color:#b91c1c; background:#fef2f2; padding:0.4rem 0.6rem; border-radius:6px;"><strong>Reason:</strong> ' + esc(b.declineReason) + '</div>' : '') +
           payHtml +
           '<div class="ke-mybk-actions">' +
-            (phoneClean ? '<a href="tel:' + esc(phoneClean) + '" class="ke-mybk-btn ke-mybk-btn-call">📞 Call Business</a>' : '') +
+            (phoneClean ? '<a href="tel:' + esc(phoneClean) + '" class="ke-mybk-btn ke-mybk-btn-call">📞 Call Shop</a>' : '') +
             (waNormalized ? '<a href="https://wa.me/' + esc(waNormalized) + '?text=' + followUpMsg + '" target="_blank" rel="noopener" class="ke-mybk-btn ke-mybk-btn-wa">💬 WhatsApp Follow Up</a>' : '') +
-            (b.businessUrl ? '<a href="' + esc(b.businessUrl) + '" class="ke-mybk-btn">🔗 View Page</a>' : '') +
+            (b.businessUrl ? '<a href="' + esc(b.businessUrl) + '" class="ke-mybk-btn">🔗 View Shop</a>' : '') +
             '<button type="button" class="ke-mybk-btn" data-bk-remove="' + esc(b.bookingId) + '" style="margin-left:auto; color:#64748b;">Remove</button>' +
           '</div>' +
         '</div>';

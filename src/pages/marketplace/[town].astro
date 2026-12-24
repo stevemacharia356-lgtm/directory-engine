@@ -1,0 +1,85 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import ChatWidget from '../../components/ChatWidget.astro';
+import MarketplaceHub from '../../components/MarketplaceHub.astro';
+import { getMarketplaceData } from '../../lib/firestore';
+import { generateMarketplaceSchema } from '../../lib/schema';
+
+export async function getStaticPaths() {
+  const mktData = await getMarketplaceData();
+  return (mktData.townHubs || []).map((hub) => {
+    const townItems = mktData.items.filter((it) => it.locationSlug === hub.locationSlug);
+    const townShopKeys = new Set(townItems.map((it) => it.shopKey));
+    const townShopsByKey: Record<string, any> = {};
+    townShopKeys.forEach((k) => {
+      if (mktData.shopsByKey[k]) townShopsByKey[k] = mktData.shopsByKey[k];
+    });
+    const townCategories = Array.from(new Set(townItems.map((it) => it.category))).sort((a, b) => a.localeCompare(b));
+
+    return {
+      params: { town: hub.locationSlug },
+      props: {
+        hub,
+        townItems,
+        townShopsByKey,
+        townCategories,
+        townHubs: mktData.townHubs,
+        allTowns: mktData.allTowns
+      }
+    };
+  });
+}
+
+const { hub, townItems, townShopsByKey, townCategories, townHubs, allTowns } = Astro.props;
+const townName = hub.locationDisplay;
+const pageUrl = `https://kedirectory.co.ke/marketplace/${hub.locationSlug}/`;
+const pageTitle = `${townName} Marketplace | Prices, Shops & Direct Booking — Kedirectory`;
+const pageDescription = `Shop ${townItems.length} products and bookable services from ${hub.shopCount} verified local businesses in ${townName}, Kenya. Real KES prices, direct M-Pesa or pay on delivery.`;
+
+const schema = generateMarketplaceSchema({
+  pageUrl,
+  pageTitle,
+  pageDescription,
+  items: townItems,
+  townDisplay: townName
+});
+const safeSchemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalURL={pageUrl}
+  geoPlacename={`${townName}, Kenya`}
+  analytics={{ targetType: 'homepage', slug: `marketplace-${hub.locationSlug}` }}
+>
+  <slot name="head">
+    <script type="application/ld+json" set:html={safeSchemaJson} />
+  </slot>
+
+  <Header
+    activeSection="marketplace"
+    breadcrumbs={[
+      { label: 'Home', url: '/' },
+      { label: 'Marketplace', url: '/marketplace/' },
+      { label: townName }
+    ]}
+  />
+
+  <main>
+    <MarketplaceHub
+      items={townItems}
+      shopsByKey={townShopsByKey}
+      townHubs={townHubs}
+      allTowns={allTowns}
+      categories={townCategories}
+      activeTown={{ locationSlug: hub.locationSlug, locationDisplay: townName }}
+    />
+  </main>
+
+  <ChatWidget mode="marketplace" buyerTown={townName} />
+
+  <Footer />
+</BaseLayout>

@@ -13,6 +13,15 @@ if (!getApps().length) {
 
 const db = getFirestore();
 
+export type CommerceMode = 'order' | 'booking' | 'both';
+
+export interface CommerceLabels {
+  ctaLabel: string;
+  sectionTitle: string;
+  itemNoun: string;
+  actionVerb: string;
+}
+
 export interface Photo { src: string; alt: string; }
 export interface Faq { question: string; answer: string; }
 export interface Blog { title: string; slug: string; excerpt: string; body: string; bodyHtml?: string; lastModified: string; }
@@ -106,11 +115,13 @@ export interface Listing {
   lastEditedAt: string;
   ownerUid?: string | null;
   verified?: boolean;
+  commerceMode?: CommerceMode;
   bookingsEnabled?: boolean;
   bookingItems?: BookingItem[];
   bookingPageIntro?: string;
   bookingPaymentConfig?: BookingPaymentConfig;
   bookingRulesConfig?: BookingRulesConfig;
+  bookingCatalogUpdatedAt?: string;
   actionsLocked?: boolean | null;
   actionsUnlockedUntil?: string;
   trialEndsAt?: string;
@@ -134,6 +145,8 @@ export interface DirectoryData {
   globalFaqs: Faq[];
   nicheFieldDefs?: NicheFieldDef[];
   nicheLayout?: NicheLayout;
+  commerceMode?: CommerceMode;
+  commerceLabels?: CommerceLabels;
   bookingFormFields?: BookingFormField[];
   bookingCatalogTitle?: string;
 }
@@ -180,11 +193,14 @@ export interface BusinessData {
   lastEditedAt: string;
   ownerUid?: string | null;
   verified?: boolean;
+  commerceMode?: CommerceMode;
+  commerceLabels?: CommerceLabels;
   bookingsEnabled?: boolean;
   bookingItems?: BookingItem[];
   bookingPageIntro?: string;
   bookingPaymentConfig?: BookingPaymentConfig;
   bookingRulesConfig?: BookingRulesConfig;
+  bookingCatalogUpdatedAt?: string;
   actionsLocked?: boolean | null;
   actionsUnlockedUntil?: string;
   trialEndsAt?: string;
@@ -248,12 +264,160 @@ export interface NicheLocationPageItem {
   listing: Listing;
 }
 
+export interface MarketplaceShopMeta {
+  shopKey: string;
+  targetType: 'listing' | 'business';
+  directoryId: string;
+  listingId: string;
+  businessId: string;
+  name: string;
+  slug: string;
+  url: string;
+  shopUrl: string;
+  nicheSlug: string;
+  nicheDisplay: string;
+  locationDisplay: string;
+  locationSlug: string;
+  commerceMode: CommerceMode;
+  ctaLabel: string;
+  phone: string;
+  phoneDisplay: string;
+  whatsapp: string;
+  hours: string;
+  thumbnail: string;
+  verified: boolean;
+  bookingPageIntro: string;
+  bookingPaymentConfig: BookingPaymentConfig;
+  bookingRulesConfig: BookingRulesConfig;
+  bookingFormFields: BookingFormField[];
+  bookingCatalogUpdatedAt: string;
+  items: BookingItem[];
+}
+
+export interface MarketplaceProductItem {
+  id: string;
+  shopKey: string;
+  name: string;
+  category: string;
+  priceKES: number;
+  priceUnit: string;
+  description: string;
+  photos: Photo[];
+  primaryPhoto: string;
+  photoCount: number;
+  hasOwnPhoto: boolean;
+  shopName: string;
+  shopUrl: string;
+  commerceMode: CommerceMode;
+  ctaLabel: string;
+  locationDisplay: string;
+  locationSlug: string;
+  nicheDisplay: string;
+  nicheSlug: string;
+  verified: boolean;
+  payOnArrival: boolean;
+  directMpesa: boolean;
+  serviceMode: string;
+  updatedAt: string;
+}
+
+export interface MarketplaceTownSummary {
+  locationSlug: string;
+  locationDisplay: string;
+  itemCount: number;
+  shopCount: number;
+  url: string;
+}
+
+export interface MarketplaceData {
+  items: MarketplaceProductItem[];
+  shops: MarketplaceShopMeta[];
+  shopsByKey: Record<string, MarketplaceShopMeta>;
+  townHubs: MarketplaceTownSummary[];
+  allTowns: MarketplaceTownSummary[];
+  categories: string[];
+}
+
 const DEFAULT_BOOKING_FIELDS: BookingFormField[] = [
   { fieldName: 'date', label: 'Preferred Date', inputType: 'date', required: true, options: [], min: null, max: null },
   { fieldName: 'time', label: 'Preferred Time', inputType: 'time', required: false, options: [], min: null, max: null }
 ];
 
+const DEFAULT_ORDER_FIELDS: BookingFormField[] = [
+  { fieldName: 'fulfillmentMethod', label: 'Pickup or Delivery', inputType: 'dropdown', required: true, options: ['Deliver to my location', 'Pickup at shop'], min: null, max: null },
+  { fieldName: 'deliveryArea', label: 'Delivery Area / Estate (if delivery)', inputType: 'text', required: false, options: [], min: null, max: null }
+];
+
+const DEFAULT_HYBRID_FIELDS: BookingFormField[] = [
+  { fieldName: 'serviceOption', label: 'Order / Booking Type', inputType: 'dropdown', required: true, options: ['Delivery', 'Pickup / Takeaway', 'Visit / On-site Service'], min: null, max: null },
+  { fieldName: 'deliveryOrDetails', label: 'Delivery Area or Request Details', inputType: 'text', required: false, options: [], min: null, max: null }
+];
+
 const DEFAULT_CATALOG_TITLE = 'Prices, Menu & Booking';
+
+export function inferCommerceMode(explicitMode?: string, nicheSlug?: string, nicheDisplay?: string): CommerceMode {
+  const raw = String(explicitMode || '').toLowerCase().trim();
+  if (raw === 'order' || raw === 'booking' || raw === 'both') return raw;
+  const text = `${String(nicheSlug || '').replace(/-/g, ' ')} ${String(nicheDisplay || '')}`.toLowerCase();
+  if (/\b(restaurant|restaurants|eatery|mgahawa|cafe|bakery|bakeries|cake|catering|choma|grill|kibanda|food|signage|signboard|printing|branding|tailor|tailoring|carpentry|welding|fabrication|florist|decor|events|laundry|dry clean|butchery)\b/i.test(text)) {
+    return 'both';
+  }
+  if (/\b(hardware|supermarket|minimart|mart|grocery|groceries|boutique|clothing|fashion|shoes|electronics|phone|computer|laptop|appliance|pharmacy|chemist|agrovet|furniture|cosmetics|bookshop|stationery|spare|parts|tyres|liquor|shop|store|duka|wholesale|retail|supply|supplies|solar|timber|paint)\b/i.test(text)) {
+    return 'order';
+  }
+  return 'booking';
+}
+
+export function getCommerceLabels(mode: CommerceMode): CommerceLabels {
+  if (mode === 'order') {
+    return {
+      ctaLabel: 'Order Now',
+      sectionTitle: 'Shop Products & Prices',
+      itemNoun: 'Product',
+      actionVerb: 'Order'
+    };
+  }
+  if (mode === 'both') {
+    return {
+      ctaLabel: 'Order / Book Now',
+      sectionTitle: 'Catalog, Menu & Booking',
+      itemNoun: 'Item / Service',
+      actionVerb: 'Order or Book'
+    };
+  }
+  return {
+    ctaLabel: 'Book Now',
+    sectionTitle: 'Services, Packages & Booking',
+    itemNoun: 'Service',
+    actionVerb: 'Book'
+  };
+}
+
+export function getDefaultFormFieldsForMode(mode: CommerceMode): BookingFormField[] {
+  if (mode === 'order') return DEFAULT_ORDER_FIELDS;
+  if (mode === 'both') return DEFAULT_HYBRID_FIELDS;
+  return DEFAULT_BOOKING_FIELDS;
+}
+
+export function isEntityGated(entity: any): boolean {
+  if (!entity || entity.verified !== true) return false;
+  const nowMs = Date.now();
+  const rawLock = entity.actionsLocked;
+
+  if (rawLock === true) return true;
+  if (rawLock === false) {
+    if (entity.actionsUnlockedUntil) {
+      const unlockMs = new Date(entity.actionsUnlockedUntil).getTime();
+      if (Number.isFinite(unlockMs) && nowMs > unlockMs) return true;
+    }
+    return false;
+  }
+  if (entity.trialEndsAt) {
+    const trialEndMs = new Date(entity.trialEndsAt).getTime();
+    if (Number.isFinite(trialEndMs) && nowMs > trialEndMs) return true;
+  }
+  return false;
+}
 
 const ALLOWED_HTML_TAGS = new Set([
   'p', 'br', 'hr',
@@ -370,25 +534,74 @@ function validateListing(listing: any, directorySlug: string): Listing | null {
 // Build-time caches so SSG builds don't repeatedly fetch the same collections
 let cachedDirectoriesSummary: CrossLinkDirectoryItem[] | null = null;
 let cachedPublishedBusinesses: PublishedBusinessRecord[] | null = null;
+let cachedNicheFieldsMap: Record<string, any> | null = null;
+let cachedPublishedDirectoriesFull: DirectoryData[] | null = null;
+let cachedMarketplaceData: MarketplaceData | null = null;
+
+async function getAllNicheFieldsMap(): Promise<Record<string, any>> {
+  if (cachedNicheFieldsMap) return cachedNicheFieldsMap;
+  try {
+    const snap = await db.collection('nicheFields').get();
+    const map: Record<string, any> = {};
+    snap.forEach(doc => {
+      map[doc.id.toLowerCase().trim()] = doc.data();
+    });
+    cachedNicheFieldsMap = map;
+    return map;
+  } catch (err) {
+    console.warn('Failed to load all nicheFields:', err);
+    return {};
+  }
+}
+
+async function getAllPublishedDirectoriesFull(): Promise<DirectoryData[]> {
+  if (cachedPublishedDirectoriesFull) return cachedPublishedDirectoriesFull;
+  try {
+    const snap = await db.collection('directories')
+      .where('status', '==', 'published')
+      .get();
+    const list: DirectoryData[] = [];
+    snap.forEach(doc => {
+      const d = doc.data() as DirectoryData;
+      if (d && d.directory && d.nicheSlug) {
+        list.push({ ...d, directory: d.directory || doc.id });
+      }
+    });
+    cachedPublishedDirectoriesFull = list;
+    return list;
+  } catch (err) {
+    console.warn('Failed to load full published directories:', err);
+    return [];
+  }
+}
 
 export async function getNicheFieldDefs(nicheSlug: string): Promise<{
   fields: NicheFieldDef[],
   layout?: NicheLayout,
+  commerceMode: CommerceMode,
+  commerceLabels: CommerceLabels,
   bookingFormFields?: BookingFormField[],
   bookingCatalogTitle?: string
 } | null> {
   try {
-    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
-    if (!doc.exists) return null;
-    const data = doc.data();
+    const cleanSlug = nicheSlug.toLowerCase().trim();
+    const allMap = await getAllNicheFieldsMap();
+    const data = allMap[cleanSlug] || (await db.collection('nicheFields').doc(cleanSlug).get()).data();
     if (!data) return null;
+    const mode = inferCommerceMode(data.commerceMode, cleanSlug, data.nicheName || cleanSlug);
+    const labels = data.commerceLabels && typeof data.commerceLabels === 'object'
+      ? { ...getCommerceLabels(mode), ...data.commerceLabels }
+      : getCommerceLabels(mode);
+
     return {
       fields: (data.fields || []) as NicheFieldDef[],
       layout: data.layout as NicheLayout | undefined,
+      commerceMode: mode,
+      commerceLabels: labels,
       bookingFormFields: Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0
         ? (data.bookingFormFields as BookingFormField[])
-        : undefined,
-      bookingCatalogTitle: data.bookingCatalogTemplate?.sectionTitle || DEFAULT_CATALOG_TITLE
+        : getDefaultFormFieldsForMode(mode),
+      bookingCatalogTitle: data.bookingCatalogTemplate?.sectionTitle || labels.sectionTitle || DEFAULT_CATALOG_TITLE
     };
   } catch (error) {
     console.error(`Failed to fetch niche fields for ${nicheSlug}:`, error);
@@ -399,12 +612,15 @@ export async function getNicheFieldDefs(nicheSlug: string): Promise<{
 export async function getBookingFormFields(nicheSlug?: string): Promise<BookingFormField[]> {
   if (!nicheSlug) return DEFAULT_BOOKING_FIELDS;
   try {
-    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
-    if (doc.exists) {
-      const data = doc.data();
-      if (data && Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0) {
+    const cleanSlug = nicheSlug.toLowerCase().trim();
+    const allMap = await getAllNicheFieldsMap();
+    const data = allMap[cleanSlug] || (await db.collection('nicheFields').doc(cleanSlug).get()).data();
+    if (data) {
+      if (Array.isArray(data.bookingFormFields) && data.bookingFormFields.length > 0) {
         return data.bookingFormFields as BookingFormField[];
       }
+      const mode = inferCommerceMode(data.commerceMode, cleanSlug, data.nicheName || cleanSlug);
+      return getDefaultFormFieldsForMode(mode);
     }
   } catch (error) {
     console.warn(`Failed to fetch bookingFormFields for ${nicheSlug}:`, error);
@@ -415,12 +631,14 @@ export async function getBookingFormFields(nicheSlug?: string): Promise<BookingF
 export async function getBookingCatalogTitle(nicheSlug?: string): Promise<string> {
   if (!nicheSlug) return DEFAULT_CATALOG_TITLE;
   try {
-    const doc = await db.collection('nicheFields').doc(nicheSlug.toLowerCase().trim()).get();
-    if (doc.exists) {
-      const data = doc.data();
-      if (data?.bookingCatalogTemplate?.sectionTitle) {
-        return String(data.bookingCatalogTemplate.sectionTitle);
-      }
+    const cleanSlug = nicheSlug.toLowerCase().trim();
+    const allMap = await getAllNicheFieldsMap();
+    const data = allMap[cleanSlug] || (await db.collection('nicheFields').doc(cleanSlug).get()).data();
+    if (data?.bookingCatalogTemplate?.sectionTitle) {
+      return String(data.bookingCatalogTemplate.sectionTitle);
+    }
+    if (data?.commerceLabels?.sectionTitle) {
+      return String(data.commerceLabels.sectionTitle);
     }
   } catch (error) {
     console.warn(`Failed to fetch bookingCatalogTitle for ${nicheSlug}:`, error);
@@ -462,15 +680,20 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
     }
 
     const result = await getNicheFieldDefs(data.nicheSlug);
+    const fallbackMode = inferCommerceMode(undefined, data.nicheSlug, data.nicheDisplay);
     if (result) {
       data.nicheFieldDefs = result.fields;
       data.nicheLayout = result.layout;
-      data.bookingFormFields = result.bookingFormFields || DEFAULT_BOOKING_FIELDS;
-      data.bookingCatalogTitle = result.bookingCatalogTitle || DEFAULT_CATALOG_TITLE;
+      data.commerceMode = result.commerceMode;
+      data.commerceLabels = result.commerceLabels;
+      data.bookingFormFields = result.bookingFormFields || getDefaultFormFieldsForMode(result.commerceMode);
+      data.bookingCatalogTitle = result.bookingCatalogTitle || result.commerceLabels.sectionTitle || DEFAULT_CATALOG_TITLE;
     } else {
       console.warn(`No nicheFields/${data.nicheSlug} document — ${directory} will use defaultLayout.`);
-      data.bookingFormFields = DEFAULT_BOOKING_FIELDS;
-      data.bookingCatalogTitle = DEFAULT_CATALOG_TITLE;
+      data.commerceMode = fallbackMode;
+      data.commerceLabels = getCommerceLabels(fallbackMode);
+      data.bookingFormFields = getDefaultFormFieldsForMode(fallbackMode);
+      data.bookingCatalogTitle = data.commerceLabels.sectionTitle || DEFAULT_CATALOG_TITLE;
     }
 
     return data;
@@ -612,9 +835,18 @@ export async function getBusinessData(business: string): Promise<BusinessData | 
       data.blog.bodyHtml = sanitizeHtml(rawHtml);
     }
 
+    const nicheDef = data.nicheSlug ? await getNicheFieldDefs(data.nicheSlug) : null;
+    const mode = inferCommerceMode(
+      data.commerceMode || nicheDef?.commerceMode,
+      data.nicheSlug,
+      data.nicheDisplay || data.category
+    );
+    data.commerceMode = mode;
+    data.commerceLabels = getCommerceLabels(mode);
+
     if (data.bookingsEnabled) {
-      data.bookingFormFields = await getBookingFormFields(data.nicheSlug);
-      data.bookingCatalogTitle = await getBookingCatalogTitle(data.nicheSlug);
+      data.bookingFormFields = nicheDef?.bookingFormFields || getDefaultFormFieldsForMode(mode);
+      data.bookingCatalogTitle = nicheDef?.bookingCatalogTitle || data.commerceLabels.sectionTitle || DEFAULT_CATALOG_TITLE;
     }
 
     return data;
@@ -637,6 +869,12 @@ export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> 
   for (const item of standaloneList) {
     const b = item.data;
     const nicheDef = item.nicheSlug ? await getNicheFieldDefs(item.nicheSlug) : null;
+    const mode = inferCommerceMode(
+      b.commerceMode || nicheDef?.commerceMode,
+      item.nicheSlug,
+      item.nicheDisplay
+    );
+    const labels = getCommerceLabels(mode);
 
     const thumb = b.thumbnail || b.heroImage || '';
     const thumbAlt = b.thumbnailAlt || b.heroImageAlt || b.name;
@@ -668,11 +906,13 @@ export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> 
       lastEditedAt: b.lastEditedAt || new Date().toISOString(),
       ownerUid: b.ownerUid || null,
       verified: b.verified === true,
+      commerceMode: mode,
       bookingsEnabled: b.bookingsEnabled === true,
       bookingItems: Array.isArray(b.bookingItems) ? b.bookingItems : [],
       bookingPageIntro: b.bookingPageIntro || '',
       bookingPaymentConfig: b.bookingPaymentConfig || {},
       bookingRulesConfig: b.bookingRulesConfig || {},
+      bookingCatalogUpdatedAt: b.bookingCatalogUpdatedAt || b.lastEditedAt || '',
       actionsLocked: b.actionsLocked,
       actionsUnlockedUntil: b.actionsUnlockedUntil,
       trialEndsAt: b.trialEndsAt
@@ -695,8 +935,10 @@ export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> 
       globalFaqs: [],
       nicheFieldDefs: nicheDef?.fields,
       nicheLayout: nicheDef?.layout,
-      bookingFormFields: nicheDef?.bookingFormFields || DEFAULT_BOOKING_FIELDS,
-      bookingCatalogTitle: nicheDef?.bookingCatalogTitle || DEFAULT_CATALOG_TITLE
+      commerceMode: mode,
+      commerceLabels: labels,
+      bookingFormFields: nicheDef?.bookingFormFields || getDefaultFormFieldsForMode(mode),
+      bookingCatalogTitle: nicheDef?.bookingCatalogTitle || labels.sectionTitle || DEFAULT_CATALOG_TITLE
     };
 
     pages.push({
@@ -710,6 +952,229 @@ export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> 
   }
 
   return pages;
+}
+
+export async function getMarketplaceData(): Promise<MarketplaceData> {
+  if (cachedMarketplaceData) return cachedMarketplaceData;
+
+  const [dirs, allBiz, nicheMap] = await Promise.all([
+    getAllPublishedDirectoriesFull(),
+    getAllPublishedBusinesses(),
+    getAllNicheFieldsMap()
+  ]);
+
+  const items: MarketplaceProductItem[] = [];
+  const shops: MarketplaceShopMeta[] = [];
+  const shopsByKey: Record<string, MarketplaceShopMeta> = {};
+  const categorySet = new Set<string>();
+  const townStats = new Map<string, { locationSlug: string; locationDisplay: string; itemCount: number; shopKeys: Set<string> }>();
+
+  const ingestEntity = (params: {
+    shopKey: string;
+    targetType: 'listing' | 'business';
+    directoryId: string;
+    listingId: string;
+    businessId: string;
+    name: string;
+    slug: string;
+    url: string;
+    nicheSlug: string;
+    nicheDisplay: string;
+    locationDisplay: string;
+    locationSlug: string;
+    entity: any;
+  }) => {
+    const e = params.entity;
+    if (!e || e.verified !== true || e.bookingsEnabled !== true) return;
+    if (params.targetType === 'business' && !e.ownerUid) return;
+    if (isEntityGated(e)) return;
+
+    const rawItems = Array.isArray(e.bookingItems) ? e.bookingItems : [];
+    const activeItems: BookingItem[] = rawItems.filter((it: any) => it && it.available !== false && String(it.name || '').trim());
+    if (activeItems.length === 0) return;
+
+    const nicheDoc = nicheMap[params.nicheSlug] || null;
+    const mode = inferCommerceMode(e.commerceMode || nicheDoc?.commerceMode, params.nicheSlug, params.nicheDisplay);
+    const labels = getCommerceLabels(mode);
+    const formFields: BookingFormField[] = Array.isArray(nicheDoc?.bookingFormFields) && nicheDoc.bookingFormFields.length > 0
+      ? nicheDoc.bookingFormFields
+      : getDefaultFormFieldsForMode(mode);
+
+    const paymentCfg: BookingPaymentConfig = e.bookingPaymentConfig && typeof e.bookingPaymentConfig === 'object' ? e.bookingPaymentConfig : {};
+    const rulesCfg: BookingRulesConfig = e.bookingRulesConfig && typeof e.bookingRulesConfig === 'object' ? e.bookingRulesConfig : {};
+    const hoursStr = typeof e.hours === 'string' ? e.hours : (typeof e.openingHours === 'string' ? e.openingHours : '');
+    const thumb = String(e.thumbnail || e.heroImage || '').trim();
+    const updatedAt = String(e.bookingCatalogUpdatedAt || e.lastEditedAt || '').trim();
+
+    const shopMeta: MarketplaceShopMeta = {
+      shopKey: params.shopKey,
+      targetType: params.targetType,
+      directoryId: params.directoryId,
+      listingId: params.listingId,
+      businessId: params.businessId,
+      name: params.name,
+      slug: params.slug,
+      url: params.url,
+      shopUrl: `${params.url}#shop`,
+      nicheSlug: params.nicheSlug,
+      nicheDisplay: params.nicheDisplay,
+      locationDisplay: params.locationDisplay,
+      locationSlug: params.locationSlug,
+      commerceMode: mode,
+      ctaLabel: labels.ctaLabel,
+      phone: String(e.phone || '').trim(),
+      phoneDisplay: String(e.phoneDisplay || e.phone || '').trim(),
+      whatsapp: String(e.whatsapp || e.phone || '').trim(),
+      hours: hoursStr,
+      thumbnail: thumb,
+      verified: true,
+      bookingPageIntro: String(e.bookingPageIntro || '').trim(),
+      bookingPaymentConfig: paymentCfg,
+      bookingRulesConfig: rulesCfg,
+      bookingFormFields: formFields,
+      bookingCatalogUpdatedAt: updatedAt,
+      items: activeItems
+    };
+
+    shops.push(shopMeta);
+    shopsByKey[params.shopKey] = shopMeta;
+
+    const payOnArrival = paymentCfg.acceptsPayOnArrival !== false;
+    const directMpesa = Boolean(paymentCfg.tillNumber || paymentCfg.paybillNumber || paymentCfg.mpesaPhone);
+    const serviceMode = String(rulesCfg.serviceMode || '').trim();
+
+    for (const it of activeItems) {
+      const photos: Photo[] = Array.isArray(it.photos)
+        ? it.photos.filter(p => p && p.src).slice(0, 3)
+        : [];
+      const hasOwnPhoto = photos.length > 0;
+      const primaryPhoto = hasOwnPhoto ? photos[0].src : thumb;
+      const cat = String(it.category || params.nicheDisplay || 'General').trim();
+      if (cat) categorySet.add(cat);
+
+      items.push({
+        id: String(it.id),
+        shopKey: params.shopKey,
+        name: String(it.name).trim(),
+        category: cat,
+        priceKES: Number(it.priceKES) || 0,
+        priceUnit: String(it.priceUnit || '').trim(),
+        description: String(it.description || '').trim(),
+        photos,
+        primaryPhoto,
+        photoCount: photos.length,
+        hasOwnPhoto,
+        shopName: params.name,
+        shopUrl: params.url,
+        commerceMode: mode,
+        ctaLabel: labels.ctaLabel,
+        locationDisplay: params.locationDisplay,
+        locationSlug: params.locationSlug,
+        nicheDisplay: params.nicheDisplay,
+        nicheSlug: params.nicheSlug,
+        verified: true,
+        payOnArrival,
+        directMpesa,
+        serviceMode,
+        updatedAt
+      });
+
+      if (params.locationSlug) {
+        if (!townStats.has(params.locationSlug)) {
+          townStats.set(params.locationSlug, {
+            locationSlug: params.locationSlug,
+            locationDisplay: params.locationDisplay,
+            itemCount: 0,
+            shopKeys: new Set()
+          });
+        }
+        const st = townStats.get(params.locationSlug)!;
+        st.itemCount += 1;
+        st.shopKeys.add(params.shopKey);
+      }
+    }
+  };
+
+  for (const d of dirs) {
+    const dirSlug = d.directory;
+    const nicheSlug = String(d.nicheSlug || '').toLowerCase().trim();
+    const nicheDisplay = String(d.nicheDisplay || nicheSlug).trim();
+    const locationDisplay = String(d.locationDisplay || d.location || 'Kenya').trim();
+    const locationSlug = slugifyStr(locationDisplay);
+    const listings = Array.isArray(d.listings) ? d.listings : [];
+
+    for (const l of listings) {
+      if (!l || !l.name || !l.slug) continue;
+      const listingId = String(l.id || l.slug);
+      ingestEntity({
+        shopKey: `dir__${dirSlug}__${listingId}`,
+        targetType: 'listing',
+        directoryId: dirSlug,
+        listingId,
+        businessId: '',
+        name: l.name,
+        slug: l.slug,
+        url: `/${dirSlug}/${l.slug}/`,
+        nicheSlug,
+        nicheDisplay,
+        locationDisplay,
+        locationSlug,
+        entity: l
+      });
+    }
+  }
+
+  for (const b of allBiz) {
+    ingestEntity({
+      shopKey: `biz__${b.docId}`,
+      targetType: 'business',
+      directoryId: '',
+      listingId: '',
+      businessId: b.docId,
+      name: b.data.name,
+      slug: b.slug,
+      url: b.url,
+      nicheSlug: b.nicheSlug,
+      nicheDisplay: b.nicheDisplay,
+      locationDisplay: b.locationDisplay,
+      locationSlug: b.locationSlug,
+      entity: b.data
+    });
+  }
+
+  // Sort items: real product photos first, then cover photos, then newest updated, then alphabetical
+  items.sort((a, b) => {
+    if (a.hasOwnPhoto !== b.hasOwnPhoto) return a.hasOwnPhoto ? -1 : 1;
+    if (Boolean(a.primaryPhoto) !== Boolean(b.primaryPhoto)) return a.primaryPhoto ? -1 : 1;
+    const tA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+    const tB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+    if (tB !== tA) return tB - tA;
+    return a.name.localeCompare(b.name);
+  });
+
+  const allTowns: MarketplaceTownSummary[] = Array.from(townStats.values())
+    .map(t => ({
+      locationSlug: t.locationSlug,
+      locationDisplay: t.locationDisplay,
+      itemCount: t.itemCount,
+      shopCount: t.shopKeys.size,
+      url: `/marketplace/${t.locationSlug}/`
+    }))
+    .sort((a, b) => b.itemCount - a.itemCount || a.locationDisplay.localeCompare(b.locationDisplay));
+
+  const townHubs = allTowns.filter(t => t.itemCount >= 4);
+  const categories = Array.from(categorySet).sort((a, b) => a.localeCompare(b));
+
+  cachedMarketplaceData = {
+    items,
+    shops,
+    shopsByKey,
+    townHubs,
+    allTowns,
+    categories
+  };
+
+  return cachedMarketplaceData;
 }
 
 export async function getCrossLinks(params: {
@@ -803,6 +1268,6 @@ export async function getRelatedDirectories(directorySlug: string, options: { li
     return { sameNiche, sameLocation };
   } catch (error) {
     console.error(`Failed to get related directories for ${directorySlug}:`, error);
-    return { sameNiche, sameLocation: [] };
+    return { sameNiche: [], sameLocation: [] };
   }
 }

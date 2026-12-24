@@ -1,0 +1,1141 @@
+---
+import type {
+  MarketplaceProductItem,
+  MarketplaceShopMeta,
+  MarketplaceTownSummary
+} from '../lib/firestore';
+
+export interface Props {
+  items: MarketplaceProductItem[];
+  shopsByKey: Record<string, MarketplaceShopMeta>;
+  townHubs: MarketplaceTownSummary[];
+  allTowns: MarketplaceTownSummary[];
+  categories: string[];
+  activeTown?: { locationSlug: string; locationDisplay: string } | null;
+}
+
+const {
+  items = [],
+  shopsByKey = {},
+  townHubs = [],
+  allTowns = [],
+  categories = [],
+  activeTown = null
+} = Astro.props;
+
+const isTownPage = Boolean(activeTown && activeTown.locationDisplay);
+const heroHeading = isTownPage
+  ? `Buy & Book in ${activeTown!.locationDisplay}`
+  : 'Kenya Local Marketplace';
+const heroSub = isTownPage
+  ? `Real prices in KES from verified local shops & service providers in ${activeTown!.locationDisplay}. Order or book directly with 0% commission.`
+  : 'Browse real KES prices, product photos, and verified Kenyan shops. Pay directly via M-Pesa or on delivery — 0% middleman fees.';
+
+const INITIAL_GRID_LIMIT = 24;
+---
+
+<section class="mkt-hero">
+  <span class="mkt-hero-pill">
+    <span class="mkt-dot"></span>
+    <span>0% Commission · Direct M-Pesa or Pay on Delivery</span>
+  </span>
+  <h1 class="mkt-hero-title">{heroHeading}</h1>
+  <p class="mkt-hero-sub">{heroSub}</p>
+
+  <!-- Shopkeeper AI Search Bar -->
+  <div class="mkt-ai-bar">
+    <input
+      type="text"
+      id="mktAiInput"
+      placeholder={isTownPage
+        ? `Ask Shop AI: e.g. 'cheapest items in ${activeTown!.locationDisplay}'`
+        : "Ask Shop AI: e.g. 'cement in Mpeketoni under 900' or 'hotel near me'"}
+      class="mkt-ai-input"
+    />
+    <button type="button" id="mktAiBtn" class="mkt-ai-btn">
+      <span>Ask Shop AI</span>
+    </button>
+  </div>
+
+  <div class="mkt-ai-chips">
+    <span class="mkt-chips-label">Try asking:</span>
+    <button type="button" class="mkt-chip" data-mkt-prompt={isTownPage ? `Cheapest items in ${activeTown!.locationDisplay}` : 'Find cheapest items in my town'}>
+      {isTownPage ? `Cheapest in ${activeTown!.locationDisplay}` : 'Cheapest in my town'}
+    </button>
+    <button type="button" class="mkt-chip" data-mkt-prompt="Which shops accept pay on delivery?">
+      Pay on delivery
+    </button>
+    <button type="button" class="mkt-chip" data-mkt-prompt={isTownPage ? `Shops that deliver in ${activeTown!.locationDisplay}` : 'Shops that deliver'}>
+      Shops that deliver
+    </button>
+  </div>
+</section>
+
+{/* Crawlable Town Marketplace Hub Pills */}
+{!isTownPage && townHubs.length > 0 && (
+  <section class="mkt-towns-strip" aria-label="Town Marketplace Pages">
+    <div class="mkt-towns-head">
+      <strong>📍 Town Marketplaces</strong>
+      <span class="mkt-towns-note">Dedicated local shops &amp; prices by town</span>
+    </div>
+    <div class="mkt-town-links">
+      {townHubs.map((t) => (
+        <a href={t.url} class="mkt-town-pill">
+          <span>{t.locationDisplay}</span>
+          <span class="mkt-town-count">{t.itemCount}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{isTownPage && (
+  <div class="mkt-back-all">
+    <a href="/marketplace/" class="mkt-back-link">← View All Kenya Marketplace Items</a>
+    {townHubs.length > 1 && (
+      <div class="mkt-other-towns">
+        <span>Other towns:</span>
+        {townHubs
+          .filter((t) => t.locationSlug !== activeTown!.locationSlug)
+          .slice(0, 6)
+          .map((t) => (
+            <a href={t.url} class="mkt-mini-town-link">{t.locationDisplay}</a>
+          ))}
+      </div>
+    )}
+  </div>
+)}
+
+<!-- FILTER TOOLBAR -->
+<section class="mkt-filters-box" aria-label="Filter marketplace items">
+  <div class="mkt-filter-row">
+    <input
+      type="search"
+      id="mktSearchInput"
+      class="mkt-filter-input"
+      placeholder="Search product, service, or shop..."
+      aria-label="Search marketplace products and services"
+    />
+    {!isTownPage && (
+      <select id="mktTownSelect" class="mkt-filter-select" aria-label="Filter by town">
+        <option value="">All Towns ({items.length})</option>
+        {allTowns.map((t) => (
+          <option value={t.locationSlug}>{t.locationDisplay} ({t.itemCount})</option>
+        ))}
+      </select>
+    )}
+    <select id="mktCategorySelect" class="mkt-filter-select" aria-label="Filter by category">
+      <option value="">All Categories</option>
+      {categories.map((cat) => (
+        <option value={cat}>{cat}</option>
+      ))}
+    </select>
+  </div>
+
+  <div class="mkt-mode-row">
+    <div class="mkt-mode-pills" role="group" aria-label="Type filter">
+      <button type="button" class="mkt-mode-pill active" data-mkt-mode="all">All ({items.length})</button>
+      <button type="button" class="mkt-mode-pill" data-mkt-mode="order">🛒 Buy Products</button>
+      <button type="button" class="mkt-mode-pill" data-mkt-mode="booking">📅 Book Services</button>
+    </div>
+    <span id="mktResultCount" class="mkt-result-count">Showing {Math.min(items.length, INITIAL_GRID_LIMIT)} of {items.length}</span>
+  </div>
+</section>
+
+<!-- STAGE 1: VISUAL 2-COLUMN MOBILE PRODUCT GRID (4 CLEAN DATA POINTS PER CARD) -->
+<section aria-label="Marketplace items">
+  {items.length === 0 ? (
+    <div class="mkt-empty">
+      <p style="font-size:1.05rem; font-weight:700; color:#0f172a; margin:0 0 0.4rem;">Marketplace items are being added right now</p>
+      <p style="font-size:0.9rem; color:#64748b; margin:0 0 1rem;">
+        Businesses across Kenya are uploading their KES prices and photos. Browse verified businesses or add your shop catalog free.
+      </p>
+      <div style="display:flex; gap:0.65rem; justify-content:center; flex-wrap:wrap;">
+        <a href="/" class="mkt-empty-btn-primary">Browse Businesses</a>
+        <a href="https://owners.kedirectory.co.ke" target="_blank" rel="noopener noreferrer" class="mkt-empty-btn-sec">Add Your Shop Catalog ↗</a>
+      </div>
+    </div>
+  ) : (
+    <>
+      <div id="mktGrid" class="mkt-grid">
+        {items.map((item, idx) => {
+          const priceLabel = item.priceKES > 0
+            ? `KES ${item.priceKES.toLocaleString('en-KE')}`
+            : 'Ask for quote';
+          const isExtra = idx >= INITIAL_GRID_LIMIT;
+          const searchBlob = `${item.name} ${item.category} ${item.shopName} ${item.locationDisplay} ${item.nicheDisplay} ${item.description}`.toLowerCase();
+
+          return (
+            <article
+              class={`mkt-card ${isExtra ? 'mkt-card-extra' : ''}`}
+              data-item-id={item.id}
+              data-shop-key={item.shopKey}
+              data-town={item.locationSlug}
+              data-cat={item.category}
+              data-mode={item.commerceMode}
+              data-search={searchBlob}
+            >
+              <a
+                href={`${item.shopUrl}?item=${encodeURIComponent(item.id)}#shop`}
+                class="mkt-card-link"
+                data-open-drawer-item={item.id}
+                data-open-drawer-shop={item.shopKey}
+              >
+                <div class="mkt-card-img-wrap">
+                  {item.primaryPhoto ? (
+                    <img
+                      src={item.primaryPhoto}
+                      alt={`${item.name} — ${item.locationDisplay}`}
+                      class="mkt-card-img"
+                      loading={idx < 6 ? 'eager' : 'lazy'}
+                      width="320"
+                      height="240"
+                    />
+                  ) : (
+                    <div class="mkt-card-placeholder">
+                      <span>{item.nicheDisplay}</span>
+                    </div>
+                  )}
+                  {item.photoCount > 1 && (
+                    <span class="mkt-photo-badge" aria-label={`${item.photoCount} photos available`}>
+                      📷 {item.photoCount}
+                    </span>
+                  )}
+                </div>
+
+                <div class="mkt-card-body">
+                  <h2 class="mkt-card-name">{item.name}</h2>
+                  <div class="mkt-card-price">{priceLabel}</div>
+                  <div class="mkt-card-town">📍 {item.locationDisplay}</div>
+                </div>
+              </a>
+            </article>
+          );
+        })}
+      </div>
+
+      <div id="mktNoMatchBox" class="mkt-empty" style="display:none;">
+        <p style="font-weight:700; color:#0f172a; margin:0 0 0.35rem;">No matching items found</p>
+        <p style="font-size:0.88rem; color:#64748b; margin:0 0 0.85rem;">Try clearing your search or ask our Shopkeeper AI to find it across Kenya.</p>
+        <button type="button" id="mktClearFilterBtn" class="mkt-empty-btn-primary">Clear Filters</button>
+      </div>
+
+      {items.length > INITIAL_GRID_LIMIT && (
+        <div id="mktMoreWrap" class="mkt-more-wrap">
+          <button type="button" id="mktLoadMoreBtn" class="mkt-more-btn">
+            Show more items ({items.length - INITIAL_GRID_LIMIT} more)
+          </button>
+        </div>
+      )}
+    </>
+  )}
+</section>
+<!-- STAGE 2: QUICK-ORDER DECISION DRAWER -->
+<div id="mktDrawerOverlay" class="mkt-drawer-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="mktDrawerTitle">
+  <div id="mktDrawerModal" class="mkt-drawer-modal">
+    <button type="button" id="mktDrawerClose" class="mkt-drawer-close" aria-label="Close item details">✕</button>
+
+    <!-- View 1: Product Decision View -->
+    <div id="mktDecisionView">
+      <div class="mkt-drawer-gallery">
+        <div class="mkt-drawer-main-wrap">
+          <img id="mktDrawerMainImg" src="" alt="" class="mkt-drawer-main-img" />
+        </div>
+        <div id="mktDrawerThumbs" class="mkt-drawer-thumbs"></div>
+      </div>
+
+      <div class="mkt-drawer-meta-row">
+        <span id="mktDrawerCatBadge" class="mkt-drawer-cat"></span>
+        <span id="mktDrawerFreshBadge" class="mkt-drawer-fresh" style="display:none;"></span>
+      </div>
+
+      <h2 id="mktDrawerTitle" class="mkt-drawer-title"></h2>
+
+      <div class="mkt-drawer-price-row">
+        <span id="mktDrawerPrice" class="mkt-drawer-price"></span>
+        <span id="mktDrawerUnit" class="mkt-drawer-unit"></span>
+      </div>
+
+      <p id="mktDrawerDesc" class="mkt-drawer-desc"></p>
+
+      <div class="mkt-drawer-shop-box">
+        <div class="mkt-drawer-shop-top">
+          <div>
+            <div id="mktDrawerShopName" class="mkt-drawer-shop-name"></div>
+            <div id="mktDrawerShopMeta" class="mkt-drawer-shop-meta"></div>
+          </div>
+          <span class="mkt-verified-tag">✓ Verified</span>
+        </div>
+        <div id="mktDrawerTrustBadges" class="mkt-trust-badges"></div>
+        <div id="mktDrawerPayDetails" class="mkt-drawer-pay-box" style="display:none;"></div>
+        <div id="mktDrawerRulesBox" class="mkt-drawer-rules" style="display:none;"></div>
+      </div>
+
+      <div id="mktMoreFromShopWrap" class="mkt-shop-more-wrap" style="display:none;">
+        <div class="mkt-shop-more-title">More from <span id="mktMoreShopName"></span>:</div>
+        <div id="mktMoreFromShopList" class="mkt-shop-more-list"></div>
+      </div>
+
+      <div class="mkt-drawer-actions">
+        <button type="button" id="mktDrawerOrderBtn" class="mkt-drawer-cta">Order Now</button>
+        <a id="mktDrawerWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="mkt-drawer-wa">💬 Ask Shop on WhatsApp</a>
+        <a id="mktDrawerProfileLink" href="/" class="mkt-drawer-profile">📍 See Full Shop Profile, Map &amp; Reviews →</a>
+      </div>
+    </div>
+
+    <!-- View 2: Inline Quick Order / Booking Form -->
+    <div id="mktCheckoutView" style="display:none;">
+      <button type="button" id="mktBackToDecisionBtn" class="mkt-back-step-btn">← Back to item details</button>
+      <div>
+        <span id="mktCoPill" class="mkt-co-pill">🛒 Order Request · Owner Confirms</span>
+        <h3 id="mktCoTitle" style="margin:0.3rem 0 0.15rem; font-size:1.15rem; color:#0f172a;"></h3>
+        <p id="mktCoSub" style="margin:0; font-size:0.82rem; color:#64748b;"></p>
+      </div>
+
+      <form id="mktOrderForm" class="mkt-co-form">
+        <div style="position:absolute; left:-9999px; opacity:0; height:0; overflow:hidden;" aria-hidden="true">
+          <label for="mktHoneypot">Leave empty</label>
+          <input type="text" id="mktHoneypot" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="mkt-co-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.45rem;">
+            <strong style="font-size:0.84rem; color:#0f172a;">Selected Items</strong>
+            <span id="mktCoTotalBadge" style="font-size:0.86rem; font-weight:800; color:#ea580c;">Est. Total: KES 0</span>
+          </div>
+          <div id="mktCoCartList" class="mkt-co-cart"></div>
+        </div>
+
+        <div id="mktCoNicheFields"></div>
+
+        <div class="mkt-co-field">
+          <label for="mktCoName">Full Name <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="mktCoName" required minlength="2" maxlength="80" placeholder="e.g. Amina Hassan" />
+        </div>
+
+        <div class="mkt-co-field">
+          <label for="mktCoPhone">Phone Number (Kenya) <span style="color:#dc2626;">*</span></label>
+          <input type="tel" id="mktCoPhone" required placeholder="e.g. 0712 345 678" />
+        </div>
+
+        <div style="margin-bottom:0.7rem;">
+          <button type="button" id="mktCoToggleEmailBtn" class="mkt-opt-btn">+ Add email (optional)</button>
+          <div id="mktCoEmailWrap" class="mkt-co-field" style="display:none; margin-top:0.4rem;">
+            <label for="mktCoEmail">Email (optional)</label>
+            <input type="email" id="mktCoEmail" placeholder="you@example.com" />
+          </div>
+        </div>
+
+        <div class="mkt-co-field">
+          <label for="mktCoNotes">Note / Delivery Details (optional)</label>
+          <textarea id="mktCoNotes" rows="2" maxlength="500" placeholder="Size, color, estate or landmark..."></textarea>
+        </div>
+
+        <div class="mkt-co-box" style="background:#f8fafc;">
+          <strong style="display:block; font-size:0.84rem; color:#0f172a; margin-bottom:0.35rem;">💳 Payment Choice (0% Kedirectory commission)</strong>
+          <div id="mktCoPayOptions" class="mkt-co-radios"></div>
+          <div id="mktCoMpesaCodeWrap" style="display:none; margin-top:0.5rem;">
+            <label for="mktCoMpesaCode" style="display:block; font-size:0.78rem; font-weight:600; margin-bottom:0.2rem;">M-Pesa Code (optional)</label>
+            <input type="text" id="mktCoMpesaCode" placeholder="e.g. TLA8X29KPQ" maxlength="40" class="mkt-co-mini-inp" />
+          </div>
+        </div>
+
+        <div id="mktCoRulesBox" class="mkt-co-box" style="display:none; background:#fffbeb; border-color:#fde68a;">
+          <strong style="display:block; font-size:0.84rem; color:#92400e; margin-bottom:0.3rem;">📜 Shop Rules &amp; Conditions</strong>
+          <ul id="mktCoRulesList" style="margin:0 0 0.5rem 1.1rem; padding:0; font-size:0.8rem; color:#78350f; line-height:1.45;"></ul>
+          <label style="display:flex; align-items:flex-start; gap:0.45rem; font-size:0.82rem; font-weight:700; color:#0f172a; cursor:pointer;">
+            <input type="checkbox" id="mktCoAcceptRules" style="margin-top:2px; width:16px; height:16px; accent-color:#ea580c;" />
+            <span>I have read and agree to these rules <span style="color:#dc2626;">*</span></span>
+          </label>
+        </div>
+
+        <div class="mkt-co-captcha">
+          <label for="mktCoCaptchaAns" id="mktCoCaptchaQ" style="font-weight:700; color:#0f172a; font-size:0.88rem;">Loading security check...</label>
+          <input type="number" id="mktCoCaptchaAns" placeholder="Answer" required style="width:100px;" />
+        </div>
+
+        <div id="mktCoError" class="mkt-co-error" style="display:none;"></div>
+        <button type="submit" id="mktCoSubmitBtn" class="mkt-drawer-cta">Send Order Request</button>
+      </form>
+    </div>
+
+    <!-- View 3: Confirmation Screen -->
+    <div id="mktSuccessView" style="display:none; text-align:center; padding:0.75rem 0.25rem;">
+      <div style="font-size:2.6rem; margin-bottom:0.4rem;">⏳</div>
+      <h3 style="margin:0 0 0.4rem; color:#0f172a; font-size:1.25rem;">Request Sent — Wait for Confirmation</h3>
+      <p id="mktSuccessMsg" style="color:#334155; font-size:0.92rem; line-height:1.55; margin-bottom:0.85rem;"></p>
+      <div class="mkt-success-ref">Reference: <strong id="mktSuccessRef"></strong></div>
+      <p style="font-size:0.8rem; color:#475569; margin:0.85rem 0 0; background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid #e2e8f0;">
+        📌 Saved in <strong>My Orders &amp; Bookings</strong> on this browser for <strong>30 days</strong> — no account needed.
+      </p>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:1rem;">
+        <button type="button" id="mktSuccessTrackerBtn" class="mkt-drawer-cta" style="flex:1;">📋 View My Orders</button>
+        <button type="button" id="mktSuccessDoneBtn" class="mkt-drawer-cta" style="flex:1; background:#0f172a;">Keep Shopping</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .mkt-hero { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-radius: 18px; padding: 2rem 1.35rem; color: #fff; text-align: center; margin-bottom: 1.15rem; box-shadow: 0 10px 28px rgba(15,23,42,.14); }
+  .mkt-hero-pill { display: inline-flex; align-items: center; gap: .4rem; background: rgba(255,255,255,.08); color: #fed7aa; border: 1px solid rgba(251,146,60,.4); padding: .3rem .85rem; border-radius: 999px; font-size: .78rem; font-weight: 700; margin-bottom: .85rem; }
+  .mkt-dot { width: 7px; height: 7px; border-radius: 50%; background: #fb923c; }
+  .mkt-hero-title { color: #fff; font-size: 1.9rem; font-weight: 800; margin: 0 0 .55rem; line-height: 1.2; }
+  .mkt-hero-sub { color: #cbd5e1; font-size: .96rem; max-width: 580px; margin: 0 auto 1.2rem; line-height: 1.55; }
+  .mkt-ai-bar { background: #fff; border-radius: 12px; padding: 6px; max-width: 580px; margin: 0 auto; display: flex; gap: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .mkt-ai-input { flex: 1; min-width: 0; border: none; padding: 10px 12px; font-size: 1rem; outline: none; color: #0f172a; background: transparent; }
+  .mkt-ai-btn { background: #ea580c; color: #fff; border: none; padding: 0 1.15rem; border-radius: 9px; font-weight: 700; font-size: .9rem; cursor: pointer; white-space: nowrap; }
+  .mkt-ai-btn:hover { background: #c2410c; }
+  .mkt-ai-chips { margin-top: .9rem; display: flex; gap: .45rem; flex-wrap: wrap; justify-content: center; }
+  .mkt-chips-label { font-size: .78rem; color: #94a3b8; align-self: center; }
+  .mkt-chip { background: rgba(255,255,255,.12); color: #f1f5f9; border: 1px solid rgba(255,255,255,.22); padding: 5px 12px; border-radius: 999px; font-size: .8rem; font-weight: 500; cursor: pointer; }
+  .mkt-chip:hover { background: rgba(234,88,12,.28); border-color: #fb923c; }
+  .mkt-towns-strip, .mkt-filters-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .95rem 1rem; margin-bottom: 1rem; }
+  .mkt-towns-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .55rem; font-size: .92rem; color: #0f172a; }
+  .mkt-towns-note { font-size: .8rem; color: #64748b; }
+  .mkt-town-links, .mkt-other-towns { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+  .mkt-town-pill { display: inline-flex; align-items: center; gap: .35rem; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; padding: .32rem .72rem; border-radius: 999px; font-size: .82rem; font-weight: 600; text-decoration: none; }
+  .mkt-town-pill:hover { border-color: #ea580c; background: #fff7ed; color: #c2410c; text-decoration: none; }
+  .mkt-town-count { background: #ffedd5; color: #c2410c; font-size: .72rem; font-weight: 800; padding: .08rem .42rem; border-radius: 999px; }
+  .mkt-back-all { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .9rem; font-size: .85rem; }
+  .mkt-back-link { font-weight: 700; color: #0066cc; }
+  .mkt-mini-town-link { background: #fff; border: 1px solid #e2e8f0; padding: .18rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; color: #334155; }
+  .mkt-filter-row { display: flex; gap: .55rem; flex-wrap: wrap; }
+  .mkt-filter-input, .mkt-filter-select { flex: 1 1 170px; min-width: 0; padding: .62rem .8rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .95rem; background: #f8fafc; color: #0f172a; }
+  .mkt-filter-input:focus, .mkt-filter-select:focus { outline: none; border-color: #ea580c; background: #fff; }
+  .mkt-mode-row { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .7rem; }
+  .mkt-mode-pills { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .mkt-mode-pill { background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; padding: .34rem .75rem; border-radius: 999px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+  .mkt-mode-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .mkt-result-count { font-size: .8rem; font-weight: 600; color: #64748b; }
+  .mkt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+  .mkt-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 6px rgba(15,23,42,.04); transition: transform .15s, box-shadow .15s, border-color .15s; }
+  .mkt-card:hover { transform: translateY(-2px); border-color: #fdba74; box-shadow: 0 6px 16px rgba(15,23,42,.08); }
+  .mkt-card.mkt-card-extra { display: none; }
+  .mkt-grid.is-expanded .mkt-card.mkt-card-extra { display: block; }
+  .mkt-card-link { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+  .mkt-card-link:hover { text-decoration: none; }
+  .mkt-card-img-wrap { position: relative; aspect-ratio: 4/3; background: #f1f5f9; overflow: hidden; }
+  .mkt-card-img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+  .mkt-card-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: .75rem; text-align: center; font-size: .82rem; font-weight: 700; color: #475569; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); }
+  .mkt-photo-badge { position: absolute; top: 6px; right: 6px; background: rgba(15,23,42,.74); color: #fff; font-size: .68rem; font-weight: 700; padding: .14rem .42rem; border-radius: 999px; }
+  .mkt-card-body { padding: .68rem .72rem; display: flex; flex-direction: column; gap: .25rem; flex: 1; }
+  .mkt-card-name { margin: 0; font-size: .92rem; font-weight: 700; color: #0f172a; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mkt-card-price { font-size: .95rem; font-weight: 800; color: #ea580c; margin-top: auto; }
+  .mkt-card-town { font-size: .75rem; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mkt-empty { background: #fff; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 2rem 1.25rem; text-align: center; }
+  .mkt-empty-btn-primary { display: inline-block; background: #0066cc; color: #fff; border: none; padding: .6rem 1.1rem; border-radius: 8px; font-weight: 700; font-size: .9rem; cursor: pointer; text-decoration: none; }
+  .mkt-empty-btn-sec { display: inline-block; background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; padding: .6rem 1.1rem; border-radius: 8px; font-weight: 700; font-size: .9rem; text-decoration: none; }
+  .mkt-more-wrap { margin-top: 1.15rem; text-align: center; }
+  .mkt-more-btn { background: #fff; border: 1px solid #cbd5e1; color: #0f172a; padding: .6rem 1.25rem; border-radius: 999px; font-size: .88rem; font-weight: 700; cursor: pointer; }
+  .mkt-more-btn:hover { border-color: #ea580c; color: #ea580c; }
+  .mkt-drawer-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.72); z-index: 10002; display: flex; align-items: center; justify-content: center; padding: .75rem; }
+  .mkt-drawer-modal { background: #fff; border-radius: 16px; max-width: 540px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 1.2rem; position: relative; box-shadow: 0 25px 50px -12px rgba(0,0,0,.3); }
+  .mkt-drawer-close { position: sticky; float: right; top: 0; z-index: 5; width: 32px; height: 32px; border-radius: 50%; border: none; background: #f1f5f9; color: #475569; font-weight: 800; cursor: pointer; }
+  .mkt-drawer-gallery { margin-bottom: .75rem; }
+  .mkt-drawer-main-wrap { border-radius: 12px; overflow: hidden; background: #f1f5f9; aspect-ratio: 16/10; }
+  .mkt-drawer-main-img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+  .mkt-drawer-thumbs { display: flex; gap: .45rem; margin-top: .45rem; }
+  .mkt-drawer-thumb-btn { width: 60px; height: 46px; padding: 0; border: 2px solid transparent; border-radius: 7px; overflow: hidden; cursor: pointer; background: #f1f5f9; }
+  .mkt-drawer-thumb-btn.active { border-color: #ea580c; }
+  .mkt-drawer-thumb-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+  .mkt-drawer-meta-row { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .35rem; }
+  .mkt-drawer-cat { font-size: .72rem; font-weight: 700; text-transform: uppercase; background: #eff6ff; color: #1d4ed8; padding: .14rem .52rem; border-radius: 999px; }
+  .mkt-drawer-fresh { font-size: .72rem; font-weight: 600; background: #f0fdf4; color: #166534; padding: .14rem .52rem; border-radius: 999px; }
+  .mkt-drawer-title { margin: 0 0 .3rem; font-size: 1.28rem; color: #0f172a; line-height: 1.25; }
+  .mkt-drawer-price-row { display: flex; align-items: baseline; gap: .45rem; margin-bottom: .55rem; }
+  .mkt-drawer-price { font-size: 1.25rem; font-weight: 800; color: #ea580c; }
+  .mkt-drawer-unit { font-size: .85rem; font-weight: 600; color: #64748b; }
+  .mkt-drawer-desc { font-size: .9rem; color: #334155; line-height: 1.5; margin: 0 0 .85rem; }
+  .mkt-drawer-shop-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: .8rem .9rem; margin-bottom: .85rem; }
+  .mkt-drawer-shop-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+  .mkt-drawer-shop-name { font-weight: 700; font-size: .95rem; color: #0f172a; }
+  .mkt-drawer-shop-meta { font-size: .78rem; color: #64748b; }
+  .mkt-verified-tag { background: #eff6ff; color: #0066cc; border: 1px solid #bfdbfe; padding: .14rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 700; flex-shrink: 0; }
+  .mkt-trust-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .55rem; }
+  .mkt-trust-pill { font-size: .74rem; font-weight: 600; background: #dcfce7; color: #166534; padding: .16rem .52rem; border-radius: 999px; }
+  .mkt-drawer-pay-box { margin-top: .55rem; padding: .55rem .65rem; background: #fff; border: 1px solid #bbf7d0; border-radius: 8px; font-size: .78rem; color: #14532d; }
+  .mkt-drawer-rules { margin-top: .5rem; font-size: .78rem; color: #475569; }
+  .mkt-shop-more-wrap { margin-bottom: .85rem; }
+  .mkt-shop-more-title { font-size: .8rem; font-weight: 700; color: #475569; margin-bottom: .4rem; }
+  .mkt-shop-more-list { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
+  .mkt-shop-more-chip { flex: 0 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; padding: .4rem .65rem; font-size: .78rem; text-align: left; cursor: pointer; max-width: 170px; }
+  .mkt-shop-more-chip:hover { border-color: #ea580c; }
+  .mkt-drawer-actions { display: flex; flex-direction: column; gap: .5rem; }
+  .mkt-drawer-cta { width: 100%; padding: .82rem 1rem; background: #ea580c; color: #fff; border: none; border-radius: 10px; font-size: .98rem; font-weight: 700; cursor: pointer; text-align: center; }
+  .mkt-drawer-cta:hover { background: #c2410c; }
+  .mkt-drawer-cta:disabled { background: #94a3b8; cursor: not-allowed; }
+  .mkt-drawer-wa { display: block; width: 100%; padding: .72rem 1rem; background: #f0fdf4; color: #15803d; border: 1px solid #86efac; border-radius: 10px; font-size: .92rem; font-weight: 700; text-align: center; text-decoration: none; }
+  .mkt-drawer-wa:hover { background: #dcfce7; text-decoration: none; }
+  .mkt-drawer-profile { display: block; text-align: center; font-size: .85rem; font-weight: 700; color: #0066cc; padding: .35rem 0; }
+  .mkt-back-step-btn { background: none; border: none; color: #0066cc; font-weight: 700; font-size: .84rem; padding: 0; margin-bottom: .55rem; cursor: pointer; }
+  .mkt-co-pill { display: inline-block; background: #ffedd5; color: #9a3412; font-size: .74rem; font-weight: 700; padding: .18rem .6rem; border-radius: 999px; }
+  .mkt-co-form { margin-top: .75rem; }
+  .mkt-co-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: .7rem .85rem; margin-bottom: .75rem; }
+  .mkt-co-cart { display: flex; flex-direction: column; gap: .4rem; max-height: 170px; overflow-y: auto; }
+  .mkt-co-cart-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .84rem; background: #f8fafc; padding: .4rem .55rem; border-radius: 8px; }
+  .mkt-qty-btn { width: 26px; height: 26px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-weight: 800; cursor: pointer; }
+  .mkt-co-field { margin-bottom: .7rem; }
+  .mkt-co-field label { display: block; font-size: .82rem; font-weight: 600; color: #0f172a; margin-bottom: .22rem; }
+  .mkt-co-field input, .mkt-co-field select, .mkt-co-field textarea, .mkt-co-mini-inp { width: 100%; padding: .58rem .7rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; font-family: inherit; background: #fff; }
+  .mkt-opt-btn { background: none; border: none; padding: 0; color: #0066cc; font-size: .8rem; font-weight: 600; cursor: pointer; text-decoration: underline; }
+  .mkt-co-radios { display: flex; flex-direction: column; gap: .35rem; font-size: .82rem; font-weight: 600; }
+  .mkt-co-radios label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
+  .mkt-co-captcha { display: flex; align-items: center; justify-content: space-between; gap: .65rem; background: #f8fafc; border: 1px solid #e2e8f0; padding: .6rem .8rem; border-radius: 8px; margin-bottom: .75rem; }
+  .mkt-co-captcha input { padding: .42rem .55rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; }
+  .mkt-co-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: .6rem .75rem; border-radius: 8px; font-size: .84rem; margin-bottom: .75rem; }
+  .mkt-success-ref { display: inline-block; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: .5rem 1rem; border-radius: 10px; font-size: .92rem; }
+  .mkt-copy-btn { background: #0f172a; color: #fff; border: none; padding: 2px 7px; border-radius: 5px; font-size: .7rem; font-weight: 700; cursor: pointer; margin-left: 4px; }
+  @media (max-width: 640px) {
+    .mkt-hero { padding: 1.5rem 1rem; }
+    .mkt-hero-title { font-size: 1.55rem; }
+    .mkt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+    .mkt-card-body { padding: .55rem .6rem; }
+    .mkt-card-name { font-size: .86rem; }
+    .mkt-drawer-overlay { padding: 0; align-items: flex-end; }
+    .mkt-drawer-modal { border-radius: 18px 18px 0 0; max-height: 92dvh; }
+  }
+</style>
+<script define:vars={{ items, shopsByKey, INITIAL_GRID_LIMIT, activeTown }}>
+  (function () {
+    const CHALLENGE_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/getBookingChallenge';
+    const SUBMIT_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/submitBooking';
+    const STORAGE_KEY = 'kedirectory_my_bookings_v1';
+    const TOWN_KEY = 'kedirectory_buyer_town_v1';
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function safeImgUrl(u) {
+      const s = String(u || '').trim();
+      return (s && (s.startsWith('/') || /^https?:\/\//i.test(s))) ? s : '';
+    }
+
+    function normWa(raw) {
+      const d = String(raw || '').replace(/[^0-9]/g, '');
+      return d.length === 10 && d.startsWith('0') ? '254' + d.slice(1) : d;
+    }
+
+    // Remember buyer town for "near me" Shopkeeper AI
+    if (activeTown && activeTown.locationDisplay) {
+      window.__keBuyerTown = activeTown.locationDisplay;
+      try { localStorage.setItem(TOWN_KEY, activeTown.locationDisplay); } catch (e) {}
+    }
+
+    // AI search bar
+    const aiInput = document.getElementById('mktAiInput');
+    const aiBtn = document.getElementById('mktAiBtn');
+    function sendToAi(q) {
+      const text = String(q || '').trim();
+      if (!text) return;
+      window.dispatchEvent(new CustomEvent('open-ai-chat', { detail: { question: text } }));
+    }
+    if (aiBtn) aiBtn.addEventListener('click', () => sendToAi(aiInput?.value));
+    if (aiInput) aiInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendToAi(aiInput.value); } });
+    document.querySelectorAll('[data-mkt-prompt]').forEach((btn) => {
+      btn.addEventListener('click', () => sendToAi(btn.getAttribute('data-mkt-prompt')));
+    });
+
+    // Filtering + pagination
+    const grid = document.getElementById('mktGrid');
+    const cards = grid ? Array.from(grid.querySelectorAll('.mkt-card')) : [];
+    const searchEl = document.getElementById('mktSearchInput');
+    const townEl = document.getElementById('mktTownSelect');
+    const catEl = document.getElementById('mktCategorySelect');
+    const modeBtns = Array.from(document.querySelectorAll('[data-mkt-mode]'));
+    const countEl = document.getElementById('mktResultCount');
+    const noMatchEl = document.getElementById('mktNoMatchBox');
+    const clearBtn = document.getElementById('mktClearFilterBtn');
+    const moreWrap = document.getElementById('mktMoreWrap');
+    const moreBtn = document.getElementById('mktLoadMoreBtn');
+
+    let currentMode = 'all';
+    let currentLimit = INITIAL_GRID_LIMIT;
+
+    function applyFilters() {
+      if (!grid) return;
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      const town = townEl ? townEl.value : '';
+      const cat = catEl ? catEl.value : '';
+      const isFiltering = Boolean(q || town || cat || currentMode !== 'all');
+
+      let matched = 0;
+      cards.forEach((card) => {
+        const cTown = card.getAttribute('data-town') || '';
+        const cCat = card.getAttribute('data-cat') || '';
+        const cMode = card.getAttribute('data-mode') || 'booking';
+        const cSearch = card.getAttribute('data-search') || '';
+
+        const okTown = !town || cTown === town;
+        const okCat = !cat || cCat === cat;
+        const okMode = currentMode === 'all' || cMode === 'both' || cMode === currentMode;
+        const okQuery = !q || cSearch.includes(q);
+        const match = okTown && okCat && okMode && okQuery;
+
+        if (match) {
+          matched += 1;
+          const visible = isFiltering ? matched <= currentLimit : matched <= currentLimit;
+          card.style.display = visible ? 'block' : 'none';
+          if (visible) card.classList.remove('mkt-card-extra');
+        } else {
+          card.style.display = 'none';
+        }
+      });
+
+      const shown = Math.min(matched, currentLimit);
+      if (countEl) countEl.textContent = matched === 0 ? '0 items' : `Showing ${shown} of ${matched}`;
+      if (noMatchEl) noMatchEl.style.display = matched === 0 ? 'block' : 'none';
+
+      const remaining = matched - shown;
+      if (moreWrap && moreBtn) {
+        moreWrap.style.display = remaining > 0 ? 'block' : 'none';
+        if (remaining > 0) moreBtn.textContent = `Show more items (${remaining} more)`;
+      }
+    }
+
+    if (searchEl) searchEl.addEventListener('input', () => { currentLimit = INITIAL_GRID_LIMIT; applyFilters(); });
+    if (catEl) catEl.addEventListener('change', () => { currentLimit = INITIAL_GRID_LIMIT; applyFilters(); });
+    if (townEl) {
+      townEl.addEventListener('change', () => {
+        currentLimit = INITIAL_GRID_LIMIT;
+        const opt = townEl.options[townEl.selectedIndex];
+        const townLabel = townEl.value && opt ? opt.text.replace(/\s*\(\d+\)\s*$/, '').trim() : '';
+        window.__keBuyerTown = townLabel;
+        try {
+          if (townLabel) localStorage.setItem(TOWN_KEY, townLabel);
+          else localStorage.removeItem(TOWN_KEY);
+        } catch (e) {}
+        applyFilters();
+      });
+    }
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentMode = btn.getAttribute('data-mkt-mode') || 'all';
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentLimit = INITIAL_GRID_LIMIT;
+        applyFilters();
+      });
+    });
+    if (moreBtn) moreBtn.addEventListener('click', () => { currentLimit += INITIAL_GRID_LIMIT; applyFilters(); });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (searchEl) searchEl.value = '';
+        if (townEl) townEl.value = '';
+        if (catEl) catEl.value = '';
+        currentMode = 'all';
+        modeBtns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-mkt-mode') === 'all'));
+        currentLimit = INITIAL_GRID_LIMIT;
+        applyFilters();
+      });
+    }
+
+    // Drawer state
+    const overlay = document.getElementById('mktDrawerOverlay');
+    const modal = document.getElementById('mktDrawerModal');
+    const closeBtn = document.getElementById('mktDrawerClose');
+    const decisionView = document.getElementById('mktDecisionView');
+    const checkoutView = document.getElementById('mktCheckoutView');
+    const successView = document.getElementById('mktSuccessView');
+
+    let activeShop = null;
+    let activeItem = null;
+    let cartQty = {};
+    let currentChallenge = null;
+
+    function getTargetAnalyticsObj(shop) {
+      return {
+        targetType: shop.targetType,
+        directoryId: shop.directoryId || '',
+        listingId: shop.targetType === 'listing' ? (shop.listingId || shop.slug) : '',
+        businessId: shop.targetType === 'business' ? (shop.businessId || '') : '',
+        slug: shop.slug || ''
+      };
+    }
+
+    function bindCopyButtons(root) {
+      root.querySelectorAll('[data-mkt-copy]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-mkt-copy') || '';
+          if (val && navigator.clipboard) {
+            navigator.clipboard.writeText(val).then(() => {
+              btn.textContent = 'Copied!';
+              setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+            }).catch(() => {});
+          }
+        });
+      });
+    }
+
+    function closeDrawer() {
+      if (overlay) overlay.style.display = 'none';
+      document.body.style.overflow = 'auto';
+    }
+
+    function renderCart() {
+      const listEl = document.getElementById('mktCoCartList');
+      const totalEl = document.getElementById('mktCoTotalBadge');
+      if (!listEl || !activeShop) return;
+      let total = 0;
+      const rows = (activeShop.items || []).filter((it) => (cartQty[it.id] || 0) > 0);
+      if (rows.length === 0 && activeItem) {
+        cartQty[activeItem.id] = 1;
+        rows.push(activeItem);
+      }
+      listEl.innerHTML = rows.map((it) => {
+        const qty = cartQty[it.id] || 1;
+        const p = Number(it.priceKES) || 0;
+        total += p * qty;
+        return `<div class="mkt-co-cart-row">
+          <div style="min-width:0; flex:1;">
+            <strong style="color:#0f172a;">${esc(it.name)}</strong>
+            <div style="font-size:0.74rem; color:#ea580c; font-weight:700;">${p > 0 ? 'KES ' + p.toLocaleString('en-KE') : 'Quote'}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.3rem;">
+            <button type="button" class="mkt-qty-btn" data-mq-minus="${esc(it.id)}">−</button>
+            <strong style="min-width:18px; text-align:center;">${qty}</strong>
+            <button type="button" class="mkt-qty-btn" data-mq-plus="${esc(it.id)}">+</button>
+          </div>
+        </div>`;
+      }).join('');
+      if (totalEl) totalEl.textContent = `Est. Total: KES ${Math.round(total).toLocaleString('en-KE')}`;
+
+      listEl.querySelectorAll('[data-mq-plus]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.getAttribute('data-mq-plus');
+          cartQty[id] = Math.min(99, (cartQty[id] || 0) + 1);
+          renderCart();
+        });
+      });
+      listEl.querySelectorAll('[data-mq-minus]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.getAttribute('data-mq-minus');
+          cartQty[id] = Math.max(0, (cartQty[id] || 0) - 1);
+          renderCart();
+        });
+      });
+    }
+
+    async function loadChallenge() {
+      const qEl = document.getElementById('mktCoCaptchaQ');
+      const aEl = document.getElementById('mktCoCaptchaAns');
+      if (qEl) qEl.textContent = 'Loading security check...';
+      if (aEl) aEl.value = '';
+      currentChallenge = null;
+      try {
+        const res = await fetch(CHALLENGE_URL);
+        const data = await res.json();
+        if (data && data.success) {
+          currentChallenge = data;
+          if (qEl) qEl.textContent = data.question + ' *';
+        } else if (qEl) {
+          qEl.textContent = 'Security check failed — retry';
+        }
+      } catch (e) {
+        if (qEl) qEl.textContent = 'Could not load security check';
+      }
+    }
+
+    function openDrawer(shopKey, itemId) {
+      const shop = shopsByKey[shopKey];
+      if (!shop) return false;
+      const item = (shop.items || []).find((it) => String(it.id) === String(itemId)) || shop.items[0];
+      if (!item) return false;
+
+      activeShop = shop;
+      activeItem = item;
+      cartQty = { [item.id]: 1 };
+
+      // Dynamic analytics attribution to exact shop
+      if (modal) {
+        modal.setAttribute('data-an-type', shop.targetType);
+        modal.setAttribute('data-an-dir', shop.directoryId || '');
+        modal.setAttribute('data-an-id', shop.targetType === 'listing' ? (shop.listingId || shop.slug) : '');
+        modal.setAttribute('data-an-biz', shop.targetType === 'business' ? (shop.businessId || '') : '');
+        modal.setAttribute('data-an-slug', shop.slug || '');
+      }
+
+      // Photos (1–3 angles, fallback to cover photo)
+      const photos = Array.isArray(item.photos) ? item.photos.filter((p) => p && p.src).slice(0, 3) : [];
+      const fallbackSrc = safeImgUrl(shop.thumbnail);
+      const mainImg = document.getElementById('mktDrawerMainImg');
+      const thumbsEl = document.getElementById('mktDrawerThumbs');
+      const mainSrc = photos[0]?.src ? safeImgUrl(photos[0].src) : fallbackSrc;
+      if (mainImg) {
+        mainImg.src = mainSrc || '';
+        mainImg.alt = photos[0]?.alt || item.name;
+        mainImg.parentElement.style.display = mainSrc ? 'block' : 'none';
+      }
+      if (thumbsEl) {
+        thumbsEl.innerHTML = photos.length > 1
+          ? photos.map((p, idx) => `<button type="button" class="mkt-drawer-thumb-btn ${idx === 0 ? 'active' : ''}" data-dt-src="${esc(safeImgUrl(p.src))}" data-dt-alt="${esc(p.alt || item.name)}"><img src="${esc(safeImgUrl(p.src))}" alt="" /></button>`).join('')
+          : '';
+        thumbsEl.querySelectorAll('.mkt-drawer-thumb-btn').forEach((tb) => {
+          tb.addEventListener('click', () => {
+            if (mainImg) {
+              mainImg.src = tb.getAttribute('data-dt-src') || '';
+              mainImg.alt = tb.getAttribute('data-dt-alt') || '';
+            }
+            thumbsEl.querySelectorAll('.mkt-drawer-thumb-btn').forEach((x) => x.classList.remove('active'));
+            tb.classList.add('active');
+          });
+        });
+      }
+
+      document.getElementById('mktDrawerCatBadge').textContent = item.category || shop.nicheDisplay;
+      const freshEl = document.getElementById('mktDrawerFreshBadge');
+      if (freshEl) {
+        const dt = shop.bookingCatalogUpdatedAt ? new Date(shop.bookingCatalogUpdatedAt) : null;
+        if (dt && !isNaN(dt.getTime())) {
+          freshEl.textContent = 'Updated ' + dt.toLocaleDateString('en-KE', { month: 'short', year: 'numeric' });
+          freshEl.style.display = 'inline-block';
+        } else {
+          freshEl.style.display = 'none';
+        }
+      }
+
+      const priceNum = Number(item.priceKES) || 0;
+      document.getElementById('mktDrawerTitle').textContent = item.name;
+      document.getElementById('mktDrawerPrice').textContent = priceNum > 0 ? 'KES ' + priceNum.toLocaleString('en-KE') : 'Ask for quote';
+      document.getElementById('mktDrawerUnit').textContent = priceNum > 0 ? (item.priceUnit || '') : '';
+      const descEl = document.getElementById('mktDrawerDesc');
+      descEl.textContent = item.description || '';
+      descEl.style.display = item.description ? 'block' : 'none';
+
+      document.getElementById('mktDrawerShopName').textContent = shop.name;
+      document.getElementById('mktDrawerShopMeta').textContent = `📍 ${shop.locationDisplay}${shop.hours ? ' • ' + shop.hours.split('\n')[0].slice(0, 40) : ''}`;
+
+      // Trust badges & direct M-Pesa copy
+      const pc = shop.bookingPaymentConfig || {};
+      const badges = [];
+      if (pc.acceptsPayOnArrival !== false) badges.push('💵 Pay on Delivery / Arrival');
+      if (pc.acceptsPayAfterConfirm !== false) badges.push('⏳ Pay After Confirmation');
+      if (pc.tillNumber || pc.paybillNumber || pc.mpesaPhone) badges.push('📱 Direct M-Pesa (0% Fee)');
+      document.getElementById('mktDrawerTrustBadges').innerHTML = badges.map((b) => `<span class="mkt-trust-pill">${esc(b)}</span>`).join('');
+
+      const payBox = document.getElementById('mktDrawerPayDetails');
+      const payLines = [];
+      if (pc.tillNumber) payLines.push(`Till: <strong>${esc(pc.tillNumber)}</strong> <button type="button" class="mkt-copy-btn" data-mkt-copy="${esc(pc.tillNumber)}">Copy</button>`);
+      if (pc.paybillNumber) payLines.push(`Paybill: <strong>${esc(pc.paybillNumber)}</strong>${pc.paybillAccount ? ' (Acc: <strong>' + esc(pc.paybillAccount) + '</strong>)' : ''} <button type="button" class="mkt-copy-btn" data-mkt-copy="${esc(pc.paybillNumber)}">Copy</button>`);
+      if (pc.mpesaPhone) payLines.push(`M-Pesa: <strong>${esc(pc.mpesaPhone)}</strong> <button type="button" class="mkt-copy-btn" data-mkt-copy="${esc(pc.mpesaPhone)}">Copy</button>`);
+      if (payLines.length > 0) {
+        payBox.innerHTML = payLines.join(' · ') + '<div style="font-size:0.72rem; color:#64748b; margin-top:3px;">Verify shop name on M-Pesa before sending. 0% Kedirectory fee.</div>';
+        payBox.style.display = 'block';
+        bindCopyButtons(payBox);
+      } else {
+        payBox.style.display = 'none';
+      }
+
+      // Rules
+      const rc = shop.bookingRulesConfig || {};
+      const rulesArr = [];
+      if (rc.serviceMode) rulesArr.push(rc.serviceMode);
+      if (rc.advanceNotice) rulesArr.push(rc.advanceNotice);
+      if (rc.cancellationPolicy) rulesArr.push(rc.cancellationPolicy);
+      if (Array.isArray(rc.customRules)) rc.customRules.forEach((r) => { if (r) rulesArr.push(r); });
+      const rulesBox = document.getElementById('mktDrawerRulesBox');
+      if (rulesArr.length > 0) {
+        rulesBox.innerHTML = `<strong>Shop Rules:</strong> ${esc(rulesArr.slice(0, 3).join(' • '))}`;
+        rulesBox.style.display = 'block';
+      } else {
+        rulesBox.style.display = 'none';
+      }
+
+      // More from this shop
+      const otherItems = (shop.items || []).filter((it) => String(it.id) !== String(item.id)).slice(0, 8);
+      const moreShopWrap = document.getElementById('mktMoreFromShopWrap');
+      const moreShopList = document.getElementById('mktMoreFromShopList');
+      if (otherItems.length > 0) {
+        document.getElementById('mktMoreShopName').textContent = shop.name;
+        moreShopList.innerHTML = otherItems.map((oi) => {
+          const op = Number(oi.priceKES) || 0;
+          return `<button type="button" class="mkt-shop-more-chip" data-switch-item="${esc(oi.id)}">
+            <div style="font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(oi.name)}</div>
+            <div style="color:#ea580c; font-weight:700;">${op > 0 ? 'KES ' + op.toLocaleString('en-KE') : 'Quote'}</div>
+          </button>`;
+        }).join('');
+        moreShopWrap.style.display = 'block';
+        moreShopList.querySelectorAll('[data-switch-item]').forEach((sb) => {
+          sb.addEventListener('click', () => openDrawer(shop.shopKey, sb.getAttribute('data-switch-item')));
+        });
+      } else {
+        moreShopWrap.style.display = 'none';
+      }
+
+      // Action buttons
+      const orderBtn = document.getElementById('mktDrawerOrderBtn');
+      orderBtn.textContent = shop.commerceMode === 'order' ? '🛒 Order Now' : (shop.commerceMode === 'both' ? '🛒 Order / Book Now' : '📅 Book Now');
+      const waEl = document.getElementById('mktDrawerWaBtn');
+      const waNum = normWa(shop.whatsapp || shop.phone);
+      if (waNum) {
+        const msg = encodeURIComponent(`Hi ${shop.name}, I saw ${item.name}${priceNum > 0 ? ' (KES ' + priceNum.toLocaleString('en-KE') + ')' : ''} on Kedirectory Marketplace. Is it available?`);
+        waEl.href = `https://wa.me/${waNum}?text=${msg}`;
+        waEl.style.display = 'block';
+      } else {
+        waEl.style.display = 'none';
+      }
+      document.getElementById('mktDrawerProfileLink').href = shop.url || '/';
+
+      decisionView.style.display = 'block';
+      checkoutView.style.display = 'none';
+      successView.style.display = 'none';
+      overlay.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+      return true;
+    }
+
+    function openCheckoutView() {
+      if (!activeShop || !activeItem) return;
+      if (typeof window.__keTrackAnalyticsEvent === 'function') {
+        window.__keTrackAnalyticsEvent('book_open', getTargetAnalyticsObj(activeShop));
+      }
+
+      const isOrder = activeShop.commerceMode === 'order';
+      document.getElementById('mktCoPill').textContent = isOrder ? '🛒 Order Request · Owner Confirms' : '📅 Order / Booking · Owner Confirms';
+      document.getElementById('mktCoTitle').textContent = isOrder ? `Order from ${activeShop.name}` : `Book / Order — ${activeShop.name}`;
+      document.getElementById('mktCoSub').textContent = `No account needed. Goes straight to ${activeShop.name} in ${activeShop.locationDisplay}.`;
+      document.getElementById('mktCoSubmitBtn').textContent = isOrder ? 'Send Order Request' : 'Send Request';
+      document.getElementById('mktCoError').style.display = 'none';
+
+      renderCart();
+
+      // Dynamic AI niche checkout fields
+      const fieldsWrap = document.getElementById('mktCoNicheFields');
+      const fields = Array.isArray(activeShop.bookingFormFields) && activeShop.bookingFormFields.length > 0
+        ? activeShop.bookingFormFields
+        : [{ fieldName: 'date', label: 'Preferred Date', inputType: 'date', required: true, options: [] }];
+      const todayEat = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+      fieldsWrap.innerHTML = fields.map((f) => {
+        const req = f.required ? 'required' : '';
+        const star = f.required ? ' <span style="color:#dc2626;">*</span>' : '';
+        const id = `mkt_nf_${esc(f.fieldName)}`;
+        if (f.inputType === 'dropdown') {
+          const opts = (f.options || []).map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+          return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><select id="${id}" data-mkt-nf="${esc(f.fieldName)}" ${req}><option value="">-- Select --</option>${opts}</select></div>`;
+        }
+        if (f.inputType === 'textarea') {
+          return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><textarea id="${id}" data-mkt-nf="${esc(f.fieldName)}" rows="2" ${req}></textarea></div>`;
+        }
+        if (f.inputType === 'number') {
+          return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><input type="number" id="${id}" data-mkt-nf="${esc(f.fieldName)}" min="${f.min ?? 1}" ${f.max ? `max="${f.max}"` : ''} ${req} /></div>`;
+        }
+        if (f.inputType === 'date') {
+          return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><input type="date" id="${id}" data-mkt-nf="${esc(f.fieldName)}" min="${todayEat}" ${req} /></div>`;
+        }
+        if (f.inputType === 'time') {
+          return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><input type="time" id="${id}" data-mkt-nf="${esc(f.fieldName)}" ${req} /></div>`;
+        }
+        return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><input type="text" id="${id}" data-mkt-nf="${esc(f.fieldName)}" ${req} /></div>`;
+      }).join('');
+
+      // Payment radios
+      const pc = activeShop.bookingPaymentConfig || {};
+      const opts = [];
+      if (pc.acceptsPayOnArrival !== false) opts.push({ v: 'pay_on_arrival', l: '💵 Pay on delivery / arrival' });
+      if (pc.acceptsPayAfterConfirm !== false) opts.push({ v: 'pay_after_confirm', l: '⏳ Pay directly after shop confirms' });
+      if (pc.acceptsPayBefore !== false) opts.push({ v: 'paid_now', l: '📱 I have paid now via M-Pesa (optional)' });
+      if (opts.length === 0) opts.push({ v: 'pay_on_arrival', l: '💵 Pay on delivery / arrival' });
+
+      const payOptsEl = document.getElementById('mktCoPayOptions');
+      payOptsEl.innerHTML = opts.map((o, i) => `<label><input type="radio" name="mktPayPref" value="${o.v}" ${i === 0 ? 'checked' : ''} style="accent-color:#ea580c;" /> <span>${o.l}</span></label>`).join('');
+      const mpesaWrap = document.getElementById('mktCoMpesaCodeWrap');
+      mpesaWrap.style.display = 'none';
+      payOptsEl.querySelectorAll('input[name="mktPayPref"]').forEach((r) => {
+        r.addEventListener('change', () => { mpesaWrap.style.display = (r.value === 'paid_now' && r.checked) ? 'block' : 'none'; });
+      });
+
+      // Rules checkbox
+      const rc = activeShop.bookingRulesConfig || {};
+      const rules = [];
+      if (rc.advanceNotice) rules.push(rc.advanceNotice);
+      if (rc.serviceMode) rules.push(rc.serviceMode);
+      if (rc.cancellationPolicy) rules.push(rc.cancellationPolicy);
+      if (Array.isArray(rc.customRules)) rc.customRules.forEach((x) => { if (x) rules.push(x); });
+      const rulesBox = document.getElementById('mktCoRulesBox');
+      const rulesCheck = document.getElementById('mktCoAcceptRules');
+      if (rules.length > 0) {
+        document.getElementById('mktCoRulesList').innerHTML = rules.map((r) => `<li>${esc(r)}</li>`).join('');
+        rulesBox.style.display = 'block';
+        rulesCheck.required = true;
+        rulesCheck.checked = false;
+      } else {
+        rulesBox.style.display = 'none';
+        rulesCheck.required = false;
+      }
+
+      loadChallenge();
+      decisionView.style.display = 'none';
+      checkoutView.style.display = 'block';
+      modal.scrollTop = 0;
+    }
+
+    // Intercept product card clicks
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('[data-open-drawer-item]');
+      if (!link) return;
+      e.preventDefault();
+      openDrawer(link.getAttribute('data-open-drawer-shop'), link.getAttribute('data-open-drawer-item'));
+    });
+
+    // Global hook for Shopkeeper AI links inside ChatWidget
+    window.openMarketplaceItemByUrl = function (rawUrl) {
+      try {
+        const u = new URL(rawUrl, window.location.origin);
+        const itemId = u.searchParams.get('item');
+        if (!itemId) return false;
+        const pathNorm = u.pathname.replace(/\/+$/, '') + '/';
+        const matchedShop = Object.values(shopsByKey).find((s) => s.url === pathNorm);
+        if (!matchedShop) return false;
+        return openDrawer(matchedShop.shopKey, itemId);
+      } catch (e) {
+        return false;
+      }
+    };
+
+    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+    if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDrawer(); });
+    document.getElementById('mktDrawerOrderBtn')?.addEventListener('click', openCheckoutView);
+    document.getElementById('mktBackToDecisionBtn')?.addEventListener('click', () => {
+      checkoutView.style.display = 'none';
+      decisionView.style.display = 'block';
+    });
+    document.getElementById('mktCoToggleEmailBtn')?.addEventListener('click', (e) => {
+      const w = document.getElementById('mktCoEmailWrap');
+      const hidden = w.style.display === 'none';
+      w.style.display = hidden ? 'block' : 'none';
+      e.target.textContent = hidden ? '− Hide email' : '+ Add email (optional)';
+    });
+    document.getElementById('mktSuccessDoneBtn')?.addEventListener('click', closeDrawer);
+    document.getElementById('mktSuccessTrackerBtn')?.addEventListener('click', () => {
+      closeDrawer();
+      if (typeof window.openMyBookingsDrawer === 'function') window.openMyBookingsDrawer();
+    });
+
+    // Submit order/booking to untouched submitBooking Cloud Function
+    document.getElementById('mktOrderForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeShop) return;
+      const errEl = document.getElementById('mktCoError');
+      const subBtn = document.getElementById('mktCoSubmitBtn');
+      const showErr = (m) => { errEl.textContent = m; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      const customerName = document.getElementById('mktCoName').value.trim();
+      const rawPhone = document.getElementById('mktCoPhone').value.replace(/[\s\-().]/g, '');
+      const customerEmail = (document.getElementById('mktCoEmail')?.value || '').trim();
+      const notes = document.getElementById('mktCoNotes').value.trim();
+      const captchaAns = document.getElementById('mktCoCaptchaAns').value.trim();
+      const honeypot = document.getElementById('mktHoneypot').value;
+
+      if (!/^(?:\+?254|0)[17]\d{8}$/.test(rawPhone)) {
+        showErr('Please enter a valid Kenyan phone number (e.g. 0712 345 678).');
+        return;
+      }
+      if (!currentChallenge || !currentChallenge.token) {
+        showErr('Security check not ready. Wait a second and try again.');
+        return;
+      }
+
+      const rulesBox = document.getElementById('mktCoRulesBox');
+      const rulesCheck = document.getElementById('mktCoAcceptRules');
+      if (rulesBox.style.display !== 'none' && !rulesCheck.checked) {
+        showErr('Please tick the box agreeing to the shop rules.');
+        return;
+      }
+
+      const payRadio = document.querySelector('input[name="mktPayPref"]:checked');
+      const paymentPreference = payRadio ? payRadio.value : 'pay_on_arrival';
+      const customerMpesaCode = (document.getElementById('mktCoMpesaCode')?.value || '').trim();
+      const selectedItems = Object.entries(cartQty).filter(([, q]) => q > 0).map(([id, quantity]) => ({ id, quantity }));
+      const nicheAnswers = {};
+      document.querySelectorAll('#mktCoNicheFields [data-mkt-nf]').forEach((el) => {
+        const k = el.getAttribute('data-mkt-nf');
+        if (k) nicheAnswers[k] = el.value.trim();
+      });
+
+      subBtn.disabled = true;
+      const origLabel = subBtn.textContent;
+      subBtn.textContent = 'Sending request...';
+
+      try {
+        const resp = await fetch(SUBMIT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetType: activeShop.targetType,
+            directoryId: activeShop.directoryId || '',
+            listingId: activeShop.listingId || '',
+            businessId: activeShop.businessId || '',
+            customerName,
+            customerPhone: rawPhone,
+            customerEmail,
+            notes,
+            nicheAnswers,
+            selectedItems,
+            paymentPreference,
+            customerMpesaCode,
+            acceptedRules: rulesBox.style.display === 'none' ? true : Boolean(rulesCheck.checked),
+            challengeId: currentChallenge.challengeId,
+            challengeTs: currentChallenge.ts,
+            challengeToken: currentChallenge.token,
+            challengeAnswer: captchaAns,
+            honeypot
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showErr(data.error || 'Could not send request. Please try again.');
+          loadChallenge();
+          subBtn.disabled = false;
+          subBtn.textContent = origLabel;
+          return;
+        }
+
+        // Save to 30-day My Orders & Bookings tracker
+        try {
+          const now = Date.now();
+          let list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+          if (!Array.isArray(list)) list = [];
+          list = list.filter((it) => it && it.expiresAt && new Date(it.expiresAt).getTime() > now);
+          list.unshift({
+            bookingId: data.bookingId,
+            bookingRef: data.bookingRef,
+            trackingToken: data.trackingToken,
+            expiresAt: data.expiresAt || new Date(now + THIRTY_DAYS_MS).toISOString(),
+            businessName: data.businessName || activeShop.name,
+            businessUrl: activeShop.url,
+            ownerPhoneDisplay: data.ownerPhoneDisplay || activeShop.phoneDisplay || '',
+            ownerWhatsapp: data.ownerWhatsapp || activeShop.whatsapp || '',
+            selectedItems: data.selectedItems || [],
+            estimatedTotalKES: data.estimatedTotalKES || 0,
+            paymentPreference: data.paymentPreference || paymentPreference,
+            customerMpesaCode: data.customerMpesaCode || customerMpesaCode,
+            ownerPaymentConfig: data.ownerPaymentConfig || activeShop.bookingPaymentConfig || null,
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
+          window.dispatchEvent(new CustomEvent('kedirectory-bookings-updated', {
+            detail: { target: getTargetAnalyticsObj(activeShop) }
+          }));
+        } catch (errStore) {}
+
+        document.getElementById('mktSuccessMsg').textContent = data.message || `Request sent to ${activeShop.name}. Wait for confirmation.`;
+        document.getElementById('mktSuccessRef').textContent = data.bookingRef || '';
+        checkoutView.style.display = 'none';
+        successView.style.display = 'block';
+        document.getElementById('mktOrderForm').reset();
+      } catch (errNet) {
+        showErr('Network error. Please check your connection and try again.');
+      } finally {
+        subBtn.disabled = false;
+        subBtn.textContent = origLabel;
+      }
+    });
+  })();
+</script>

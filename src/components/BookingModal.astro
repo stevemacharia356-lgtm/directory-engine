@@ -3,7 +3,8 @@ import type {
   BookingFormField,
   BookingItem,
   BookingPaymentConfig,
-  BookingRulesConfig
+  BookingRulesConfig,
+  CommerceMode
 } from '../lib/firestore';
 
 export interface Props {
@@ -17,6 +18,7 @@ export interface Props {
   bookingItems?: BookingItem[];
   bookingPaymentConfig?: BookingPaymentConfig;
   bookingRulesConfig?: BookingRulesConfig;
+  commerceMode?: CommerceMode;
 }
 
 const {
@@ -29,8 +31,23 @@ const {
   bookingFormFields = [],
   bookingItems = [],
   bookingPaymentConfig = {},
-  bookingRulesConfig = {}
+  bookingRulesConfig = {},
+  commerceMode = 'booking'
 } = Astro.props;
+
+const isOrderMode = commerceMode === 'order';
+const isHybridMode = commerceMode === 'both';
+
+const pillText = isOrderMode
+  ? '🛒 Order Request · Owner Confirms'
+  : (isHybridMode ? '🛒 Order / Booking · Owner Confirms' : '📅 Booking Request · Owner Confirms');
+const modalHeading = isOrderMode
+  ? `Order from ${businessName}`
+  : (isHybridMode ? `Order or Book — ${businessName}` : `Book ${businessName}`);
+const pickerTitle = isOrderMode ? '🛍️ Select Products' : '🛍️ Select Items / Packages (optional)';
+const submitLabel = isOrderMode ? 'Send Order Request' : (isHybridMode ? 'Send Request' : 'Send Booking Request');
+const rulesTitle = isOrderMode ? 'Order & Delivery Rules' : 'Booking Rules & Conditions';
+const rulesAgreeText = isOrderMode ? 'I have read and agree to these order rules' : 'I have read and agree to these booking rules';
 
 const safeFields = Array.isArray(bookingFormFields) && bookingFormFields.length > 0
   ? bookingFormFields
@@ -66,13 +83,13 @@ const hasRules = ruleItems.length > 0;
 
 <div id="bookingModalOverlay" class="bk-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="bkModalTitle">
   <div class="bk-modal">
-    <button type="button" id="bkCloseBtn" class="bk-close" aria-label="Close booking form">✕</button>
+    <button type="button" id="bkCloseBtn" class="bk-close" aria-label="Close form">✕</button>
 
     <div id="bkFormSection">
       <div class="bk-header">
-        <span class="bk-pill">📅 Booking Request · Owner Confirms</span>
-        <h2 id="bkModalTitle" style="margin:0.35rem 0 0.2rem 0; font-size:1.28rem; color:#0f172a;">Book {businessName}</h2>
-        <p style="margin:0; font-size:0.86rem; color:#64748b;">
+        <span class="bk-pill">{pillText}</span>
+        <h2 id="bkModalTitle" style="margin:0.35rem 0 0.2rem 0; font-size:1.25rem; color:#0f172a;">{modalHeading}</h2>
+        <p style="margin:0; font-size:0.85rem; color:#64748b;">
           No account needed. Your request goes straight to {businessName} to confirm.
         </p>
       </div>
@@ -84,11 +101,11 @@ const hasRules = ruleItems.length > 0;
           <input type="text" id="bkHoneypot" name="websiteUrl" tabindex="-1" autocomplete="off" />
         </div>
 
-        <!-- Optional Visual Catalog Item Picker -->
+        <!-- Visual Catalog Item Picker -->
         {availableItems.length > 0 && (
           <div class="bk-section-box">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.55rem;">
-              <strong style="font-size:0.88rem; color:#0f172a;">🛍️ Select Items / Rooms (optional)</strong>
+              <strong style="font-size:0.88rem; color:#0f172a;">{pickerTitle}</strong>
               <span id="bkCartTotalBadge" style="font-size:0.85rem; font-weight:800; color:#ea580c;">Est. Total: KES 0</span>
             </div>
             <div class="bk-items-picker" id="bkItemsPickerList">
@@ -97,7 +114,7 @@ const hasRules = ruleItems.length > 0;
                 const priceNum = Number(item.priceKES) || 0;
                 const priceTxt = priceNum > 0
                   ? `KES ${priceNum.toLocaleString('en-KE')} ${item.priceUnit || ''}`
-                  : 'Price on request';
+                  : 'Ask for quote';
                 return (
                   <div class="bk-pick-row" data-pick-id={item.id}>
                     <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex:1;">
@@ -193,30 +210,40 @@ const hasRules = ruleItems.length > 0;
           <input type="tel" id="bkCustomerPhone" placeholder="e.g., 0712 345 678 or 0110 345 678" required />
         </div>
 
-        <div class="bk-field">
-          <label for="bkCustomerEmail">Email (optional)</label>
-          <input type="email" id="bkCustomerEmail" placeholder="you@example.com" />
-        </div>
+        {isOrderMode || isHybridMode ? (
+          <div style="margin-bottom:0.75rem;">
+            <button type="button" id="bkToggleEmailBtn" class="bk-opt-link">+ Add email (optional)</button>
+            <div id="bkOptionalEmailWrap" class="bk-field" style="display:none; margin-top:0.45rem;">
+              <label for="bkCustomerEmail">Email (optional)</label>
+              <input type="email" id="bkCustomerEmail" placeholder="you@example.com" />
+            </div>
+          </div>
+        ) : (
+          <div class="bk-field">
+            <label for="bkCustomerEmail">Email (optional)</label>
+            <input type="email" id="bkCustomerEmail" placeholder="you@example.com" />
+          </div>
+        )}
 
         <div class="bk-field">
-          <label for="bkNotes">Special Requests / Notes (optional)</label>
-          <textarea id="bkNotes" rows="2" maxlength="500" placeholder="Delivery location, room preference, or extra details..."></textarea>
+          <label for="bkNotes">{isOrderMode ? 'Delivery Note / Extra Details (optional)' : 'Special Requests / Notes (optional)'}</label>
+          <textarea id="bkNotes" rows="2" maxlength="500" placeholder={isOrderMode ? 'Color, quantity detail, or landmark...' : 'Delivery location, room preference, or extra details...'}></textarea>
         </div>
 
         <!-- Direct Payment Preference (Always Optional — Never Required to Submit!) -->
         <div class="bk-section-box" style="background:#f8fafc;">
           <strong style="display:block; font-size:0.88rem; color:#0f172a; margin-bottom:0.25rem;">
-            💳 How would you prefer to pay? (No payment required to book)
+            💳 How would you prefer to pay? (No payment required now)
           </strong>
           <p style="margin:0 0 0.55rem 0; font-size:0.78rem; color:#64748b;">
-            All payments go directly to {businessName}. Choose what suits you best:
+            All payments go directly to {businessName} (0% commission). Choose what suits you best:
           </p>
 
           <div class="bk-radio-stack">
             {(acceptsArrival || (!acceptsAfter && !acceptsBefore)) && (
               <label class="bk-radio-option">
                 <input type="radio" name="bkPayPref" value="pay_on_arrival" checked />
-                <span>💵 Pay when I arrive / on delivery</span>
+                <span>💵 {isOrderMode ? 'Pay on delivery / pickup' : 'Pay when I arrive / on delivery'}</span>
               </label>
             )}
             {acceptsAfter && (
@@ -276,11 +303,11 @@ const hasRules = ruleItems.length > 0;
           </div>
         </div>
 
-        <!-- Business Booking Rules & Conditions -->
+        <!-- Business Rules & Conditions -->
         {hasRules && (
           <div class="bk-section-box" style="background:#fffbeb; border-color:#fde68a;">
             <strong style="display:block; font-size:0.88rem; color:#92400e; margin-bottom:0.35rem;">
-              📜 {businessName} Booking Rules &amp; Conditions
+              📜 {businessName} {rulesTitle}
             </strong>
             <ul style="margin:0 0 0.6rem 1.1rem; padding:0; font-size:0.82rem; color:#78350f; line-height:1.5;">
               {ruleItems.map((rule) => (
@@ -289,7 +316,7 @@ const hasRules = ruleItems.length > 0;
             </ul>
             <label style="display:flex; align-items:flex-start; gap:0.45rem; font-size:0.83rem; font-weight:700; color:#0f172a; cursor:pointer;">
               <input type="checkbox" id="bkAcceptRulesCheck" required style="margin-top:2px; width:16px; height:16px; accent-color:#ea580c;" />
-              <span>I have read and agree to these booking rules <span style="color:#dc2626;">*</span></span>
+              <span>{rulesAgreeText} <span style="color:#dc2626;">*</span></span>
             </label>
           </div>
         )}
@@ -305,7 +332,7 @@ const hasRules = ruleItems.length > 0;
         <div id="bkErrorBox" class="bk-error" style="display:none;"></div>
 
         <button type="submit" id="bkSubmitBtn" class="bk-submit-btn">
-          Send Booking Request
+          {submitLabel}
         </button>
       </form>
     </div>
@@ -316,14 +343,14 @@ const hasRules = ruleItems.length > 0;
       <h2 style="margin:0 0 0.4rem 0; color:#0f172a; font-size:1.3rem;">Request Sent — Wait for Confirmation</h2>
       <p id="bkSuccessMsg" style="color:#334155; font-size:0.94rem; line-height:1.55; margin-bottom:0.85rem;"></p>
       <div class="bk-ref-badge">
-        Booking Ref: <strong id="bkSuccessRef"></strong>
+        Reference: <strong id="bkSuccessRef"></strong>
       </div>
       <p style="font-size:0.82rem; color:#475569; margin:0.85rem 0 0 0; background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid #e2e8f0;">
-        📌 Saved in <strong>My Bookings</strong> on this browser for <strong>30 days</strong> so you can check if {businessName} confirmed or follow up anytime.
+        📌 Saved in <strong>My Orders &amp; Bookings</strong> on this browser for <strong>30 days</strong> so you can check if {businessName} confirmed or follow up anytime.
       </p>
       <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:1rem;">
         <button type="button" id="bkOpenTrackerAfterSuccess" class="bk-submit-btn" style="flex:1; background:#ea580c;">
-          📋 View My Bookings
+          📋 View My Orders &amp; Bookings
         </button>
         <button type="button" id="bkDoneBtn" class="bk-submit-btn" style="flex:1; background:#0f172a;">
           Done
@@ -462,7 +489,7 @@ const hasRules = ruleItems.length > 0;
     padding: 0.62rem 0.75rem;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
-    font-size: 0.94rem;
+    font-size: 1rem;
     font-family: inherit;
     box-sizing: border-box;
     background: #fff;
@@ -470,6 +497,16 @@ const hasRules = ruleItems.length > 0;
   .bk-field input:focus, .bk-field select:focus, .bk-field textarea:focus, .bk-mini-input:focus {
     outline: none;
     border-color: #ea580c;
+  }
+  .bk-opt-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #0066cc;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
   }
   .bk-radio-stack {
     display: flex;
@@ -531,7 +568,7 @@ const hasRules = ruleItems.length > 0;
     padding: 0.45rem 0.6rem;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    font-size: 0.95rem;
+    font-size: 1rem;
   }
   .bk-error {
     background: #fef2f2;
@@ -567,7 +604,7 @@ const hasRules = ruleItems.length > 0;
   }
 </style>
 
-<script define:vars={{ targetType, directoryId, listingId, businessId, businessName, businessUrl, availableItems, hasRules }}>
+<script define:vars={{ targetType, directoryId, listingId, businessId, businessName, businessUrl, availableItems, hasRules, submitLabel }}>
   const CHALLENGE_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/getBookingChallenge';
   const SUBMIT_URL = 'https://us-central1-directory-engine-7a41f.cloudfunctions.net/submitBooking';
   const STORAGE_KEY = 'kedirectory_my_bookings_v1';
@@ -613,7 +650,7 @@ const hasRules = ruleItems.length > 0;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
       window.dispatchEvent(new CustomEvent('kedirectory-bookings-updated'));
     } catch (e) {
-      console.warn('Could not save booking history:', e);
+      console.warn('Could not save history:', e);
     }
   }
 
@@ -693,6 +730,16 @@ const hasRules = ruleItems.length > 0;
     const doneBtn = document.getElementById('bkDoneBtn');
     const openTrackerBtn = document.getElementById('bkOpenTrackerAfterSuccess');
     const form = document.getElementById('bkBookingForm');
+    const toggleEmailBtn = document.getElementById('bkToggleEmailBtn');
+    const emailWrap = document.getElementById('bkOptionalEmailWrap');
+
+    if (toggleEmailBtn && emailWrap) {
+      toggleEmailBtn.addEventListener('click', () => {
+        const isHidden = emailWrap.style.display === 'none';
+        emailWrap.style.display = isHidden ? 'block' : 'none';
+        toggleEmailBtn.textContent = isHidden ? '− Hide email' : '+ Add email (optional)';
+      });
+    }
 
     // Quantity controls
     document.querySelectorAll('[data-qty-plus]').forEach((btn) => {
@@ -775,7 +822,7 @@ const hasRules = ruleItems.length > 0;
 
         const customerName = document.getElementById('bkCustomerName').value.trim();
         const rawPhone = document.getElementById('bkCustomerPhone').value.replace(/[\s\-().]/g, '');
-        const customerEmail = document.getElementById('bkCustomerEmail').value.trim();
+        const customerEmail = (document.getElementById('bkCustomerEmail')?.value || '').trim();
         const notes = document.getElementById('bkNotes').value.trim();
         const captchaAnswer = document.getElementById('bkCaptchaAnswer').value.trim();
         const honeypot = document.getElementById('bkHoneypot').value;
@@ -791,7 +838,7 @@ const hasRules = ruleItems.length > 0;
 
         const rulesCheck = document.getElementById('bkAcceptRulesCheck');
         if (hasRules && rulesCheck && !rulesCheck.checked) {
-          showErr('Please tick the box confirming you have read the booking rules.');
+          showErr('Please tick the box confirming you have read the rules.');
           return;
         }
 
@@ -840,14 +887,13 @@ const hasRules = ruleItems.length > 0;
 
           const data = await resp.json();
           if (!resp.ok || !data.success) {
-            showErr(data.error || 'Could not send booking request. Please try again.');
+            showErr(data.error || 'Could not send request. Please try again.');
             loadChallenge();
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Send Booking Request';
+            submitBtn.textContent = submitLabel || 'Send Request';
             return;
           }
 
-          // Save locally for 30 days so customer can check live status & follow up
           saveBookingTo30DayHistory({
             bookingId: data.bookingId,
             bookingRef: data.bookingRef,
@@ -865,7 +911,7 @@ const hasRules = ruleItems.length > 0;
           });
 
           document.getElementById('bkFormSection').style.display = 'none';
-          document.getElementById('bkSuccessMsg').textContent = data.message || `Your booking request has been sent to ${businessName}. Please wait for the owner to confirm.`;
+          document.getElementById('bkSuccessMsg').textContent = data.message || `Your request has been sent to ${businessName}. Please wait for the owner to confirm.`;
           document.getElementById('bkSuccessRef').textContent = data.bookingRef || '';
           document.getElementById('bkSuccessSection').style.display = 'block';
           form.reset();
@@ -875,7 +921,7 @@ const hasRules = ruleItems.length > 0;
           showErr('Network error. Please check your internet connection and try again.');
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Send Booking Request';
+          submitBtn.textContent = submitLabel || 'Send Request';
         }
       });
     }
