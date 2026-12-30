@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V3.0 (PHASE 6B COMPLETE: ZERO-COMMISSION LOCAL MARKETPLACE, AUTO TOWN HUBS & SHOPKEEPER AI)
+# Knowledge Base — KEDIRECTORY ENGINE V3.1 (PHASE 0A COMPLETE: EMPLOYEE PORTAL DOC PARITY, NO COVER-PHOTO FALLBACK ON ITEMS, SINGLE-ROW PILLS & MOBILE CLEARANCE)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory + Zero-Commission Local Marketplace. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, self-created `niche_location` standalone business pages, the `/marketplace/` product & service hub, and auto-generated `/marketplace/{town}/` hubs (when a town reaches 4+ active items). Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -10,6 +10,7 @@ LIVE DOMAIN & ECOSYSTEM URLS
 - Public Site: `kedirectory.co.ke`
 - Admin Dashboard: `admin-dashboard-dc821.web.app`
 - Owner Dashboard: `owners.kedirectory.co.ke`
+- Employee Portal: `employee.kedirectory.co.ke`
 - Search Verification: Google Search Console (verified), Bing Webmaster Tools (verified)
 
 URL STRUCTURE (NEVER CHANGES)
@@ -30,30 +31,30 @@ The Engine is 100% driven by AI-generated layouts stored in Firestore (`nicheFie
 - Unknown Means No: Empty/null/false/0 fields hide that section.
 - Fallback: `defaultLayout` if AI layout is missing.
 
-UNIFIED NICHE LOADING, COMMERCE MODE & MARKETPLACE DATA (V2.3 / V2.9 / V2.9.5 / V3.0)
+UNIFIED NICHE LOADING, COMMERCE MODE & MARKETPLACE DATA (V2.3 / V2.9 / V2.9.5 / V3.0 / V3.1)
 `src/lib/firestore.ts` loads `fields`, `layout`, `commerceMode`, `commerceLabels`, `bookingFormFields`, AND `bookingCatalogTemplate.sectionTitle` (`bookingCatalogTitle`) from `nicheFields/{nicheSlug}` for EVERY niche (cached build-wide via `getAllNicheFieldsMap()`).
 `nicheSlug` is the authoritative key — used intact, never split on `-` and never stripped of hyphens.
 - **`inferCommerceMode()` / `getCommerceLabels()`:** Resolves `'order' | 'booking' | 'both'` and matching labels (`Order Now` / `Book Now` / `Order / Book Now`).
 - **`isEntityGated()`:** Central build-time Standing Gate check matching backend `isListingLocked()`.
-- **`getMarketplaceData()` (build-time cached):** Collects active `bookingItems` (`available !== false`) from all published, verified, `bookingsEnabled === true`, non-gated (`!isEntityGated`) directory listings and standalone `businesses` (`ownerUid` required on legacy/standalone). Sorts items with real product photos (`hasOwnPhoto: true`) first, then cover photos, then newest `bookingCatalogUpdatedAt`, then alphabetical. Builds `shopsByKey` for the Quick-Order Drawer and automatically generates `townHubs` for every town with **`>= 4` active items**.
+- **`getMarketplaceData()` (build-time cached):** Collects active `bookingItems` (`available !== false`) from all published, verified, `bookingsEnabled === true`, non-gated (`!isEntityGated`) directory listings and standalone `businesses` (`ownerUid` required on legacy/standalone). Never falls back to shop cover photo (`primaryPhoto` is `''` when item has no own photo). Sorts items with real product photos (`hasOwnPhoto: true`) first, then newest `updatedAt` (`bookingCatalogUpdatedAt`), then alphabetical. Builds `shopsByKey` for the Quick-Order Drawer and automatically generates `townHubs` for every town with **`>= 4` active items**.
 Build-time caches (`cachedDirectoriesSummary`, `cachedPublishedBusinesses`, `cachedNicheFieldsMap`, `cachedPublishedDirectoriesFull`, `cachedMarketplaceData`) prevent duplicate Firestore reads.
 
-LAYOUT SECTION CONTRACT & UX HIERARCHY (V2.7 / V2.9.4 / V2.9.5 / V2.9.9 / V3.0)
+LAYOUT SECTION CONTRACT & UX HIERARCHY (V2.7 / V2.9.4 / V2.9.5 / V2.9.9 / V3.0 / V3.1)
 `[slug].astro` renders: `hero`, `primary_actions`, (`TableOfContents` + `BookingShowcase`), `photos`, `decision_facts`, `details_table`, `location`, `deep_content`.
 - **Hero & Primary Actions First:** Hero sits at top, followed immediately by Primary Actions (Call, WhatsApp, commerce-aware `Order Now` / `Order / Book Now` / `Book Now`, Website, Social Media buttons) and **1-tap Quick-Jump Anchor Pills** (`🛍️ Shop & Prices (X)` → `#shop`, `📍 Map & Directions` → `#location`, `💬 FAQs & Review` → `#deep_content`), keeping 100% of Shop + Profile content naturally visible on one canonical page.
 - **On This Page (`TableOfContents`):** Positioned immediately below primary actions (`#shop` label adapts to `Shop & Prices` vs `Prices & Booking`).
-- **Visual Shop / Booking Showcase (`BookingShowcase.astro`, V3.0):** Carries both `#booking_showcase` and `#shop` anchors (`scroll-margin-top: 90px`), `commerceMode` labels, `"Prices updated [Month Year]"` freshness badge, 2-column mobile grid, 6-item progressive disclosure (`"Show all X items"` toggle keeping 100% in DOM for Google SEO), `?item={itemId}` highlight & auto-scroll, 1-tap `Copy Till / Paybill / M-Pesa` buttons, anti-scam 0%-fee reminder, and pre-filled item WhatsApp fallback (`Hi [Shop], I saw [Item]...`).
+- **Visual Shop / Booking Showcase (`BookingShowcase.astro`, V3.1):** Carries both `#booking_showcase` and `#shop` anchors (`scroll-margin-top: 90px`), `commerceMode` labels, `"Prices updated [Month Year]"` freshness badge, 2-column mobile grid, clean SVG `.bks-no-photo-tile` placeholder when item has no own photo (never repeating shop cover photo `fallbackCoverImage`), `cleanLabel()` stripping stray trailing `.` periods on headings/categories, 2-line mobile title clamp, single horizontally scrollable `.bks-cats` category pill row, 6-item progressive disclosure (`"Show all X items"` toggle keeping 100% in DOM for Google SEO), `?item={itemId}` highlight & auto-scroll, 1-tap `Copy Till / Paybill / M-Pesa` buttons, anti-scam 0%-fee reminder, and pre-filled item WhatsApp fallback (`Hi [Shop], I saw [Item]...`).
 - **Quick Facts & Details (V2.9.9 Progressive Disclosure):** `decision_facts` shows first 8 highlights + toggle; `details_table` shows `Operating Hours` + first 5 rows + toggle (100% in DOM for SEO).
 - **Written Directions (`WrittenDirections.astro`, V2.9.4):** 3-line clamp + smooth chevron toggle (full text in DOM).
 - **Photo Gallery:** Accordion categories (first open) with compact thumbnails and full-size lightbox (`galleryPhotos`).
 - **Listing FAQs & Full Review Blog Accordion (V2.9.9):** Clean `.ke-blog-accordion` matching `TableOfContents`, `ListingFaqs`, and `InternalLinks`.
 
-ZERO-COMMISSION LOCAL MARKETPLACE HUB & AUTO TOWN HUBS (V3.0 — PHASE 6B)
+ZERO-COMMISSION LOCAL MARKETPLACE HUB & AUTO TOWN HUBS (V3.0 / V3.1 — PHASE 6B + PHASE 0A)
 - **Header 2-Tab Navigation (`Header.astro` & `index.astro`):** Compact pill switcher (`Businesses` `/` | `Marketplace` `/marketplace/`) across every page, plus safe JSON-LD escaping (`<` → `\u003c`).
 - **`src/pages/marketplace/index.astro` & `src/pages/marketplace/[town].astro`:** Render `MarketplaceHub.astro` using `getMarketplaceData()` and `generateMarketplaceSchema()` (`CollectionPage` + `ItemList` + `Product`/`Service` + `Offer` + `BreadcrumbList`). Town pages (`/marketplace/{townSlug}/`) auto-generate whenever a town reaches **4+ active items**.
-- **`src/components/MarketplaceHub.astro` (2-Stage Cognitive UX):**
-  - **Stage 1 — Browse Grid:** Mobile 2-column visual grid (desktop 3-col), strictly 4 fields per card (Photo w/ `📷 X` multi-photo indicator, Item Name, Bold KES Price, Town), Shopkeeper AI search bar + starter chips, crawlable Town Hub pills, Search/Town/Category filters, `All` / `Buy Products` / `Book Services` pills, and 24-item pagination keeping 100% of crawlable `<a href="...?item=...#shop">` cards in DOM.
-  - **Stage 2 — Quick-Order Decision Drawer (`#mktDrawerOverlay`):** Interactive 1–3 photo gallery switcher, full item description, freshness date, shop hours, verified & payment trust badges, 1-tap `Copy Till / Paybill / M-Pesa` + anti-scam 0%-fee note, shop rules, `"More from this shop"` quick-switch chips, 3 buyer actions (`Order / Book Now`, pre-filled `💬 Ask Shop on WhatsApp`, `📍 See Full Shop Profile, Map & Reviews →`), inline checkout submitting to untouched `submitBooking` (HMAC math check, honeypot, dynamic `bookingFormFields`, optional collapsed email, rules checkbox), saves to `kedirectory_my_bookings_v1` for 30 days, sets dynamic `data-an-*` shop attribution & dispatches `kedirectory-bookings-updated` with `{ detail: { target } }`. Exposes `window.openMarketplaceItemByUrl()` so AI chat links open the drawer in-place.
+- **`src/components/MarketplaceHub.astro` (2-Stage Cognitive UX, V3.1):**
+  - **Stage 1 — Browse Grid:** Mobile 2-column visual grid (desktop 3-col), strictly 4 fields per card (Photo w/ `📷 X` multi-photo indicator or crisp SVG `.mkt-card-placeholder` when no item photo exists, Item Name, Bold KES Price, Town), Shopkeeper AI search bar + starter chips, crawlable Town Hub pills (single-row horizontally scrollable on mobile), Search/Town/Category filters, `All` / `Buy Products` / `Book Services` single-row scrollable pills, `5.5rem` `.mkt-grid-section` bottom clearance above floating pills, and 24-item pagination keeping 100% of crawlable `<a href="...?item=...#shop">` cards in DOM.
+  - **Stage 2 — Quick-Order Decision Drawer (`#mktDrawerOverlay`):** Interactive 1–3 photo gallery switcher (strictly item's own photos — hides gallery cleanly if item has no photo, never repeating `shop.thumbnail`), full item description, freshness date, shop hours, verified & payment trust badges, 1-tap `Copy Till / Paybill / M-Pesa` + anti-scam 0%-fee note, shop rules, `"More from this shop"` quick-switch chips, 3 buyer actions (`Order / Book Now`, pre-filled `💬 Ask Shop on WhatsApp`, `📍 See Full Shop Profile, Map & Reviews →`), inline checkout submitting to untouched `submitBooking` (HMAC math check, honeypot, dynamic `bookingFormFields`, optional collapsed email, rules checkbox), saves to `kedirectory_my_bookings_v1` for 30 days, sets dynamic `data-an-*` shop attribution & dispatches `kedirectory-bookings-updated` with `{ detail: { target } }`. Exposes `window.openMarketplaceItemByUrl()` so AI chat links open the drawer in-place.
 
 SINGLE-LISTING DIRECTORY SEO & MARKETPLACE CARDS (V2.9.7 / V3.0)
 `src/pages/[directory]/index.astro` adapts dynamically to `listings.length` (`1 featured listing` vs `Compare All X Options`), locks `canonicalURL` to `https://kedirectory.co.ke/{dir}/`, adds a town Marketplace hub pill when `townHub` exists, passes `{ gated, canonicalUrl, locationDisplay }` to listing schemas, and displays `From KES X · Y items` pills + `🛍️ Shop & Order` / `Prices & Book` (`#shop`) buttons on active catalog cards.
@@ -87,7 +88,7 @@ SECURITY, STANDING GATE & JSON-LD SCHEMAS (V2.9.3 / V3.0)
 
 ALL FILES
 - `src/lib/registry.ts` — Regex patterns per niche
-- `src/lib/firestore.ts` — Firebase Admin SDK, types (`CommerceMode`, `CommerceLabels`, `BookingItem`, `MarketplaceData`, `MarketplaceProductItem`, `MarketplaceShopMeta`, `MarketplaceTownSummary`), `inferCommerceMode()`, `getCommerceLabels()`, `isEntityGated()`, `getMarketplaceData()`, `getAllNicheFieldsMap()`, `getRelatedDirectories()`, `getAllPublishedBusinesses()`, `getAllPublishedDirectoriesSummary()`, `getNicheLocationPages()`, `getCrossLinks()`, `getBookingFormFields()`, `getBookingCatalogTitle()`, strict `sanitizeHtml()`
+- `src/lib/firestore.ts` — Firebase Admin SDK, types (`CommerceMode`, `CommerceLabels`, `BookingItem`, `MarketplaceData`, `MarketplaceProductItem`, `MarketplaceShopMeta`, `MarketplaceTownSummary`), `inferCommerceMode()`, `getCommerceLabels()`, `isEntityGated()`, `getMarketplaceData()` (no cover-photo fallback on items), `getAllNicheFieldsMap()`, `getRelatedDirectories()`, `getAllPublishedBusinesses()`, `getAllPublishedDirectoriesSummary()`, `getNicheLocationPages()`, `getCrossLinks()`, `getBookingFormFields()`, `getBookingCatalogTitle()`, strict `sanitizeHtml()`
 - `src/lib/schema.ts` — JSON-LD generators incl. `buildOfferCatalogBlock()` and `generateMarketplaceSchema()`
 - `src/layouts/BaseLayout.astro` — HTML shell, `--booking` token, Firebase SDK init, `<MyBookingsDrawer />`, non-blocking `AnalyticsContext` tracker (`window.__keTrackAnalyticsEvent`, `ev.detail.target` support)
 - `src/components/Header.astro` — Sticky header with `Businesses` | `Marketplace` 2-tab switch & safe `BreadcrumbList`
@@ -95,9 +96,9 @@ ALL FILES
 - `src/components/InternalLinks.astro` — 3-way internal linking accordion
 - `src/components/LocationIntro.astro` — Truncated location description
 - `src/components/ChatWidget.astro` — AI Assistant widget (`homepage`, `directory`, `listing` commerce-aware, `marketplace` Shopkeeper AI w/ `buyerTown` sync & `?item=` drawer hook)
-- `src/components/BookingShowcase.astro` — Visual Shop/Catalog showcase (`#shop` + `#booking_showcase`, 2-col mobile grid, 6-item progressive disclosure, `?item=` highlight, freshness pill, `Copy` M-Pesa, anti-scam note, pre-filled item WhatsApp)
+- `src/components/BookingShowcase.astro` — Visual Shop/Catalog showcase (`#shop` + `#booking_showcase`, 2-col mobile grid, `.bks-no-photo-tile` placeholder with zero cover-photo fallback, stray `.` cleanup, single-row `.bks-cats`, 6-item progressive disclosure, `?item=` highlight, freshness pill, `Copy` M-Pesa, anti-scam note, pre-filled item WhatsApp)
 - `src/components/BookingModal.astro` — Commerce-aware Order/Booking modal (collapsed optional email in order/both mode, HMAC math check, honeypot, Kenya phone validation, 30-day save)
-- `src/components/MarketplaceHub.astro` — Reusable Marketplace UI: 2-column mobile grid (4 fields/card) + Stage 2 Quick-Order Decision Drawer (1–3 photos, trust badges, copy M-Pesa, same-shop cart, inline `submitBooking` checkout)
+- `src/components/MarketplaceHub.astro` — Reusable Marketplace UI: 2-column mobile grid (4 fields/card, SVG placeholder for no-photo items, single-row mobile pills, `5.5rem` bottom clearance) + Stage 2 Quick-Order Decision Drawer (1–3 item-only photos, trust badges, copy M-Pesa, same-shop cart, inline `submitBooking` checkout)
 - `src/components/MyBookingsDrawer.astro` — Floating 30-day **`My Orders & Bookings`** tracker
 - `src/components/GlobalFaq.astro`, `ListingFaqs.astro`, `BlogArticle.astro`, `TableOfContents.astro`, `MapFacade.astro`, `WrittenDirections.astro`, `PhoneButton.astro`, `WhatsAppButton.astro`
 - `src/pages/index.astro` — Protected #1 homepage with 2-tab header switch, `.ke-mkt-banner`, location selector, Featured Local Businesses filter, and full SEO mesh
@@ -108,6 +109,7 @@ ALL FILES
 - `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with `commerceMode`, `OfferCatalog` JSON-LD, 1-tap `#shop`/`#location`/`#deep_content` jump pills, `BookingShowcase`, `BookingModal`, `ChatWidget`, progressive disclosure, Standing Gate
 - `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `commerceMode`, `OfferCatalog` JSON-LD, `#shop` jump pill, `BookingShowcase`, `BookingModal`, `ChatWidget`, Standing Gate
 - `astro.config.mjs`, `firebase.json`, `.github/workflows/deploy.yml`
+- `ENGINE-KNOWLEDGE.md` — This file (V3.1)
 
 KEY RULES
 - Only published directories, businesses, and non-gated active Marketplace items rendered.
