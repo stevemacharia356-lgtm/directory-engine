@@ -143,7 +143,7 @@ const INITIAL_GRID_LIMIT = 24;
 </section>
 
 <!-- STAGE 1: VISUAL 2-COLUMN MOBILE PRODUCT GRID (4 CLEAN DATA POINTS PER CARD) -->
-<section aria-label="Marketplace items">
+<section class="mkt-grid-section" aria-label="Marketplace items">
   {items.length === 0 ? (
     <div class="mkt-empty">
       <p style="font-size:1.05rem; font-weight:700; color:#0f172a; margin:0 0 0.4rem;">Marketplace items are being added right now</p>
@@ -192,8 +192,12 @@ const INITIAL_GRID_LIMIT = 24;
                       height="240"
                     />
                   ) : (
-                    <div class="mkt-card-placeholder">
-                      <span>{item.nicheDisplay}</span>
+                    <div class="mkt-card-placeholder" aria-hidden="true">
+                      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <path d="M16 10a4 4 0 0 1-8 0"></path>
+                      </svg>
                     </div>
                   )}
                   {item.photoCount > 1 && (
@@ -394,7 +398,7 @@ const INITIAL_GRID_LIMIT = 24;
   .mkt-towns-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .55rem; font-size: .92rem; color: #0f172a; }
   .mkt-towns-note { font-size: .8rem; color: #64748b; }
   .mkt-town-links, .mkt-other-towns { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
-  .mkt-town-pill { display: inline-flex; align-items: center; gap: .35rem; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; padding: .32rem .72rem; border-radius: 999px; font-size: .82rem; font-weight: 600; text-decoration: none; }
+  .mkt-town-pill { display: inline-flex; align-items: center; gap: .35rem; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; padding: .32rem .72rem; border-radius: 999px; font-size: .82rem; font-weight: 600; text-decoration: none; flex-shrink: 0; white-space: nowrap; }
   .mkt-town-pill:hover { border-color: #ea580c; background: #fff7ed; color: #c2410c; text-decoration: none; }
   .mkt-town-count { background: #ffedd5; color: #c2410c; font-size: .72rem; font-weight: 800; padding: .08rem .42rem; border-radius: 999px; }
   .mkt-back-all { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .9rem; font-size: .85rem; }
@@ -404,10 +408,12 @@ const INITIAL_GRID_LIMIT = 24;
   .mkt-filter-input, .mkt-filter-select { flex: 1 1 170px; min-width: 0; padding: .62rem .8rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: .95rem; background: #f8fafc; color: #0f172a; }
   .mkt-filter-input:focus, .mkt-filter-select:focus { outline: none; border-color: #ea580c; background: #fff; }
   .mkt-mode-row { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .7rem; }
-  .mkt-mode-pills { display: flex; gap: .4rem; flex-wrap: wrap; }
-  .mkt-mode-pill { background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; padding: .34rem .75rem; border-radius: 999px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+  .mkt-mode-pills { display: flex; gap: .4rem; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .mkt-mode-pills::-webkit-scrollbar { display: none; }
+  .mkt-mode-pill { flex-shrink: 0; white-space: nowrap; background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; padding: .34rem .75rem; border-radius: 999px; font-size: .8rem; font-weight: 700; cursor: pointer; }
   .mkt-mode-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
   .mkt-result-count { font-size: .8rem; font-weight: 600; color: #64748b; }
+  .mkt-grid-section { padding-bottom: 5.5rem; }
   .mkt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
   .mkt-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 6px rgba(15,23,42,.04); transition: transform .15s, box-shadow .15s, border-color .15s; }
   .mkt-card:hover { transform: translateY(-2px); border-color: #fdba74; box-shadow: 0 6px 16px rgba(15,23,42,.08); }
@@ -417,7 +423,7 @@ const INITIAL_GRID_LIMIT = 24;
   .mkt-card-link:hover { text-decoration: none; }
   .mkt-card-img-wrap { position: relative; aspect-ratio: 4/3; background: #f1f5f9; overflow: hidden; }
   .mkt-card-img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-  .mkt-card-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: .75rem; text-align: center; font-size: .82rem; font-weight: 700; color: #475569; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); }
+  .mkt-card-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #3b82f6; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); }
   .mkt-photo-badge { position: absolute; top: 6px; right: 6px; background: rgba(15,23,42,.74); color: #fff; font-size: .68rem; font-weight: 700; padding: .14rem .42rem; border-radius: 999px; }
   .mkt-card-body { padding: .68rem .72rem; display: flex; flex-direction: column; gap: .25rem; flex: 1; }
   .mkt-card-name { margin: 0; font-size: .92rem; font-weight: 700; color: #0f172a; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -489,6 +495,8 @@ const INITIAL_GRID_LIMIT = 24;
   @media (max-width: 640px) {
     .mkt-hero { padding: 1.5rem 1rem; }
     .mkt-hero-title { font-size: 1.55rem; }
+    .mkt-town-links { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+    .mkt-town-links::-webkit-scrollbar { display: none; }
     .mkt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
     .mkt-card-body { padding: .55rem .6rem; }
     .mkt-card-name { font-size: .86rem; }
@@ -520,13 +528,11 @@ const INITIAL_GRID_LIMIT = 24;
       return d.length === 10 && d.startsWith('0') ? '254' + d.slice(1) : d;
     }
 
-    // Remember buyer town for "near me" Shopkeeper AI
     if (activeTown && activeTown.locationDisplay) {
       window.__keBuyerTown = activeTown.locationDisplay;
       try { localStorage.setItem(TOWN_KEY, activeTown.locationDisplay); } catch (e) {}
     }
 
-    // AI search bar
     const aiInput = document.getElementById('mktAiInput');
     const aiBtn = document.getElementById('mktAiBtn');
     function sendToAi(q) {
@@ -540,7 +546,6 @@ const INITIAL_GRID_LIMIT = 24;
       btn.addEventListener('click', () => sendToAi(btn.getAttribute('data-mkt-prompt')));
     });
 
-    // Filtering + pagination
     const grid = document.getElementById('mktGrid');
     const cards = grid ? Array.from(grid.querySelectorAll('.mkt-card')) : [];
     const searchEl = document.getElementById('mktSearchInput');
@@ -634,7 +639,6 @@ const INITIAL_GRID_LIMIT = 24;
       });
     }
 
-    // Drawer state
     const overlay = document.getElementById('mktDrawerOverlay');
     const modal = document.getElementById('mktDrawerModal');
     const closeBtn = document.getElementById('mktDrawerClose');
@@ -750,7 +754,6 @@ const INITIAL_GRID_LIMIT = 24;
       activeItem = item;
       cartQty = { [item.id]: 1 };
 
-      // Dynamic analytics attribution to exact shop
       if (modal) {
         modal.setAttribute('data-an-type', shop.targetType);
         modal.setAttribute('data-an-dir', shop.directoryId || '');
@@ -759,12 +762,11 @@ const INITIAL_GRID_LIMIT = 24;
         modal.setAttribute('data-an-slug', shop.slug || '');
       }
 
-      // Photos (1–3 angles, fallback to cover photo)
+      // Real item photos only — never repeat shop cover photo on no-photo items
       const photos = Array.isArray(item.photos) ? item.photos.filter((p) => p && p.src).slice(0, 3) : [];
-      const fallbackSrc = safeImgUrl(shop.thumbnail);
       const mainImg = document.getElementById('mktDrawerMainImg');
       const thumbsEl = document.getElementById('mktDrawerThumbs');
-      const mainSrc = photos[0]?.src ? safeImgUrl(photos[0].src) : fallbackSrc;
+      const mainSrc = photos[0]?.src ? safeImgUrl(photos[0].src) : '';
       if (mainImg) {
         mainImg.src = mainSrc || '';
         mainImg.alt = photos[0]?.alt || item.name;
@@ -809,7 +811,6 @@ const INITIAL_GRID_LIMIT = 24;
       document.getElementById('mktDrawerShopName').textContent = shop.name;
       document.getElementById('mktDrawerShopMeta').textContent = `📍 ${shop.locationDisplay}${shop.hours ? ' • ' + shop.hours.split('\n')[0].slice(0, 40) : ''}`;
 
-      // Trust badges & direct M-Pesa copy
       const pc = shop.bookingPaymentConfig || {};
       const badges = [];
       if (pc.acceptsPayOnArrival !== false) badges.push('💵 Pay on Delivery / Arrival');
@@ -830,7 +831,6 @@ const INITIAL_GRID_LIMIT = 24;
         payBox.style.display = 'none';
       }
 
-      // Rules
       const rc = shop.bookingRulesConfig || {};
       const rulesArr = [];
       if (rc.serviceMode) rulesArr.push(rc.serviceMode);
@@ -845,7 +845,6 @@ const INITIAL_GRID_LIMIT = 24;
         rulesBox.style.display = 'none';
       }
 
-      // More from this shop
       const otherItems = (shop.items || []).filter((it) => String(it.id) !== String(item.id)).slice(0, 8);
       const moreShopWrap = document.getElementById('mktMoreFromShopWrap');
       const moreShopList = document.getElementById('mktMoreFromShopList');
@@ -866,7 +865,6 @@ const INITIAL_GRID_LIMIT = 24;
         moreShopWrap.style.display = 'none';
       }
 
-      // Action buttons
       const orderBtn = document.getElementById('mktDrawerOrderBtn');
       orderBtn.textContent = shop.commerceMode === 'order' ? '🛒 Order Now' : (shop.commerceMode === 'both' ? '🛒 Order / Book Now' : '📅 Book Now');
       const waEl = document.getElementById('mktDrawerWaBtn');
@@ -903,7 +901,6 @@ const INITIAL_GRID_LIMIT = 24;
 
       renderCart();
 
-      // Dynamic AI niche checkout fields
       const fieldsWrap = document.getElementById('mktCoNicheFields');
       const fields = Array.isArray(activeShop.bookingFormFields) && activeShop.bookingFormFields.length > 0
         ? activeShop.bookingFormFields
@@ -933,7 +930,6 @@ const INITIAL_GRID_LIMIT = 24;
         return `<div class="mkt-co-field"><label for="${id}">${esc(f.label)}${star}</label><input type="text" id="${id}" data-mkt-nf="${esc(f.fieldName)}" ${req} /></div>`;
       }).join('');
 
-      // Payment radios
       const pc = activeShop.bookingPaymentConfig || {};
       const opts = [];
       if (pc.acceptsPayOnArrival !== false) opts.push({ v: 'pay_on_arrival', l: '💵 Pay on delivery / arrival' });
@@ -949,7 +945,6 @@ const INITIAL_GRID_LIMIT = 24;
         r.addEventListener('change', () => { mpesaWrap.style.display = (r.value === 'paid_now' && r.checked) ? 'block' : 'none'; });
       });
 
-      // Rules checkbox
       const rc = activeShop.bookingRulesConfig || {};
       const rules = [];
       if (rc.advanceNotice) rules.push(rc.advanceNotice);
@@ -974,7 +969,6 @@ const INITIAL_GRID_LIMIT = 24;
       modal.scrollTop = 0;
     }
 
-    // Intercept product card clicks
     document.addEventListener('click', (e) => {
       const link = e.target.closest('[data-open-drawer-item]');
       if (!link) return;
@@ -982,7 +976,6 @@ const INITIAL_GRID_LIMIT = 24;
       openDrawer(link.getAttribute('data-open-drawer-shop'), link.getAttribute('data-open-drawer-item'));
     });
 
-    // Global hook for Shopkeeper AI links inside ChatWidget
     window.openMarketplaceItemByUrl = function (rawUrl) {
       try {
         const u = new URL(rawUrl, window.location.origin);
@@ -1016,7 +1009,6 @@ const INITIAL_GRID_LIMIT = 24;
       if (typeof window.openMyBookingsDrawer === 'function') window.openMyBookingsDrawer();
     });
 
-    // Submit order/booking to untouched submitBooking Cloud Function
     document.getElementById('mktOrderForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!activeShop) return;
@@ -1096,7 +1088,6 @@ const INITIAL_GRID_LIMIT = 24;
           return;
         }
 
-        // Save to 30-day My Orders & Bookings tracker
         try {
           const now = Date.now();
           let list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');

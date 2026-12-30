@@ -702,7 +702,6 @@ export async function getDirectoryData(directory: string): Promise<DirectoryData
     return null;
   }
 }
-
 export async function getAllDirectorySlugs(): Promise<string[]> {
   try {
     const snapshot = await db.collection('directories')
@@ -1048,7 +1047,7 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
         ? it.photos.filter(p => p && p.src).slice(0, 3)
         : [];
       const hasOwnPhoto = photos.length > 0;
-      const primaryPhoto = hasOwnPhoto ? photos[0].src : thumb;
+      const primaryPhoto = hasOwnPhoto ? photos[0].src : '';
       const cat = String(it.category || params.nicheDisplay || 'General').trim();
       if (cat) categorySet.add(cat);
 
@@ -1142,10 +1141,9 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
     });
   }
 
-  // Sort items: real product photos first, then cover photos, then newest updated, then alphabetical
+  // Sort items: real product photos first, then newest updated, then alphabetical
   items.sort((a, b) => {
     if (a.hasOwnPhoto !== b.hasOwnPhoto) return a.hasOwnPhoto ? -1 : 1;
-    if (Boolean(a.primaryPhoto) !== Boolean(b.primaryPhoto)) return a.primaryPhoto ? -1 : 1;
     const tA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
     const tB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
     if (tB !== tA) return tB - tA;
