@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V3.2 (PHASE 0B COMPLETE: PUBLIC PWA, BRANDED PNG ICONS, NETWORK-FIRST SW, < 1 MB INSTALL BAR & POST-ORDER RECOVERY)
+# Knowledge Base — KEDIRECTORY ENGINE V3.3 (PHASE 1 COMPLETE: MARKETPLACEITEMS DUAL-READ, RESERVED-SLUG BLOCKLIST & NICHE BLUEPRINT SUPPORT)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory + Zero-Commission Local Marketplace. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, self-created `niche_location` standalone business pages, the `/marketplace/` product & service hub, and auto-generated `/marketplace/{town}/` hubs (when a town reaches 4+ active items). Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -42,7 +42,12 @@ The Engine is 100% driven by AI-generated layouts stored in Firestore (`nicheFie
 - Unknown Means No: Empty/null/false/0 fields hide that section.
 - Fallback: `defaultLayout` if AI layout is missing.
 
-UNIFIED NICHE LOADING, COMMERCE MODE & MARKETPLACE DATA (V2.3 / V2.9 / V2.9.5 / V3.0 / V3.1)
+PHASE 1 SCALABLE CATALOG DUAL-READ & RESERVED-SLUG PROTECTION (V3.3)
+- **True Dual-Read (`marketplaceItems` → Fallback `bookingItems`):** `src/lib/firestore.ts` adds `getAllMarketplaceItemsByParentMap()` (build-time cached, querying active docs from scalable top-level `marketplaceItems/{itemId}` grouped by `parentKey`). Used automatically inside `getMarketplaceData()`, `getDirectoryData()`, `getBusinessData()`, and `getNicheLocationPages()` — seamlessly falling back to legacy embedded `bookingItems` when a shop has not yet migrated.
+- **Reserved-Slug Blocklist (`RESERVED_ROUTE_SLUGS` & `isReservedRouteSlug()`):** Blocks `town`, `item`, `shop`, `search`, `marketplace`, `business`, `about`, `privacy`, `api`, `admin`, `assets`, `icons`, `sw`, `manifest`, `sitemap`, `rss`, and `robots` in `getAllDirectorySlugs()`, `getNicheLocationPages()`, `src/pages/[directory]/index.astro` `getStaticPaths()`, and `src/pages/[directory]/[slug].astro` `getStaticPaths()` so vertical Marketplace hubs never collide with directory or business routes.
+- **Unlimited Niche Blueprint Support:** `getNicheFieldDefs()` now also returns `marketplaceBlueprint` (contrast-checked `blueprintVersion: 1`) from `nicheFields/{nicheSlug}`, ready for Phase 2 vertical hubs.
+
+UNIFIED NICHE LOADING, COMMERCE MODE & MARKETPLACE DATA (V2.3 / V2.9 / V2.9.5 / V3.0 / V3.1 / V3.3)
 `src/lib/firestore.ts` loads `fields`, `layout`, `commerceMode`, `commerceLabels`, `bookingFormFields`, AND `bookingCatalogTemplate.sectionTitle` (`bookingCatalogTitle`) from `nicheFields/{nicheSlug}` for EVERY niche (cached build-wide via `getAllNicheFieldsMap()`).
 `nicheSlug` is the authoritative key — used intact, never split on `-` and never stripped of hyphens.
 - **`inferCommerceMode()` / `getCommerceLabels()`:** Resolves `'order' | 'booking' | 'both'` and matching labels (`Order Now` / `Book Now` / `Order / Book Now`).
@@ -124,7 +129,7 @@ ALL FILES
 - `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with `commerceMode`, `OfferCatalog` JSON-LD, 1-tap `#shop`/`#location`/`#deep_content` jump pills, `BookingShowcase`, `BookingModal`, `ChatWidget`, progressive disclosure, Standing Gate
 - `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `commerceMode`, `OfferCatalog` JSON-LD, `#shop` jump pill, `BookingShowcase`, `BookingModal`, `ChatWidget`, Standing Gate
 - `astro.config.mjs`, `package.json` (`"type": "module"` — use `.cjs` for temporary CommonJS scripts), `firebase.json` (places `/sw.js`, `/pwa.js` `no-cache` and `/manifest.webmanifest` content-type after `**/*.@(js|css)` immutable rule), `.github/workflows/deploy.yml`
-- `ENGINE-KNOWLEDGE.md` — This file (V3.2)
+- `ENGINE-KNOWLEDGE.md` — This file (V3.3)
 
 KEY RULES
 - Only published directories, businesses, and non-gated active Marketplace items rendered.
