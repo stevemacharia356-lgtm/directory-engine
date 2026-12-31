@@ -1,6 +1,8 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { marked } from 'marked';
+import { mkdirSync, writeFileSync } from 'fs';
+import { join } from 'path';
 
 if (!getApps().length) {
   const serviceAccount = JSON.parse(
@@ -294,13 +296,46 @@ export interface MarketplaceShopMeta {
   items: BookingItem[];
 }
 
+export interface MarketplaceBlueprint {
+  blueprintVersion?: number;
+  archetype?: 'commodity_hardware' | 'visual_high_ticket' | 'local_services' | 'general_retail';
+  viewMode?: 'price_list' | 'visual_grid' | 'service_cards';
+  theme?: {
+    primaryColor?: string;
+    accentColor?: string;
+    bgTint?: string;
+    badgeBg?: string;
+    badgeText?: string;
+    contrastChecked?: boolean;
+  };
+  scanAnchors?: string[];
+  itemAttributes?: Array<{ key: string; label: string; type?: string; options?: string[]; requiredForSeo?: boolean }>;
+  eliminationFilters?: Array<{ key: string; label: string; type?: string; options?: string[] }>;
+  compareConfig?: { enabled?: boolean; maxItems?: number; compareFields?: string[] };
+  estimatorConfig?: { type?: string; label?: string; unitLabel?: string; disclaimer?: string };
+  buyerChecklist?: string[];
+  practicalGuide?: string;
+}
+
 export interface MarketplaceProductItem {
   id: string;
+  itemDocId?: string;
+  shortId?: string;
+  itemSlug?: string;
+  itemSeoUrl?: string;
+  seoEligible?: boolean;
   shopKey: string;
   name: string;
   category: string;
   priceKES: number;
+  originalPriceKES?: number;
+  priceDropAt?: string;
+  priceConfirmedAt?: string;
   priceUnit: string;
+  bulkTiers?: Array<{ minQty: number; priceKES: number }>;
+  allowOffers?: boolean;
+  minOfferKES?: number;
+  specs?: Record<string, any>;
   description: string;
   photos: Photo[];
   primaryPhoto: string;
@@ -329,12 +364,39 @@ export interface MarketplaceTownSummary {
   url: string;
 }
 
+export interface MarketplaceNicheSummary {
+  nicheSlug: string;
+  nicheDisplay: string;
+  itemCount: number;
+  shopCount: number;
+  realPhotoCount: number;
+  minPriceKES: number;
+  url: string;
+  samplePhoto: string;
+  blueprint: MarketplaceBlueprint | null;
+}
+
+export interface MarketplaceNicheTownSummary {
+  nicheSlug: string;
+  nicheDisplay: string;
+  locationSlug: string;
+  locationDisplay: string;
+  itemCount: number;
+  shopCount: number;
+  url: string;
+  blueprint: MarketplaceBlueprint | null;
+}
+
 export interface MarketplaceData {
   items: MarketplaceProductItem[];
   shops: MarketplaceShopMeta[];
   shopsByKey: Record<string, MarketplaceShopMeta>;
   townHubs: MarketplaceTownSummary[];
   allTowns: MarketplaceTownSummary[];
+  nicheHubs: MarketplaceNicheSummary[];
+  smallNiches: MarketplaceNicheSummary[];
+  allNiches: MarketplaceNicheSummary[];
+  nicheTownHubs: MarketplaceNicheTownSummary[];
   categories: string[];
 }
 
@@ -570,7 +632,13 @@ async function getAllMarketplaceItemsByParentMap(): Promise<Map<string, any[]>> 
         category: d.category || 'General',
         name: d.name,
         priceKES: Number(d.priceKES) || 0,
+        originalPriceKES: Number(d.originalPriceKES) || 0,
+        priceDropAt: d.priceDropAt || '',
+        priceConfirmedAt: d.priceConfirmedAt || '',
         priceUnit: d.priceUnit || '',
+        bulkTiers: Array.isArray(d.bulkTiers) ? d.bulkTiers : [],
+        allowOffers: Boolean(d.allowOffers),
+        minOfferKES: Number(d.minOfferKES) || 0,
         description: d.shortSummary || d.description || '',
         photos: Array.isArray(d.photos)
           ? d.photos.map((u: any) => (typeof u === 'string' ? { src: u, alt: d.name } : u)).filter((p: any) => p && p.src)
@@ -1036,6 +1104,8 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
   const shopsByKey: Record<string, MarketplaceShopMeta> = {};
   const categorySet = new Set<string>();
   const townStats = new Map<string, { locationSlug: string; locationDisplay: string; itemCount: number; shopKeys: Set<string> }>();
+  const nicheStats = new Map<string, { nicheSlug: string; nicheDisplay: string; itemCount: number; shopKeys: Set<string>; realPhotoCount: number; minPriceKES: number; samplePhoto: string }>();
+  const nicheTownStats = new Map<string, { nicheSlug: string; nicheDisplay: string; locationSlug: string; locationDisplay: string; itemCount: number; shopKeys: Set<string> }>();
 
   const ingestEntity = (params: {
     shopKey: string;
@@ -1123,13 +1193,31 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
       const cat = String(it.category || params.nicheDisplay || 'General').trim();
       if (cat) categorySet.add(cat);
 
+      const itemPriceKES = Number(it.priceKES) || 0;
+      const itemDocId = String((it as any).itemId || '').trim();
+      const shortId = String((it as any).shortId || '').trim();
+      const itemSlug = String((it as any).slug || slugifyStr(it.name) || '').trim();
+      const isSeoEligible = Boolean((it as any).seoEligible);
+      const itemSeoUrl = (isSeoEligible && shortId && itemSlug) ? ('/marketplace/item/' + itemSlug + '-' + shortId + '/') : '';
       items.push({
         id: String(it.id),
+        itemDocId,
+        shortId,
+        itemSlug,
+        itemSeoUrl,
+        seoEligible: isSeoEligible,
         shopKey: params.shopKey,
         name: String(it.name).trim(),
         category: cat,
-        priceKES: Number(it.priceKES) || 0,
+        priceKES: itemPriceKES,
+        originalPriceKES: Number((it as any).originalPriceKES) || 0,
+        priceDropAt: String((it as any).priceDropAt || '').trim(),
+        priceConfirmedAt: String((it as any).priceConfirmedAt || '').trim(),
         priceUnit: String(it.priceUnit || '').trim(),
+        bulkTiers: Array.isArray((it as any).bulkTiers) ? (it as any).bulkTiers : [],
+        allowOffers: Boolean((it as any).allowOffers),
+        minOfferKES: Number((it as any).minOfferKES) || 0,
+        specs: (it as any).specs && typeof (it as any).specs === 'object' ? (it as any).specs : {},
         description: String(it.description || '').trim(),
         photos,
         primaryPhoto,
@@ -1150,7 +1238,7 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
         updatedAt
       });
 
-      if (params.locationSlug) {
+      if (params.locationSlug && !isReservedRouteSlug(params.locationSlug)) {
         if (!townStats.has(params.locationSlug)) {
           townStats.set(params.locationSlug, {
             locationSlug: params.locationSlug,
@@ -1162,6 +1250,47 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
         const st = townStats.get(params.locationSlug)!;
         st.itemCount += 1;
         st.shopKeys.add(params.shopKey);
+      }
+
+      if (params.nicheSlug && !isReservedRouteSlug(params.nicheSlug)) {
+        if (!nicheStats.has(params.nicheSlug)) {
+          nicheStats.set(params.nicheSlug, {
+            nicheSlug: params.nicheSlug,
+            nicheDisplay: params.nicheDisplay,
+            itemCount: 0,
+            shopKeys: new Set(),
+            realPhotoCount: 0,
+            minPriceKES: 0,
+            samplePhoto: ''
+          });
+        }
+        const ns = nicheStats.get(params.nicheSlug)!;
+        ns.itemCount += 1;
+        ns.shopKeys.add(params.shopKey);
+        if (hasOwnPhoto) {
+          ns.realPhotoCount += 1;
+          if (!ns.samplePhoto) ns.samplePhoto = primaryPhoto;
+        }
+        if (itemPriceKES > 0 && (ns.minPriceKES === 0 || itemPriceKES < ns.minPriceKES)) {
+          ns.minPriceKES = itemPriceKES;
+        }
+
+        if (params.locationSlug && !isReservedRouteSlug(params.locationSlug)) {
+          const ntKey = params.nicheSlug + '::' + params.locationSlug;
+          if (!nicheTownStats.has(ntKey)) {
+            nicheTownStats.set(ntKey, {
+              nicheSlug: params.nicheSlug,
+              nicheDisplay: params.nicheDisplay,
+              locationSlug: params.locationSlug,
+              locationDisplay: params.locationDisplay,
+              itemCount: 0,
+              shopKeys: new Set()
+            });
+          }
+          const nts = nicheTownStats.get(ntKey)!;
+          nts.itemCount += 1;
+          nts.shopKeys.add(params.shopKey);
+        }
       }
     }
   };
@@ -1228,11 +1357,43 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
       locationDisplay: t.locationDisplay,
       itemCount: t.itemCount,
       shopCount: t.shopKeys.size,
-      url: `/marketplace/${t.locationSlug}/`
+      url: '/marketplace/town/' + t.locationSlug + '/'
     }))
     .sort((a, b) => b.itemCount - a.itemCount || a.locationDisplay.localeCompare(b.locationDisplay));
 
   const townHubs = allTowns.filter(t => t.itemCount >= 4);
+
+  const allNiches: MarketplaceNicheSummary[] = Array.from(nicheStats.values())
+    .map(n => ({
+      nicheSlug: n.nicheSlug,
+      nicheDisplay: n.nicheDisplay,
+      itemCount: n.itemCount,
+      shopCount: n.shopKeys.size,
+      realPhotoCount: n.realPhotoCount,
+      minPriceKES: n.minPriceKES,
+      url: '/marketplace/' + n.nicheSlug + '/',
+      samplePhoto: n.samplePhoto,
+      blueprint: (nicheMap[n.nicheSlug]?.marketplaceBlueprint as MarketplaceBlueprint) || null
+    }))
+    .sort((a, b) => b.itemCount - a.itemCount || a.nicheDisplay.localeCompare(b.nicheDisplay));
+
+  const nicheHubs = allNiches.filter(n => n.itemCount >= 4);
+  const smallNiches = allNiches.filter(n => n.itemCount > 0 && n.itemCount < 4);
+
+  const nicheTownHubs: MarketplaceNicheTownSummary[] = Array.from(nicheTownStats.values())
+    .filter(nt => nt.itemCount >= 4)
+    .map(nt => ({
+      nicheSlug: nt.nicheSlug,
+      nicheDisplay: nt.nicheDisplay,
+      locationSlug: nt.locationSlug,
+      locationDisplay: nt.locationDisplay,
+      itemCount: nt.itemCount,
+      shopCount: nt.shopKeys.size,
+      url: '/marketplace/' + nt.nicheSlug + '/' + nt.locationSlug + '/',
+      blueprint: (nicheMap[nt.nicheSlug]?.marketplaceBlueprint as MarketplaceBlueprint) || null
+    }))
+    .sort((a, b) => b.itemCount - a.itemCount || a.locationDisplay.localeCompare(b.locationDisplay));
+
   const categories = Array.from(categorySet).sort((a, b) => a.localeCompare(b));
 
   cachedMarketplaceData = {
@@ -1241,6 +1402,10 @@ export async function getMarketplaceData(): Promise<MarketplaceData> {
     shopsByKey,
     townHubs,
     allTowns,
+    nicheHubs,
+    smallNiches,
+    allNiches,
+    nicheTownHubs,
     categories
   };
 
@@ -1339,5 +1504,289 @@ export async function getRelatedDirectories(directorySlug: string, options: { li
   } catch (error) {
     console.error(`Failed to get related directories for ${directorySlug}:`, error);
     return { sameNiche: [], sameLocation: [] };
+  }
+}
+export interface MarketplaceSeoItem {
+  itemDocId: string;
+  localId: string;
+  shortId: string;
+  itemSlug: string;
+  urlSlug: string;
+  url: string;
+  parentKey: string;
+  entityType: 'listing' | 'business';
+  directoryId: string;
+  listingId: string;
+  businessId: string;
+  name: string;
+  category: string;
+  shortSummary: string;
+  fullDescription: string;
+  priceKES: number;
+  originalPriceKES: number;
+  priceUnit: string;
+  priceConfirmedAt: string;
+  bulkTiers: Array<{ minQty: number; priceKES: number }>;
+  allowOffers: boolean;
+  minOfferKES: number;
+  photos: Photo[];
+  specs: Record<string, any>;
+  status: 'active' | 'out_of_stock' | 'sold';
+  lifecycleStage: 'active' | 'out_of_stock' | 'sold_stage1';
+  restockable: boolean;
+  soldAt: string;
+  soldAtMs: number;
+  shopName: string;
+  shopUrl: string;
+  nicheSlug: string;
+  nicheDisplay: string;
+  townSlug: string;
+  townDisplay: string;
+  county: string;
+  commerceMode: CommerceMode;
+  phone: string;
+  phoneDisplay: string;
+  whatsapp: string;
+  hours: string;
+  bookingPaymentConfig: BookingPaymentConfig;
+  bookingRulesConfig: BookingRulesConfig;
+  bookingFormFields: BookingFormField[];
+  similarHubUrl: string;
+  similarHubLabel: string;
+  nicheHubUrl: string;
+  updatedAt: string;
+}
+
+export interface ItemSeoBuildResult {
+  pages: MarketplaceSeoItem[];
+  stage2Redirects: Array<{ regex: string; destination: string; type: number }>;
+}
+
+let cachedItemSeoData: ItemSeoBuildResult | null = null;
+
+export async function getItemSeoData(): Promise<ItemSeoBuildResult> {
+  if (cachedItemSeoData) return cachedItemSeoData;
+  const mktData = await getMarketplaceData();
+  const nicheHubMap = new Map((mktData.nicheHubs || []).map((n) => [n.nicheSlug, n]));
+  const townHubMap = new Map((mktData.townHubs || []).map((t) => [t.locationSlug, t]));
+  const ntHubMap = new Map((mktData.nicheTownHubs || []).map((nt) => [nt.nicheSlug + '::' + nt.locationSlug, nt]));
+
+  const pages: MarketplaceSeoItem[] = [];
+  const stage2Redirects: Array<{ regex: string; destination: string; type: number }> = [];
+  const seenUrlSlugs = new Set<string>();
+
+  try {
+    const snap = await db.collection('marketplaceItems').where('seoEligible', '==', true).get();
+    const nowMs = Date.now();
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+    snap.forEach((doc) => {
+      const d = doc.data();
+      if (!d || !d.name || !d.shortId || d.isGated === true || d.bookingsEnabled !== true) return;
+      const status = String(d.status || 'active').toLowerCase().trim();
+      if (status === 'archived') return;
+
+      const itemSlug = slugifyStr(d.slug || d.name) || ('item-' + d.shortId);
+      const urlSlug = itemSlug + '-' + String(d.shortId).trim();
+      if (!urlSlug || isReservedRouteSlug(urlSlug) || seenUrlSlugs.has(urlSlug)) return;
+
+      const nicheSlug = slugifyStr(d.nicheSlug || d.nicheDisplay || '');
+      const townSlug = slugifyStr(d.parentTownSlug || d.townSlug || d.townDisplay || '');
+      const ntHub = ntHubMap.get(nicheSlug + '::' + townSlug);
+      const nHub = nicheHubMap.get(nicheSlug);
+      const tHub = townHubMap.get(townSlug);
+      const shopUrl = String(d.shopUrl || '/').trim() || '/';
+      const similarHubUrl = ntHub ? ntHub.url : (nHub ? nHub.url : (tHub ? tHub.url : (shopUrl + '#shop')));
+      const similarHubLabel = ntHub
+        ? ('See Similar ' + ntHub.nicheDisplay + ' in ' + ntHub.locationDisplay)
+        : nHub
+          ? ('See All ' + nHub.nicheDisplay + ' in Kenya')
+          : tHub
+            ? ('Explore ' + tHub.locationDisplay + ' Marketplace')
+            : ('Visit ' + String(d.shopName || 'Shop'));
+
+      const restockable = d.restockable !== false;
+      const soldAtMs = Number(d.soldAtMs) || (d.soldAt ? Date.parse(d.soldAt) : 0) || 0;
+
+      if (status === 'sold' && !restockable) {
+        const soldAgeMs = soldAtMs > 0 ? Math.max(0, nowMs - soldAtMs) : 0;
+        if (soldAgeMs > THIRTY_DAYS_MS) {
+          stage2Redirects.push({
+            regex: '^/marketplace/item/' + urlSlug + '/?$',
+            destination: similarHubUrl,
+            type: 301
+          });
+          return;
+        }
+      }
+
+      seenUrlSlugs.add(urlSlug);
+      const shopMeta = mktData.shopsByKey[String(d.parentKey || "")] || null;
+      const photos: Photo[] = Array.isArray(d.photos)
+        ? d.photos.map((u: any) => (typeof u === 'string' ? { src: u, alt: String(d.name) } : u)).filter((p: any) => p && p.src).slice(0, 5)
+        : [];
+      if (photos.length === 0) return;
+
+      const lifecycleStage: 'active' | 'out_of_stock' | 'sold_stage1' =
+        (status === 'sold' && !restockable) ? 'sold_stage1' : (status === 'out_of_stock' || status === 'sold' ? 'out_of_stock' : 'active');
+
+      pages.push({
+        itemDocId: doc.id,
+        localId: String(d.localId || doc.id),
+        shortId: String(d.shortId),
+        itemSlug,
+        urlSlug,
+        url: '/marketplace/item/' + urlSlug + '/',
+        parentKey: String(d.parentKey || ''),
+        entityType: d.entityType === 'business' ? 'business' : 'listing',
+        directoryId: String(d.directoryId || ''),
+        listingId: String(d.listingId || ''),
+        businessId: String(d.businessId || ''),
+        name: String(d.name).trim(),
+        category: String(d.category || d.nicheDisplay || 'General').trim(),
+        shortSummary: String(d.shortSummary || '').trim(),
+        fullDescription: String(d.description || d.shortSummary || '').trim(),
+        priceKES: Number(d.priceKES) || 0,
+        originalPriceKES: Number(d.originalPriceKES) || 0,
+        priceUnit: String(d.priceUnit || '').trim(),
+        priceConfirmedAt: String(d.priceConfirmedAt || d.updatedAt || '').trim(),
+        bulkTiers: Array.isArray(d.bulkTiers) ? d.bulkTiers : [],
+        allowOffers: Boolean(d.allowOffers),
+        minOfferKES: Number(d.minOfferKES) || 0,
+        photos,
+        specs: d.specs && typeof d.specs === 'object' ? d.specs : {},
+        status: status === 'sold' ? 'sold' : (status === 'out_of_stock' ? 'out_of_stock' : 'active'),
+        lifecycleStage,
+        restockable,
+        soldAt: String(d.soldAt || ''),
+        soldAtMs,
+        shopName: String(d.shopName || shopMeta?.name || 'Local Shop'),
+        shopUrl,
+        nicheSlug,
+        nicheDisplay: String(d.nicheDisplay || shopMeta?.nicheDisplay || 'Marketplace'),
+        townSlug,
+        townDisplay: String(d.townDisplay || shopMeta?.locationDisplay || 'Kenya'),
+        county: String(d.county || ''),
+        commerceMode: inferCommerceMode(d.commerceMode || shopMeta?.commerceMode, nicheSlug, d.nicheDisplay),
+        phone: shopMeta?.phone || '',
+        phoneDisplay: shopMeta?.phoneDisplay || '',
+        whatsapp: shopMeta?.whatsapp || '',
+        hours: shopMeta?.hours || '',
+        bookingPaymentConfig: shopMeta?.bookingPaymentConfig || {},
+        bookingRulesConfig: shopMeta?.bookingRulesConfig || {},
+        bookingFormFields: shopMeta?.bookingFormFields || getDefaultFormFieldsForMode(inferCommerceMode(d.commerceMode, nicheSlug, d.nicheDisplay)),
+        similarHubUrl,
+        similarHubLabel,
+        nicheHubUrl: nHub ? nHub.url : '/marketplace/',
+        updatedAt: String(d.updatedAt || '')
+      });
+    });
+  } catch (err) {
+    console.warn('getItemSeoData warning:', err);
+  }
+
+  cachedItemSeoData = { pages, stage2Redirects };
+  return cachedItemSeoData;
+}
+
+let seoManifestWritten = false;
+export async function writeSeoBuildManifest(): Promise<void> {
+  if (seoManifestWritten) return;
+  seoManifestWritten = true;
+  try {
+    const [dirs, pubBiz, mktData, itemSeo] = await Promise.all([
+      getAllPublishedDirectoriesFull(),
+      getAllPublishedBusinesses(),
+      getMarketplaceData(),
+      getItemSeoData()
+    ]);
+
+    const nowIso = new Date().toISOString();
+    const hubEntries: Array<{ url: string; lastmod: string }> = [
+      { url: 'https://kedirectory.co.ke/', lastmod: nowIso },
+      { url: 'https://kedirectory.co.ke/marketplace/', lastmod: nowIso },
+      { url: 'https://kedirectory.co.ke/about/', lastmod: nowIso },
+      { url: 'https://kedirectory.co.ke/privacy/', lastmod: nowIso }
+    ];
+    dirs.forEach((d) => {
+      if (!isReservedRouteSlug(d.directory)) {
+        hubEntries.push({ url: 'https://kedirectory.co.ke/' + d.directory + '/', lastmod: d.lastEditedAt || d.lastModified || nowIso });
+      }
+    });
+    (mktData.nicheHubs || []).forEach((n) => {
+      hubEntries.push({ url: 'https://kedirectory.co.ke' + n.url, lastmod: nowIso });
+    });
+    (mktData.nicheTownHubs || []).forEach((nt) => {
+      hubEntries.push({ url: 'https://kedirectory.co.ke' + nt.url, lastmod: nowIso });
+    });
+    (mktData.townHubs || []).forEach((t) => {
+      hubEntries.push({ url: 'https://kedirectory.co.ke' + t.url, lastmod: nowIso });
+    });
+
+    const businessEntries: Array<{ url: string; lastmod: string }> = [];
+    const seenBizUrls = new Set<string>();
+    dirs.forEach((d) => {
+      (d.listings || []).forEach((l) => {
+        const full = 'https://kedirectory.co.ke/' + d.directory + '/' + l.slug + '/';
+        if (!seenBizUrls.has(full)) {
+          seenBizUrls.add(full);
+          businessEntries.push({ url: full, lastmod: l.lastEditedAt || d.lastEditedAt || nowIso });
+        }
+      });
+    });
+    pubBiz.forEach((b) => {
+      const full = 'https://kedirectory.co.ke' + b.url;
+      if (!seenBizUrls.has(full)) {
+        seenBizUrls.add(full);
+        businessEntries.push({ url: full, lastmod: b.data.lastEditedAt || nowIso });
+      }
+    });
+
+    // Exclude Stage-1 Sold (noindex) & Stage-2 Sold items from sitemaps
+    const activeItemPages = itemSeo.pages.filter((p) => p.lifecycleStage === 'active');
+    const itemEntries = activeItemPages.map((p) => ({
+      url: 'https://kedirectory.co.ke' + p.url,
+      lastmod: p.updatedAt || nowIso
+    }));
+
+    const rssItems = [
+      ...activeItemPages
+        .slice()
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .slice(0, 20)
+        .map((p) => ({
+          title: p.name + (p.priceKES > 0 ? ' — KES ' + p.priceKES.toLocaleString('en-KE') : '') + ' (' + p.townDisplay + ')',
+          link: 'https://kedirectory.co.ke' + p.url,
+          description: p.shortSummary || p.fullDescription.slice(0, 160),
+          pubDate: p.updatedAt || nowIso
+        })),
+      ...pubBiz
+        .slice()
+        .sort((a, b) => String(b.data.lastEditedAt || '').localeCompare(String(a.data.lastEditedAt || '')))
+        .slice(0, 10)
+        .map((b) => ({
+          title: b.data.name + ' — ' + b.nicheDisplay + ' in ' + b.locationDisplay,
+          link: 'https://kedirectory.co.ke' + b.url,
+          description: (b.data.summary || b.data.description || '').slice(0, 160),
+          pubDate: b.data.lastEditedAt || nowIso
+        }))
+    ].slice(0, 30);
+
+    const outDir = join(process.cwd(), '.astro');
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(
+      join(outDir, 'ke-seo-manifest.json'),
+      JSON.stringify({
+        generatedAt: nowIso,
+        hubEntries,
+        businessEntries,
+        itemEntries,
+        rssItems,
+        stage2Redirects: itemSeo.stage2Redirects
+      }, null, 2),
+      'utf8'
+    );
+  } catch (err) {
+    console.warn('writeSeoBuildManifest warning:', err);
   }
 }

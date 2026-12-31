@@ -1,4 +1,4 @@
-import type { DirectoryData, Listing, MarketplaceProductItem } from './firestore';
+import type { DirectoryData, Listing, MarketplaceProductItem, MarketplaceSeoItem } from './firestore';
 import { getDirectoryConfig } from './registry';
 
 const BASE_SITE_URL = 'https://kedirectory.co.ke';
@@ -198,16 +198,31 @@ export function generateMarketplaceSchema(params: {
   pageTitle: string;
   pageDescription: string;
   items: MarketplaceProductItem[];
+  nicheDisplay?: string;
+  nicheSlug?: string;
   townDisplay?: string;
+  townSlug?: string;
+  hubType?: 'lobby' | 'niche' | 'niche_town' | 'town';
 }) {
   const breadcrumbs: Array<Record<string, any>> = [
-    { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_SITE_URL}/` },
-    { '@type': 'ListItem', position: 2, name: 'Marketplace', item: `${BASE_SITE_URL}/marketplace/` }
+    { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_SITE_URL + '/' },
+    { '@type': 'ListItem', position: 2, name: 'Marketplace', item: BASE_SITE_URL + '/marketplace/' }
   ];
+  if (params.nicheDisplay) {
+    const nicheUrl = params.nicheSlug
+      ? BASE_SITE_URL + '/marketplace/' + params.nicheSlug + '/'
+      : params.pageUrl;
+    breadcrumbs.push({
+      '@type': 'ListItem',
+      position: breadcrumbs.length + 1,
+      name: params.nicheDisplay,
+      item: params.townDisplay ? nicheUrl : params.pageUrl
+    });
+  }
   if (params.townDisplay) {
     breadcrumbs.push({
       '@type': 'ListItem',
-      position: 3,
+      position: breadcrumbs.length + 1,
       name: params.townDisplay,
       item: params.pageUrl
     });
@@ -264,6 +279,70 @@ export function generateMarketplaceSchema(params: {
             }
           };
         })
+      }
+    ]
+  };
+}
+export function generateItemSeoSchema(item: MarketplaceSeoItem) {
+  const pageUrl = BASE_SITE_URL + item.url;
+  const isProduct = item.commerceMode === 'order' || item.commerceMode === 'both';
+  const availability =
+    item.lifecycleStage === 'sold_stage1'
+      ? 'https://schema.org/SoldOut'
+      : item.lifecycleStage === 'out_of_stock'
+        ? 'https://schema.org/OutOfStock'
+        : 'https://schema.org/InStock';
+
+  const breadcrumbs: Array<Record<string, any>> = [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_SITE_URL + '/' },
+    { '@type': 'ListItem', position: 2, name: 'Marketplace', item: BASE_SITE_URL + '/marketplace/' }
+  ];
+  if (item.nicheHubUrl && item.nicheHubUrl !== '/marketplace/') {
+    breadcrumbs.push({
+      '@type': 'ListItem',
+      position: 3,
+      name: item.nicheDisplay,
+      item: BASE_SITE_URL + item.nicheHubUrl
+    });
+  }
+  breadcrumbs.push({
+    '@type': 'ListItem',
+    position: breadcrumbs.length + 1,
+    name: item.name,
+    item: pageUrl
+  });
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': isProduct ? 'Product' : 'Service',
+        name: item.name,
+        description: item.fullDescription || item.shortSummary || item.name,
+        image: item.photos.map((p) => p.src),
+        category: item.category,
+        sku: item.shortId,
+        url: pageUrl,
+        offers: {
+          '@type': 'Offer',
+          url: pageUrl,
+          availability,
+          ...(item.priceKES > 0 ? { price: Math.round(item.priceKES), priceCurrency: 'KES' } : {}),
+          seller: {
+            '@type': 'LocalBusiness',
+            name: item.shopName,
+            url: BASE_SITE_URL + item.shopUrl,
+            address: {
+              '@type': 'PostalAddress',
+              addressLocality: item.townDisplay,
+              addressCountry: 'KE'
+            }
+          }
+        }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: breadcrumbs
       }
     ]
   };

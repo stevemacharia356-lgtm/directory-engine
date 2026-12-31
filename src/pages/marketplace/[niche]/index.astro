@@ -1,0 +1,117 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Header from '../../../components/Header.astro';
+import Footer from '../../../components/Footer.astro';
+import ChatWidget from '../../../components/ChatWidget.astro';
+import MarketplaceHub from '../../../components/MarketplaceHub.astro';
+import { getMarketplaceData, isReservedRouteSlug } from '../../../lib/firestore';
+import { generateMarketplaceSchema } from '../../../lib/schema';
+
+export async function getStaticPaths() {
+  const mktData = await getMarketplaceData();
+  return (mktData.nicheHubs || [])
+    .filter((nh) => nh.itemCount >= 4 && !isReservedRouteSlug(nh.nicheSlug))
+    .map((nh) => {
+      const nicheItems = mktData.items.filter((it) => it.nicheSlug === nh.nicheSlug);
+      const nicheShopKeys = new Set(nicheItems.map((it) => it.shopKey));
+      const nicheShopsByKey: Record<string, any> = {};
+      nicheShopKeys.forEach((k) => {
+        if (mktData.shopsByKey[k]) nicheShopsByKey[k] = mktData.shopsByKey[k];
+      });
+      const nicheCategories = Array.from(new Set(nicheItems.map((it) => it.category))).sort((a, b) => a.localeCompare(b));
+
+      const townCounts = new Map<string, { locationSlug: string; locationDisplay: string; itemCount: number; shopKeys: Set<string> }>();
+      nicheItems.forEach((it) => {
+        if (!it.locationSlug || isReservedRouteSlug(it.locationSlug)) return;
+        if (!townCounts.has(it.locationSlug)) {
+          townCounts.set(it.locationSlug, {
+            locationSlug: it.locationSlug,
+            locationDisplay: it.locationDisplay,
+            itemCount: 0,
+            shopKeys: new Set()
+          });
+        }
+        const entry = townCounts.get(it.locationSlug)!;
+        entry.itemCount += 1;
+        entry.shopKeys.add(it.shopKey);
+      });
+      const nicheAllTowns = Array.from(townCounts.values())
+        .map((t) => ({
+          locationSlug: t.locationSlug,
+          locationDisplay: t.locationDisplay,
+          itemCount: t.itemCount,
+          shopCount: t.shopKeys.size,
+          url: `/marketplace/${nh.nicheSlug}/${t.locationSlug}/`
+        }))
+        .sort((a, b) => b.itemCount - a.itemCount || a.locationDisplay.localeCompare(b.locationDisplay));
+
+      const nicheTownHubs = (mktData.nicheTownHubs || []).filter((nt) => nt.nicheSlug === nh.nicheSlug);
+
+      return {
+        params: { niche: nh.nicheSlug },
+        props: {
+          nh,
+          nicheItems,
+          nicheShopsByKey,
+          nicheCategories,
+          nicheAllTowns,
+          nicheTownHubs,
+          townHubs: mktData.townHubs
+        }
+      };
+    });
+}
+
+const { nh, nicheItems, nicheShopsByKey, nicheCategories, nicheAllTowns, nicheTownHubs, townHubs } = Astro.props;
+const pageUrl = `https://kedirectory.co.ke/marketplace/${nh.nicheSlug}/`;
+const pageTitle = `${nh.nicheDisplay} Prices & Verified Shops in Kenya — Kedirectory Marketplace`;
+const pageDescription = `Compare ${nicheItems.length} ${nh.nicheDisplay.toLowerCase()} prices from ${nh.shopCount} verified shops across Kenya. Direct M-Pesa or pay on delivery — 0% commission.`;
+
+const schema = generateMarketplaceSchema({
+  pageUrl,
+  pageTitle,
+  pageDescription,
+  items: nicheItems,
+  nicheDisplay: nh.nicheDisplay,
+  nicheSlug: nh.nicheSlug,
+  hubType: 'niche'
+});
+const safeSchemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalURL={pageUrl}
+  analytics={{ targetType: 'homepage', slug: `marketplace-${nh.nicheSlug}` }}
+>
+  <slot name="head">
+    <script type="application/ld+json" set:html={safeSchemaJson} />
+  </slot>
+
+  <Header
+    activeSection="marketplace"
+    breadcrumbs={[
+      { label: 'Home', url: '/' },
+      { label: 'Marketplace', url: '/marketplace/' },
+      { label: nh.nicheDisplay }
+    ]}
+  />
+
+  <main>
+    <MarketplaceHub
+      items={nicheItems}
+      shopsByKey={nicheShopsByKey}
+      townHubs={townHubs}
+      allTowns={nicheAllTowns}
+      nicheTownHubs={nicheTownHubs}
+      categories={nicheCategories}
+      activeNiche={{ nicheSlug: nh.nicheSlug, nicheDisplay: nh.nicheDisplay, blueprint: nh.blueprint }}
+      hubMode="niche"
+    />
+  </main>
+
+  <ChatWidget mode="marketplace" nicheSlug={nh.nicheSlug} nicheDisplay={nh.nicheDisplay} />
+
+  <Footer />
+</BaseLayout>

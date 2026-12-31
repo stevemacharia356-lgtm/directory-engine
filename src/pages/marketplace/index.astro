@@ -4,10 +4,11 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import ChatWidget from '../../components/ChatWidget.astro';
 import MarketplaceHub from '../../components/MarketplaceHub.astro';
-import { getMarketplaceData } from '../../lib/firestore';
+import { getMarketplaceData, writeSeoBuildManifest } from '../../lib/firestore';
 import { generateMarketplaceSchema } from '../../lib/schema';
 
 const mktData = await getMarketplaceData();
+await writeSeoBuildManifest();
 const pageUrl = 'https://kedirectory.co.ke/marketplace/';
 const pageTitle = 'Kedirectory Marketplace | Buy Local Products & Book Services in Kenya';
 const pageDescription = mktData.items.length > 0
@@ -18,7 +19,8 @@ const schema = generateMarketplaceSchema({
   pageUrl,
   pageTitle,
   pageDescription,
-  items: mktData.items
+  items: mktData.items,
+  hubType: 'lobby'
 });
 const safeSchemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
 ---
@@ -47,7 +49,11 @@ const safeSchemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
       shopsByKey={mktData.shopsByKey}
       townHubs={mktData.townHubs}
       allTowns={mktData.allTowns}
+      nicheHubs={mktData.nicheHubs}
+      smallNiches={mktData.smallNiches}
+      nicheTownHubs={mktData.nicheTownHubs}
       categories={mktData.categories}
+      hubMode="lobby"
     />
   </main>
 

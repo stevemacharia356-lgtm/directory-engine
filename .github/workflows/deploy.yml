@@ -209,7 +209,7 @@ jobs:
 
             const urls = new Set(['https://kedirectory.co.ke/']);
             try {
-              const distFiles = fs.readdirSync('dist').filter(f => /^sitemap.*\.xml$/i.test(f));
+              const distFiles = fs.readdirSync('dist').filter(f => /^sitemap-(hubs|businesses|items)\.xml$/i.test(f));
               for (const file of distFiles) {
                 const xml = fs.readFileSync(path.join('dist', file), 'utf8');
                 const matches = xml.matchAll(/<loc>(https:\/\/kedirectory\.co\.ke[^<]+)<\/loc>/g);
@@ -238,6 +238,70 @@ jobs:
               console.log(`IndexNow response: HTTP ${res.status}`);
             } catch (err) {
               console.warn('IndexNow ping warning:', err.message);
+            }
+          })();
+          EOF
+
+      - name: Notify Google Search Console Sitemaps API
+        if: steps.check_dirty.outputs.should_build == 'true'
+        env:
+          GSC_SERVICE_ACCOUNT_BASE64: ${{ secrets.GSC_SERVICE_ACCOUNT_BASE64 }}
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+        run: |
+          node - <<'EOF'
+          const crypto = require('crypto');
+
+          async function getWebmastersToken(sa) {
+            const now = Math.floor(Date.now() / 1000);
+            const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+            const claim = Buffer.from(JSON.stringify({
+              iss: sa.client_email,
+              scope: 'https://www.googleapis.com/auth/webmasters',
+              aud: 'https://oauth2.googleapis.com/token',
+              iat: now,
+              exp: now + 3600
+            })).toString('base64url');
+            const sign = crypto.createSign('RSA-SHA256');
+            sign.update(`${header}.${claim}`);
+            const sig = sign.sign(sa.private_key, 'base64url');
+            const res = await fetch('https://oauth2.googleapis.com/token', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${encodeURIComponent(`${header}.${claim}.${sig}`)}`
+            });
+            const data = await res.json();
+            return res.ok ? data.access_token : null;
+          }
+
+          (async () => {
+            const raw = (process.env.GSC_SERVICE_ACCOUNT_BASE64 || process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 || '').trim();
+            if (!raw) {
+              console.log('No service account secret configured — skipping GSC Sitemaps API notify.');
+              return;
+            }
+            try {
+              const sa = raw.startsWith('{') ? JSON.parse(raw) : JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+              const token = await getWebmastersToken(sa);
+              if (!token) {
+                console.log('Could not mint GSC OAuth token — skipping.');
+                return;
+              }
+              const siteUrl = encodeURIComponent('https://kedirectory.co.ke/');
+              const feeds = ['sitemap-index.xml', 'sitemap-hubs.xml', 'sitemap-businesses.xml', 'sitemap-items.xml', 'rss-latest.xml'];
+              for (const feed of feeds) {
+                const feedUrl = encodeURIComponent(`https://kedirectory.co.ke/${feed}`);
+                const res = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${siteUrl}/sitemaps/${feedUrl}`, {
+                  method: 'PUT',
+                  headers: { Authorization: `Bearer ${token}` }
+                });
+                if (res.ok) {
+                  console.log(`GSC sitemap ping OK: ${feed} (HTTP ${res.status})`);
+                } else {
+                  console.log(`GSC sitemap ping note (${feed}): HTTP ${res.status} — ensure service account has Search Console user access if desired.`);
+                }
+              }
+            } catch (err) {
+              console.warn('GSC Sitemaps API notify warning (non-fatal):', err.message);
             }
           })();
           EOF

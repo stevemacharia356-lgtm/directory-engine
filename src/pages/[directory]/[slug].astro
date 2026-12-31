@@ -232,6 +232,14 @@ const dirLabel = directoryData.categoryTag
 const canonicalUrl = `https://kedirectory.co.ke/${directoryData.directory}/${listing.slug}/`;
 const pageTitle = `${listing.name} — ${dirLabel}`;
 const pageDescription = listing.summary;
+const shopPricedItems = activeBookingItems.filter((it: any) => Number(it.priceKES) > 0);
+const shopMinKES = shopPricedItems.length > 0 ? Math.min(...shopPricedItems.map((it: any) => Math.round(Number(it.priceKES)))) : 0;
+const shopOgTitle = (showBookNow && !isGated && activeBookingItems.length > 0)
+  ? `${listing.name} — Shop & Prices in ${locationDisplay} (${activeBookingItems.length} items)`
+  : undefined;
+const shopOgDescription = (showBookNow && !isGated && activeBookingItems.length > 0)
+  ? `${shopMinKES > 0 ? 'From KES ' + shopMinKES.toLocaleString('en-KE') + ' · ' : ''}Order or book directly via M-Pesa or pay on delivery (0% fee). ${listing.summary || ''}`.trim().slice(0, 200)
+  : undefined;
 
 const schemaOpts = { gated: isGated, canonicalUrl, locationDisplay };
 let schema = null;
@@ -294,7 +302,10 @@ const INITIAL_DETAILS_LIMIT = 5;
 <BaseLayout
   title={pageTitle}
   description={pageDescription}
+  ogTitle={shopOgTitle}
+  ogDescription={shopOgDescription}
   ogImage={listing.thumbnail}
+  enableShopSwitch={showBookNow && !isGated}
   canonicalURL={canonicalUrl}
   lastModified={listing.lastEditedAt}
   geoCoordinates={listing.coordinates}
@@ -320,7 +331,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       // 1. HERO SECTION
       if (section.section === 'hero') {
         return (
-          <section id="hero" style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin-bottom:0.75rem; border:1px solid #e2e8f0;">
+          <section id="hero" class="ke-profile-only" style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin-bottom:0.75rem; border:1px solid #e2e8f0;">
             {listing.thumbnail && (
               <img src={listing.thumbnail} alt={listing.thumbnailAlt || listing.name} width="800" height="380" loading="eager" style="width:100%; max-height:380px; object-fit:cover; display:block;" />
             )}
@@ -366,7 +377,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       if (section.section === 'primary_actions') {
         return (
           <>
-            <div style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+            <div class="ke-profile-only" style="background:white; padding:1.25rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
               <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
                 <PhoneButton phone={listing.phone} display={listing.phoneDisplay} gated={isGated} />
                 <WhatsAppButton number={listing.whatsapp} message={listing.whatsappMessage} gated={isGated} />
@@ -421,10 +432,31 @@ const INITIAL_DETAILS_LIMIT = 5;
               </div>
             </div>
 
-            <TableOfContents sections={tocSections} />
+            <div class="ke-profile-only">
+              <TableOfContents sections={tocSections} />
+            </div>
+
+            {showBookNow && !isGated && (
+              <div id="keShopSwitchBar" class="ke-shop-switch-bar">
+                <div class="ke-ssb-left">
+                  <strong class="ke-ssb-name">{listing.name}</strong>
+                  <span class="ke-ssb-meta">{nicheDisplay} in {locationDisplay} · 0% Commission</span>
+                </div>
+                <div class="ke-ssb-right">
+                  <button
+                    type="button"
+                    class="ke-ssb-profile-btn"
+                    onclick="document.documentElement.classList.remove('ke-shop-view'); if(window.location.hash==='#shop'){try{history.replaceState(null,'',window.location.pathname+window.location.search);}catch(e){window.location.hash='';}} window.scrollTo({top:0,behavior:'smooth'});"
+                  >
+                    ← View Full Business Profile
+                  </button>
+                </div>
+              </div>
+            )}
 
             {showBookNow && (
               <BookingShowcase
+                nicheSlug={directoryData.nicheSlug}
                 title={bookingCatalogTitle}
                 intro={bookingPageIntro}
                 businessName={listing.name}
@@ -446,7 +478,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       if (section.section === 'photos') {
         if (!hasGallery) return null;
         return (
-          <section id="photos" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
+          <section id="photos" class="ke-profile-only" style="background:white; padding:1.5rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); margin:0.75rem 0; border:1px solid #e2e8f0;">
             <h2 style="margin-top:0; font-size:1.35rem; margin-bottom:0.25rem;">📸 Photo Gallery</h2>
             <p style="color:#64748b; font-size:0.9rem; margin:0.25rem 0 1rem 0;">Click a category to view photos. Tap any photo to enlarge.</p>
             {gallery.map((cat: any, catIdx: number) => (
@@ -502,7 +534,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         const hasExtraFacts = factItems.length > INITIAL_FACTS_LIMIT;
 
         return (
-          <section id="decision_facts" class="ke-card-section">
+          <section id="decision_facts" class="ke-card-section ke-profile-only">
             <div class="ke-section-head">
               <h2 class="ke-section-title">Quick Facts</h2>
               {hasExtraFacts && (
@@ -564,7 +596,7 @@ const INITIAL_DETAILS_LIMIT = 5;
         const hasExtraDetails = detailRows.length > INITIAL_DETAILS_LIMIT;
 
         return (
-          <section id="details_table" class="ke-card-section">
+          <section id="details_table" class="ke-card-section ke-profile-only">
             <div class="ke-section-head">
               <h2 class="ke-section-title">Details</h2>
               {hasExtraDetails && (
@@ -604,7 +636,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       // 6. LOCATION
       if (section.section === 'location') {
         return (
-          <div id="location" style="margin:0.75rem 0;">
+          <div id="location" class="ke-profile-only" style="margin:0.75rem 0;">
             <WrittenDirections directions={listing.directions} />
             {hasCoords ? (
               <MapFacade lat={coords.lat} lng={coords.lng} name={listing.name} gated={isGated} />
@@ -620,7 +652,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       // 7. DEEP CONTENT
       if (section.section === 'deep_content') {
         return (
-          <div id="deep_content" style="margin:0.75rem 0;">
+          <div id="deep_content" class="ke-profile-only" style="margin:0.75rem 0;">
             <ListingFaqs faqs={listing.faqs} />
             {listing.blog?.title && (
               <section class="ke-blog-card">
@@ -665,7 +697,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       return null;
     })}
 
-    {/* 3-Way Internal Linking (Sideways + Bottom-Up) */}
+    <div class="ke-profile-only">{/* 3-Way Internal Linking (Sideways + Bottom-Up) */}
     <InternalLinks
       locationDisplay={locationDisplay}
       nicheDisplay={nicheDisplay}
@@ -677,7 +709,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       sameNicheBusinesses={crossLinks?.sameNicheBusinesses || []}
     />
 
-    <div style="margin:2rem 0; text-align:center;">
+    <div class="ke-profile-only" style="margin:2rem 0; text-align:center;">
       {hasParentDirectory ? (
         <a href={`/${directoryData.directory}/`} style="display:inline-block; padding:0.75rem 1.5rem; background:var(--primary); color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:0.95rem;">
           ← Back to {dirLabel}
@@ -687,6 +719,8 @@ const INITIAL_DETAILS_LIMIT = 5;
           ← Back to Kedirectory Home
         </a>
       )}
+    </div>
+
     </div>
 
     <!-- Booking / Order Modal -->
@@ -908,6 +942,32 @@ const INITIAL_DETAILS_LIMIT = 5;
   />
 
   <style>
+    .ke-shop-switch-bar {
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.8rem 1rem;
+      border-radius: 12px;
+      margin: 0.5rem 0 0.75rem;
+    }
+    .ke-ssb-left { display: flex; flex-direction: column; gap: 0.12rem; min-width: 0; }
+    .ke-ssb-name { font-size: 1rem; color: #ffffff; line-height: 1.25; }
+    .ke-ssb-meta { font-size: 0.76rem; color: #cbd5e1; }
+    .ke-ssb-profile-btn {
+      background: rgba(255,255,255,0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 999px;
+      padding: 0.4rem 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .ke-ssb-profile-btn:hover { background: rgba(255,255,255,0.24); }
     .ke-quick-jumps {
       display: flex;
       gap: 0.45rem;

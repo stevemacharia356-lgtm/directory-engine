@@ -1,0 +1,390 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Header from '../../../components/Header.astro';
+import Footer from '../../../components/Footer.astro';
+import ChatWidget from '../../../components/ChatWidget.astro';
+import BookingModal from '../../../components/BookingModal.astro';
+import { getItemSeoData, getMarketplaceData } from '../../../lib/firestore';
+import { generateItemSeoSchema } from '../../../lib/schema';
+
+export async function getStaticPaths() {
+  const [seoData, mktData] = await Promise.all([
+    getItemSeoData(),
+    getMarketplaceData()
+  ]);
+
+  return (seoData.pages || []).map((item) => {
+    const similarItems = mktData.items
+      .filter((it) => it.id !== item.localId && (it.nicheSlug === item.nicheSlug || it.locationSlug === item.townSlug))
+      .slice(0, 6);
+
+    return {
+      params: { slug: item.urlSlug },
+      props: { item, similarItems }
+    };
+  });
+}
+
+const { item, similarItems } = Astro.props;
+const isSoldStage1 = item.lifecycleStage === 'sold_stage1';
+const isOutOfStock = item.lifecycleStage === 'out_of_stock';
+const isAvailable = item.lifecycleStage === 'active';
+const hasDrop = item.priceKES > 0 && item.originalPriceKES > item.priceKES;
+
+const pageUrl = `https://kedirectory.co.ke${item.url}`;
+const priceTxt = item.priceKES > 0 ? `KES ${item.priceKES.toLocaleString('en-KE')}` : 'Ask for quote';
+const pageTitle = `${item.name}${item.priceKES > 0 ? ` — ${priceTxt}` : ''} in ${item.townDisplay} | Kedirectory`;
+const pageDescription = (
+  item.fullDescription ||
+  `${item.name} available from ${item.shopName} in ${item.townDisplay}, Kenya (${priceTxt}). Direct M-Pesa or pay on delivery — 0% commission.`
+).slice(0, 160);
+
+const schema = generateItemSeoSchema(item);
+const safeSchemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
+
+const specEntries = Object.entries(item.specs || {}).filter(
+  ([, v]) => v !== null && v !== undefined && String(v).trim() !== ''
+);
+
+const cleanWa = String(item.whatsapp || item.phone || '').replace(/[^0-9]/g, '');
+const waNorm = cleanWa.length === 10 && cleanWa.startsWith('0') ? '254' + cleanWa.slice(1) : cleanWa;
+const waMsg = encodeURIComponent(`Hi ${item.shopName}, I saw ${item.name} (${priceTxt}) on Kedirectory (${pageUrl}). Is it available?`);
+
+const pc = item.bookingPaymentConfig || {};
+const payTargets: Array<{ label: string; value: string }> = [];
+if (pc.tillNumber) payTargets.push({ label: `Till: ${pc.tillNumber}`, value: pc.tillNumber });
+if (pc.paybillNumber) {
+  payTargets.push({
+    label: pc.paybillAccount ? `Paybill: ${pc.paybillNumber} (Acc: ${pc.paybillAccount})` : `Paybill: ${pc.paybillNumber}`,
+    value: pc.paybillNumber
+  });
+}
+if (pc.mpesaPhone) payTargets.push({ label: `M-Pesa: ${pc.mpesaPhone}`, value: pc.mpesaPhone });
+
+const ctaLabel = item.commerceMode === 'order' ? '🛒 Order Now' : (item.commerceMode === 'both' ? '🛒 Order / Book Now' : '📅 Book Now');
+const modalItems = [{
+  id: item.localId,
+  category: item.category,
+  name: item.name,
+  priceKES: item.priceKES,
+  priceUnit: item.priceUnit,
+  description: item.shortSummary,
+  photos: item.photos,
+  available: isAvailable
+}];
+
+const breadcrumbs: Array<{ label: string; url?: string }> = [
+  { label: 'Home', url: '/' },
+  { label: 'Marketplace', url: '/marketplace/' }
+];
+if (item.nicheHubUrl && item.nicheHubUrl !== '/marketplace/') {
+  breadcrumbs.push({ label: item.nicheDisplay, url: item.nicheHubUrl });
+}
+breadcrumbs.push({ label: item.name });
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  ogImage={item.photos[0]?.src}
+  canonicalURL={pageUrl}
+  lastModified={item.updatedAt}
+  geoPlacename={`${item.townDisplay}, Kenya`}
+  noindex={isSoldStage1}
+  analytics={{
+    targetType: item.entityType,
+    directoryId: item.directoryId,
+    listingId: item.entityType === 'listing' ? item.listingId : '',
+    businessId: item.entityType === 'business' ? item.businessId : '',
+    slug: item.urlSlug
+  }}
+>
+  <slot name="head">
+    <script type="application/ld+json" set:html={safeSchemaJson} />
+  </slot>
+
+  <Header activeSection="marketplace" breadcrumbs={breadcrumbs} />
+
+  <main>
+    {isSoldStage1 && (
+      <section class="itp-sold-banner" role="status">
+        <div class="itp-sold-pill">SOLD</div>
+        <div class="itp-sold-copy">
+          <strong>This item has been marked as sold by {item.shopName}.</strong>
+          <p>Browse active items in {item.townDisplay} or visit the seller's shop for current stock.</p>
+        </div>
+        <a href={item.similarHubUrl} class="itp-similar-cta">{item.similarHubLabel} →</a>
+      </section>
+    )}
+
+    {isOutOfStock && (
+      <section class="itp-oos-banner" role="status">
+        <strong>⏸️ Currently Out of Stock</strong>
+        <span>Ask {item.shopName} on WhatsApp when the next batch arrives, or explore similar items below.</span>
+      </section>
+    )}
+
+    <article class="itp-card">
+      <div class="itp-gallery">
+        {item.photos[0] && (
+          <div class="itp-main-img-wrap">
+            <img id="itpMainImg" src={item.photos[0].src} alt={`${item.name} — ${item.townDisplay}`} class="itp-main-img" width="760" height="440" />
+            {hasDrop && isAvailable && <span class="itp-drop-badge">📉 Price Dropped!</span>}
+            {isSoldStage1 && <span class="itp-sold-overlay">SOLD</span>}
+          </div>
+        )}
+        {item.photos.length > 1 && (
+          <div class="itp-thumbs">
+            {item.photos.map((p, idx) => (
+              <button type="button" class={`itp-thumb ${idx === 0 ? 'active' : ''}`} data-itp-src={p.src} data-itp-alt={p.alt || item.name}>
+                <img src={p.src} alt="" width="80" height="60" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div class="itp-body">
+        <div class="itp-meta-row">
+          <span class="itp-cat-pill">{item.category}</span>
+          <span class="itp-town-pill">📍 {item.townDisplay}{item.county ? `, ${item.county}` : ''}</span>
+        </div>
+
+        <h1 class="itp-title">{item.name}</h1>
+
+        <div class="itp-price-row">
+          <span class="itp-price">{priceTxt}</span>
+          {hasDrop && <s class="itp-orig-price">KES {item.originalPriceKES.toLocaleString('en-KE')}</s>}
+          {item.priceKES > 0 && item.priceUnit && <span class="itp-unit">{item.priceUnit}</span>}
+        </div>
+
+        {item.fullDescription && (
+          <div class="itp-desc">
+            <h2 class="itp-subhead">Product / Service Details</h2>
+            <p>{item.fullDescription}</p>
+          </div>
+        )}
+
+        {specEntries.length > 0 && (
+          <div class="itp-specs-box">
+            <h2 class="itp-subhead">Specifications &amp; Key Details</h2>
+            <dl class="itp-specs-grid">
+              {specEntries.map(([k, v]) => (
+                <div class="itp-spec-row">
+                  <dt>{k}</dt>
+                  <dd>{Array.isArray(v) ? v.join(', ') : String(v)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        {item.bulkTiers.length > 0 && (
+          <div class="itp-bulk-box">
+            <strong>📦 Bulk / Wholesale Tiers:</strong>
+            <div class="itp-bulk-chips">
+              {item.bulkTiers.map((t) => (
+                <span class="itp-bulk-chip">{t.minQty}+ → KES {Number(t.priceKES).toLocaleString('en-KE')}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div class="itp-actions">
+          {isAvailable && (
+            <button type="button" id="itpOrderBtn" class="itp-btn-primary">{ctaLabel}</button>
+          )}
+          {waNorm && (
+            <a href={`https://wa.me/${waNorm}?text=${waMsg}`} target="_blank" rel="noopener noreferrer" class="itp-btn-wa">
+              💬 Ask {item.shopName} on WhatsApp
+            </a>
+          )}
+          <a href={`${item.shopUrl}#shop`} class="itp-btn-shop">
+            🏪 View All Items from {item.shopName} →
+          </a>
+        </div>
+
+        {payTargets.length > 0 && !isSoldStage1 && (
+          <div class="itp-pay-box">
+            <strong>Direct Payment (0% Kedirectory commission):</strong>
+            <div class="itp-pay-chips">
+              {payTargets.map((pt) => (
+                <button type="button" class="itp-pay-chip" data-itp-copy={pt.value}>
+                  <span>{pt.label}</span>
+                  <span class="itp-copy-lbl">Copy</span>
+                </button>
+              ))}
+            </div>
+            <p class="itp-safety-note">🛡️ Verify the exact shop name on M-Pesa before sending money. Inspect goods or use Pay on Delivery when available.</p>
+          </div>
+        )}
+      </div>
+    </article>
+
+    {similarItems.length > 0 && (
+      <section class="itp-similar-section" aria-label="Similar items">
+        <div class="itp-sim-head">
+          <h2 style="margin:0; font-size:1.15rem;">Similar Local Items</h2>
+          <a href={item.similarHubUrl} style="font-size:0.84rem; font-weight:700;">{item.similarHubLabel} →</a>
+        </div>
+        <div class="itp-sim-grid">
+          {similarItems.map((si) => (
+            <a href={si.itemSeoUrl || `${si.shopUrl}?item=${encodeURIComponent(si.id)}#shop`} class="itp-sim-card">
+              {si.primaryPhoto && <img src={si.primaryPhoto} alt={si.name} class="itp-sim-img" loading="lazy" width="200" height="140" />}
+              <div class="itp-sim-body">
+                <strong class="itp-sim-name">{si.name}</strong>
+                <span class="itp-sim-price">{si.priceKES > 0 ? `KES ${si.priceKES.toLocaleString('en-KE')}` : 'Ask for quote'}</span>
+                <span class="itp-sim-town">📍 {si.locationDisplay}</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {isAvailable && (
+      <BookingModal
+        targetType={item.entityType}
+        directoryId={item.entityType === 'listing' ? item.directoryId : undefined}
+        listingId={item.entityType === 'listing' ? item.listingId : undefined}
+        businessId={item.entityType === 'business' ? item.businessId : undefined}
+        businessName={item.shopName}
+        businessUrl={item.shopUrl}
+        bookingFormFields={item.bookingFormFields}
+        bookingItems={modalItems}
+        bookingPaymentConfig={item.bookingPaymentConfig}
+        bookingRulesConfig={item.bookingRulesConfig}
+        commerceMode={item.commerceMode}
+      />
+    )}
+  </main>
+
+  <ChatWidget
+    mode="marketplace"
+    buyerTown={item.townDisplay}
+    nicheSlug={item.nicheSlug}
+    nicheDisplay={item.nicheDisplay}
+    itemContext={{
+      itemDocId: item.itemDocId,
+      urlSlug: item.urlSlug,
+      name: item.name,
+      priceKES: item.priceKES,
+      priceUnit: item.priceUnit,
+      shopName: item.shopName,
+      shopUrl: item.shopUrl,
+      url: item.url,
+      townDisplay: item.townDisplay,
+      nicheSlug: item.nicheSlug,
+      nicheDisplay: item.nicheDisplay,
+      status: item.status,
+      fullDescription: item.fullDescription,
+      specs: item.specs,
+      bulkTiers: item.bulkTiers
+    }}
+  />
+
+  <Footer
+    businessName={item.shopName}
+    phone={item.phone}
+    phoneDisplay={item.phoneDisplay}
+    whatsapp={item.whatsapp}
+  />
+
+  <style>
+    .itp-sold-banner { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.55rem; align-items: flex-start; }
+    .itp-sold-pill { background: #dc2626; color: #fff; font-size: 0.78rem; font-weight: 800; padding: 0.2rem 0.7rem; border-radius: 999px; }
+    .itp-sold-copy p { margin: 0.2rem 0 0; font-size: 0.88rem; color: #7f1d1d; }
+    .itp-similar-cta { display: inline-block; background: #0f172a; color: #fff; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700; text-decoration: none; }
+    .itp-oos-banner { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.2rem; color: #92400e; font-size: 0.88rem; }
+    .itp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 10px rgba(15,23,42,.06); margin-bottom: 1.5rem; }
+    .itp-main-img-wrap { position: relative; background: #f1f5f9; }
+    .itp-main-img { width: 100%; max-height: 420px; object-fit: cover; border-radius: 0; }
+    .itp-drop-badge { position: absolute; top: 12px; left: 12px; background: #16a34a; color: #fff; font-size: 0.78rem; font-weight: 800; padding: 0.25rem 0.65rem; border-radius: 999px; }
+    .itp-sold-overlay { position: absolute; top: 12px; right: 12px; background: #dc2626; color: #fff; font-size: 0.85rem; font-weight: 800; padding: 0.28rem 0.8rem; border-radius: 999px; }
+    .itp-thumbs { display: flex; gap: 0.5rem; padding: 0.65rem 1rem; background: #f8fafc; border-top: 1px solid #e2e8f0; overflow-x: auto; }
+    .itp-thumb { width: 64px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; flex-shrink: 0; }
+    .itp-thumb.active { border-color: #ea580c; }
+    .itp-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
+    .itp-body { padding: 1.35rem; }
+    .itp-meta-row { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.45rem; }
+    .itp-cat-pill { background: #eff6ff; color: #1d4ed8; font-size: 0.74rem; font-weight: 700; padding: 0.16rem 0.55rem; border-radius: 999px; text-transform: uppercase; }
+    .itp-town-pill { background: #f1f5f9; color: #334155; font-size: 0.76rem; font-weight: 600; padding: 0.16rem 0.55rem; border-radius: 999px; }
+    .itp-title { margin: 0 0 0.45rem; font-size: 1.65rem; }
+    .itp-price-row { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .itp-price { font-size: 1.55rem; font-weight: 800; color: #ea580c; }
+    .itp-orig-price { font-size: 1rem; color: #94a3b8; }
+    .itp-unit { font-size: 0.9rem; color: #64748b; font-weight: 600; }
+    .itp-subhead { font-size: 1.02rem; margin: 0 0 0.45rem; color: #0f172a; }
+    .itp-desc p { margin: 0 0 1rem; color: #334155; line-height: 1.65; }
+    .itp-specs-box, .itp-bulk-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; }
+    .itp-specs-grid { margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+    .itp-spec-row { display: flex; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.35rem; font-size: 0.88rem; }
+    .itp-spec-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .itp-spec-row dt { color: #64748b; font-weight: 600; }
+    .itp-spec-row dd { color: #0f172a; font-weight: 700; text-align: right; margin: 0; }
+    .itp-bulk-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
+    .itp-bulk-chip { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.25rem 0.6rem; font-size: 0.8rem; font-weight: 700; }
+    .itp-actions { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 1rem; }
+    .itp-btn-primary { width: 100%; padding: 0.85rem 1rem; background: #ea580c; color: #fff; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+    .itp-btn-primary:hover { background: #c2410c; }
+    .itp-btn-wa { display: block; text-align: center; padding: 0.76rem 1rem; background: #f0fdf4; color: #15803d; border: 1px solid #86efac; border-radius: 10px; font-weight: 700; text-decoration: none; }
+    .itp-btn-shop { display: block; text-align: center; padding: 0.7rem 1rem; background: #eff6ff; color: #0066cc; border: 1px solid #bfdbfe; border-radius: 10px; font-weight: 700; text-decoration: none; }
+    .itp-pay-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 0.8rem 0.95rem; font-size: 0.84rem; color: #14532d; }
+    .itp-pay-chips { display: flex; gap: 0.45rem; flex-wrap: wrap; margin: 0.45rem 0; }
+    .itp-pay-chip { display: inline-flex; align-items: center; gap: 0.35rem; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.28rem 0.6rem; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .itp-copy-lbl { color: #0066cc; }
+    .itp-safety-note { margin: 0.2rem 0 0; font-size: 0.76rem; color: #475569; }
+    .itp-similar-section { margin-bottom: 5.5rem; }
+    .itp-sim-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .itp-sim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+    .itp-sim-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; text-decoration: none; color: inherit; display: flex; flex-direction: column; }
+    .itp-sim-img { width: 100%; height: 110px; object-fit: cover; border-radius: 0; }
+    .itp-sim-body { padding: 0.55rem; display: flex; flex-direction: column; gap: 0.18rem; }
+    .itp-sim-name { font-size: 0.84rem; color: #0f172a; line-height: 1.25; }
+    .itp-sim-price { font-size: 0.85rem; font-weight: 800; color: #ea580c; }
+    .itp-sim-town { font-size: 0.72rem; color: #64748b; }
+    @media (max-width: 640px) {
+      .itp-sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+    }
+  </style>
+
+  <script is:inline define:vars={{ itemLocalId: item.localId }}>
+    document.addEventListener('DOMContentLoaded', function () {
+      var mainImg = document.getElementById('itpMainImg');
+      document.querySelectorAll('[data-itp-src]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (mainImg) {
+            mainImg.src = btn.getAttribute('data-itp-src') || '';
+            mainImg.alt = btn.getAttribute('data-itp-alt') || '';
+          }
+          document.querySelectorAll('.itp-thumb').forEach(function (t) { t.classList.remove('active'); });
+          btn.classList.add('active');
+        });
+      });
+
+      document.querySelectorAll('[data-itp-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var val = btn.getAttribute('data-itp-copy') || '';
+          if (val && navigator.clipboard) {
+            navigator.clipboard.writeText(val).then(function () {
+              var lbl = btn.querySelector('.itp-copy-lbl');
+              if (lbl) {
+                lbl.textContent = 'Copied!';
+                setTimeout(function () { lbl.textContent = 'Copy'; }, 1500);
+              }
+            }).catch(function () {});
+          }
+        });
+      });
+
+      var orderBtn = document.getElementById('itpOrderBtn');
+      if (orderBtn) {
+        orderBtn.addEventListener('click', function () {
+          if (typeof window.openBookingModal === 'function') {
+            window.openBookingModal(itemLocalId);
+          }
+        });
+      }
+    });
+  </script>
+</BaseLayout>

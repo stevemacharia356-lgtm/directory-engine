@@ -40,6 +40,12 @@ export async function getStaticPaths() {
   const townHubByName = new Map(
     (mktData.townHubs || []).map((h) => [h.locationDisplay.toLowerCase().trim(), h])
   );
+  const nicheHubBySlug = new Map(
+    (mktData.nicheHubs || []).map((n) => [n.nicheSlug.toLowerCase().trim(), n])
+  );
+  const nicheTownHubByKey = new Map(
+    (mktData.nicheTownHubs || []).map((nt) => [nt.nicheSlug.toLowerCase().trim() + '::' + nt.locationSlug.toLowerCase().trim(), nt])
+  );
 
   const paths = [];
   const limit = 10;
@@ -74,9 +80,13 @@ export async function getStaticPaths() {
         }
         const locKey = String(data.locationDisplay || data.location || '').toLowerCase().trim();
         const townHub = townHubByName.get(locKey) || null;
+        const cleanNiche = String(data.nicheSlug || '').toLowerCase().trim();
+        const nicheHub = nicheHubBySlug.get(cleanNiche) || null;
+        const locSlug = townHub ? townHub.locationSlug : locKey.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        const nicheTownHub = nicheTownHubByKey.get(cleanNiche + '::' + locSlug) || null;
         paths.push({
           params: { directory: dirSlug },
-          props: { directoryData: data, relatedData, crossLinks, currentSlug: dirSlug, townHub }
+          props: { directoryData: data, relatedData, crossLinks, currentSlug: dirSlug, townHub, nicheHub, nicheTownHub }
         });
       }
     }
@@ -85,7 +95,7 @@ export async function getStaticPaths() {
   return paths;
 }
 
-const { directoryData, relatedData, crossLinks, currentSlug, townHub } = Astro.props;
+const { directoryData, relatedData, crossLinks, currentSlug, townHub, nicheHub, nicheTownHub } = Astro.props;
 const { nicheSlug, listings: rawListings, locationDisplay, nicheDisplay, nicheLayout } = directoryData;
 const config = getDirectoryConfig(directoryData.directory);
 
@@ -200,6 +210,16 @@ schemas.push(generateItemListSchema(sortedDirectoryData, canonicalUrl));
 
     <div style="text-align:center; padding:0.75rem 1rem; margin:0.5rem 0 1.5rem 0; color:#475569; font-size:0.86rem; background:white; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 1px 3px rgba(15,23,42,0.05); display:flex; align-items:center; justify-content:center; gap:0.55rem; flex-wrap:wrap;">
       <span>{isSingleListing ? '1 featured listing' : `${listingCount} listings`} • {faqCount} {faqCount === 1 ? 'FAQ' : 'FAQs'} answered</span>
+      {nicheTownHub && (
+        <a href={nicheTownHub.url} style="color:#ea580c; font-weight:700; text-decoration:none; background:#fff7ed; border:1px solid #fed7aa; padding:0.18rem 0.6rem; border-radius:999px; font-size:0.8rem;">
+          🛍️ {nicheDisplay} in {locationDisplay} Prices ({nicheTownHub.itemCount}) →
+        </a>
+      )}
+      {!nicheTownHub && nicheHub && (
+        <a href={nicheHub.url} style="color:#ea580c; font-weight:700; text-decoration:none; background:#fff7ed; border:1px solid #fed7aa; padding:0.18rem 0.6rem; border-radius:999px; font-size:0.8rem;">
+          🛍️ {nicheDisplay} Marketplace ({nicheHub.itemCount}) →
+        </a>
+      )}
       {townHub && (
         <a href={townHub.url} style="color:#ea580c; font-weight:700; text-decoration:none; background:#fff7ed; border:1px solid #fed7aa; padding:0.18rem 0.6rem; border-radius:999px; font-size:0.8rem;">
           🛍️ {locationDisplay} Marketplace ({townHub.itemCount} items) →

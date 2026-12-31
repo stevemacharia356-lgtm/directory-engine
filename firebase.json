@@ -10,49 +10,422 @@
       {
         "source": "**",
         "headers": [
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-          { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-          { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "SAMEORIGIN"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), microphone=(), geolocation=()"
+          },
+          {
+            "key": "Strict-Transport-Security",
+            "value": "max-age=31536000; includeSubDomains"
+          }
         ]
       },
       {
         "source": "**/*.@(webp|avif|png|jpg|jpeg|svg)",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
         ]
       },
       {
         "source": "**/*.@(js|css)",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
         ]
       },
       {
         "source": "**/*.@(html|xml|txt)",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
         ]
       },
       {
         "source": "/sw.js",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
         ]
       },
       {
         "source": "/pwa.js",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
         ]
       },
       {
         "source": "/manifest.webmanifest",
         "headers": [
-          { "key": "Content-Type", "value": "application/manifest+json" },
-          { "key": "Cache-Control", "value": "public, max-age=3600" }
+          {
+            "key": "Content-Type",
+            "value": "application/manifest+json"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
         ]
+      }
+    ],
+    "redirects": [
+      {
+        "regex": "^/marketplace/hindi/?$",
+        "destination": "/marketplace/town/hindi/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/lamu/?$",
+        "destination": "/marketplace/town/lamu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/mpeketoni/?$",
+        "destination": "/marketplace/town/mpeketoni/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/witu/?$",
+        "destination": "/marketplace/town/witu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/mokowe/?$",
+        "destination": "/marketplace/town/mokowe/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/shela/?$",
+        "destination": "/marketplace/town/shela/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/faza/?$",
+        "destination": "/marketplace/town/faza/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nairobi/?$",
+        "destination": "/marketplace/town/nairobi/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/mombasa/?$",
+        "destination": "/marketplace/town/mombasa/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kisumu/?$",
+        "destination": "/marketplace/town/kisumu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nakuru/?$",
+        "destination": "/marketplace/town/nakuru/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/eldoret/?$",
+        "destination": "/marketplace/town/eldoret/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/thika/?$",
+        "destination": "/marketplace/town/thika/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/malindi/?$",
+        "destination": "/marketplace/town/malindi/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kilifi/?$",
+        "destination": "/marketplace/town/kilifi/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/watamu/?$",
+        "destination": "/marketplace/town/watamu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/diani/?$",
+        "destination": "/marketplace/town/diani/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/ukunda/?$",
+        "destination": "/marketplace/town/ukunda/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nyali/?$",
+        "destination": "/marketplace/town/nyali/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/mtwapa/?$",
+        "destination": "/marketplace/town/mtwapa/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kiambu/?$",
+        "destination": "/marketplace/town/kiambu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/ruiru/?$",
+        "destination": "/marketplace/town/ruiru/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kikuyu/?$",
+        "destination": "/marketplace/town/kikuyu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kitengela/?$",
+        "destination": "/marketplace/town/kitengela/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/ongata-rongai/?$",
+        "destination": "/marketplace/town/ongata-rongai/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/rongai/?$",
+        "destination": "/marketplace/town/rongai/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nyeri/?$",
+        "destination": "/marketplace/town/nyeri/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nanyuki/?$",
+        "destination": "/marketplace/town/nanyuki/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/meru/?$",
+        "destination": "/marketplace/town/meru/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/embu/?$",
+        "destination": "/marketplace/town/embu/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/machakos/?$",
+        "destination": "/marketplace/town/machakos/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/naivasha/?$",
+        "destination": "/marketplace/town/naivasha/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kericho/?$",
+        "destination": "/marketplace/town/kericho/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kakamega/?$",
+        "destination": "/marketplace/town/kakamega/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kisii/?$",
+        "destination": "/marketplace/town/kisii/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kitale/?$",
+        "destination": "/marketplace/town/kitale/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/bungoma/?$",
+        "destination": "/marketplace/town/bungoma/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/garissa/?$",
+        "destination": "/marketplace/town/garissa/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/isiolo/?$",
+        "destination": "/marketplace/town/isiolo/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/voi/?$",
+        "destination": "/marketplace/town/voi/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/taveta/?$",
+        "destination": "/marketplace/town/taveta/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kwale/?$",
+        "destination": "/marketplace/town/kwale/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/msambweni/?$",
+        "destination": "/marketplace/town/msambweni/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/narok/?$",
+        "destination": "/marketplace/town/narok/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/migori/?$",
+        "destination": "/marketplace/town/migori/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/homa-bay/?$",
+        "destination": "/marketplace/town/homa-bay/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kajiado/?$",
+        "destination": "/marketplace/town/kajiado/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/ngong/?$",
+        "destination": "/marketplace/town/ngong/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/limuru/?$",
+        "destination": "/marketplace/town/limuru/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/karatina/?$",
+        "destination": "/marketplace/town/karatina/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/muranga/?$",
+        "destination": "/marketplace/town/muranga/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kerugoya/?$",
+        "destination": "/marketplace/town/kerugoya/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nandi-hills/?$",
+        "destination": "/marketplace/town/nandi-hills/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kapsabet/?$",
+        "destination": "/marketplace/town/kapsabet/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/siaya/?$",
+        "destination": "/marketplace/town/siaya/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/busia/?$",
+        "destination": "/marketplace/town/busia/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kitui/?$",
+        "destination": "/marketplace/town/kitui/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/wote/?$",
+        "destination": "/marketplace/town/wote/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/bomet/?$",
+        "destination": "/marketplace/town/bomet/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/kapenguria/?$",
+        "destination": "/marketplace/town/kapenguria/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/lodwar/?$",
+        "destination": "/marketplace/town/lodwar/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/marsabit/?$",
+        "destination": "/marketplace/town/marsabit/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/wajir/?$",
+        "destination": "/marketplace/town/wajir/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/mandera/?$",
+        "destination": "/marketplace/town/mandera/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/hola/?$",
+        "destination": "/marketplace/town/hola/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/maralal/?$",
+        "destination": "/marketplace/town/maralal/",
+        "type": 301
+      },
+      {
+        "regex": "^/marketplace/nyahururu/?$",
+        "destination": "/marketplace/town/nyahururu/",
+        "type": 301
       }
     ]
   }

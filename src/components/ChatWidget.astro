@@ -9,6 +9,9 @@ export interface Props {
   relatedDirectories?: any[];
   gated?: boolean;
   buyerTown?: string;
+  nicheSlug?: string;
+  nicheDisplay?: string;
+  itemContext?: Record<string, any> | null;
   commerceMode?: CommerceMode;
 }
 
@@ -20,6 +23,9 @@ const {
   relatedDirectories,
   gated = false,
   buyerTown = '',
+  nicheSlug = '',
+  nicheDisplay = '',
+  itemContext = null,
   commerceMode
 } = Astro.props;
 
@@ -34,7 +40,11 @@ const contextSubtitle =
     : mode === 'directory'
       ? [directoryData?.nicheDisplay, directoryData?.locationDisplay].filter(Boolean).join(' in ') || 'Directory Assistant'
       : mode === 'marketplace'
-        ? (buyerTown ? `Shopkeeper AI · ${buyerTown}` : 'Marketplace Shopkeeper AI')
+        ? (itemContext && itemContext.name
+            ? `Item Expert · ${itemContext.name}`
+            : (nicheDisplay
+                ? `${nicheDisplay} Expert${buyerTown ? ' · ' + buyerTown : ''}`
+                : (buyerTown ? `Shopkeeper AI · ${buyerTown}` : 'Marketplace Shopkeeper AI')))
         : 'Kenya Business & Travel Guide';
 
 const rawPhone = !gated && mode === 'listing' ? String(listingData?.phone || '').replace(/[^0-9+]/g, '') : '';
@@ -670,7 +680,7 @@ const bookPillLabel = resolvedCommerceMode === 'order'
   }
 </style>
 
-<script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories, gated, buyerTown, resolvedCommerceMode }}>
+<script define:vars={{ mode, listingData, directoryData, businessName, relatedDirectories, gated, buyerTown, nicheSlug, nicheDisplay, itemContext, resolvedCommerceMode }}>
   const container = document.getElementById('chatWidgetContainer');
   const toggle = document.getElementById('chatToggle');
   const windowEl = document.getElementById('chatWindow');
@@ -688,7 +698,11 @@ const bookPillLabel = resolvedCommerceMode === 'order'
       : mode === 'listing'
         ? `chat_${mode}_${safeSlug}`
         : mode === 'marketplace'
-          ? `chat_marketplace_${(buyerTown || 'all').toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+          ? (itemContext && itemContext.urlSlug
+              ? `chat_item_${itemContext.urlSlug}`
+              : (nicheSlug
+                  ? `chat_mkt_niche_${nicheSlug}_${(buyerTown || 'all').toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+                  : `chat_marketplace_${(buyerTown || 'all').toLowerCase().replace(/[^a-z0-9]/g, '_')}`))
           : 'chat_homepage';
 
   const CHAT_EXPIRY_MS = 3 * 60 * 60 * 1000;
@@ -959,6 +973,20 @@ const bookPillLabel = resolvedCommerceMode === 'order'
   function getQuickSuggestions() {
     if (mode === 'marketplace') {
       const t = getActiveBuyerTown();
+      if (itemContext && itemContext.name) {
+        return [
+          'Specs & key details',
+          'Bulk or delivery options?',
+          t ? `Similar options in ${t}` : 'Similar options nearby'
+        ];
+      }
+      if (nicheDisplay) {
+        return [
+          `Compare ${nicheDisplay} prices`,
+          'What should I check before paying?',
+          t ? `Shops that deliver in ${t}` : 'Shops that deliver'
+        ];
+      }
       if (t) {
         return [
           `Cheapest items in ${t}`,
@@ -1091,9 +1119,15 @@ const bookPillLabel = resolvedCommerceMode === 'order'
       let greeting = '';
       if (mode === 'marketplace') {
         const t = getActiveBuyerTown();
-        greeting = t
-          ? `Tell me what you're looking to buy or book in <strong>${escapeHtml(t)}</strong> — item, budget in KES, or delivery — and I'll find real prices from verified local shops.`
-          : 'What are you looking to buy or book today? Tell me the item, your town, and budget in KES and I will match you with verified local shops.';
+        if (itemContext && itemContext.name) {
+          greeting = `Ask me anything about <strong>${escapeHtml(itemContext.name)}</strong> — specs, bulk prices, delivery, or similar options${t ? " in <strong>" + escapeHtml(t) + "</strong>" : ""}.`;
+        } else if (nicheDisplay) {
+          greeting = `I'm your <strong>${escapeHtml(nicheDisplay)}</strong> specialist${t ? " for <strong>" + escapeHtml(t) + "</strong>" : ""}. Ask me to compare KES prices, check what to inspect before buying, or find shops that deliver.`;
+        } else {
+          greeting = t
+            ? `Tell me what you're looking to buy or book in <strong>${escapeHtml(t)}</strong> — item, budget in KES, or delivery — and I'll find real prices from verified local shops.`
+            : 'What are you looking to buy or book today? Tell me the item, your town, and budget in KES and I will match you with verified local shops.';
+        }
       } else if (mode === 'homepage') {
         greeting =
           'Hello! I am the <strong>Kedirectory Assistant</strong>.<br />Ask me to find a business, compare prices, or locate a service anywhere in Kenya.';
@@ -1223,6 +1257,9 @@ const bookPillLabel = resolvedCommerceMode === 'order'
         question: question,
         mode: mode,
         buyerTown: mode === 'marketplace' ? getActiveBuyerTown() : '',
+        nicheSlug: mode === 'marketplace' ? (nicheSlug || '') : '',
+        nicheDisplay: mode === 'marketplace' ? (nicheDisplay || '') : '',
+        itemContext: mode === 'marketplace' ? (itemContext || null) : null,
         listingData: mode === 'listing' ? contextData : null,
         directoryData: mode === 'directory' ? contextData : null,
         relatedDirectories: mode === 'directory' ? relatedDirectories : null,

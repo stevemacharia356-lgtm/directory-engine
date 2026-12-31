@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kedirectory.co.ke/sitemap-index.xml
+Sitemap: https://kedirectory.co.ke/sitemap.xml

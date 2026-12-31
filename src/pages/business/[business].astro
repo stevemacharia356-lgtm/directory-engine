@@ -101,6 +101,14 @@ const crossLinks = await getCrossLinks({
 const canonicalUrl = `https://kedirectory.co.ke/business/${business}/`;
 const pageTitle = data.name + ' — ' + (data.tagline || 'Welcome');
 const pageDescription = data.description?.substring(0, 160) || '';
+const shopPricedItems = activeBookingItems.filter((it: any) => Number(it.priceKES) > 0);
+const shopMinKES = shopPricedItems.length > 0 ? Math.min(...shopPricedItems.map((it: any) => Math.round(Number(it.priceKES)))) : 0;
+const shopOgTitle = (showBookNow && activeBookingItems.length > 0)
+  ? `${data.name} — Shop & Prices in ${locationLabel} (${activeBookingItems.length} items)`
+  : undefined;
+const shopOgDescription = (showBookNow && activeBookingItems.length > 0)
+  ? `${shopMinKES > 0 ? 'From KES ' + shopMinKES.toLocaleString('en-KE') + ' · ' : ''}Order or book directly via M-Pesa or pay on delivery (0% fee). ${pageDescription}`.trim().slice(0, 200)
+  : undefined;
 
 const offerCatalogBlock = buildOfferCatalogBlock(
   {
@@ -172,7 +180,10 @@ gallery.forEach((cat: any) => {
 <BaseLayout
   title={pageTitle}
   description={pageDescription}
+  ogTitle={shopOgTitle}
+  ogDescription={shopOgDescription}
   ogImage={data.heroImage || data.thumbnail}
+  enableShopSwitch={showBookNow}
   canonicalURL={canonicalUrl}
   geoCoordinates={data.coordinates}
   geoPlacename={data.location ? locationLabel + ', Kenya' : 'Kenya'}
@@ -193,7 +204,7 @@ gallery.forEach((cat: any) => {
   <Header breadcrumbs={[{ label: 'Home', url: '/' }, { label: data.name }]} />
 
   <main>
-    <section style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.06); border:1px solid #e2e8f0; margin-bottom:1.25rem;">
+    <section class="ke-profile-only" style="background:white; border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(15,23,42,0.06); border:1px solid #e2e8f0; margin-bottom:1.25rem;">
       {(data.heroImage || data.thumbnail) && (
         <img src={data.heroImage || data.thumbnail} alt={data.heroImageAlt || data.thumbnailAlt || data.name} width="800" height="400" loading="eager" style="border-radius:0; width:100%; max-height:400px; object-fit:cover;" />
       )}
@@ -224,7 +235,7 @@ gallery.forEach((cat: any) => {
     </section>
 
     {isVerified && !isGated ? (
-      <div style="background:white; padding:1.15rem; border-radius:12px; border:1px solid #e2e8f0; margin:1.15rem 0; box-shadow:0 2px 10px rgba(15,23,42,0.05);">
+      <div class="ke-profile-only" style="background:white; padding:1.15rem; border-radius:12px; border:1px solid #e2e8f0; margin:1.15rem 0; box-shadow:0 2px 10px rgba(15,23,42,0.05);">
         <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
           {data.phone && <PhoneButton phone={data.phone} display={data.phoneDisplay || data.phone} />}
           {data.whatsapp && <WhatsAppButton number={data.whatsapp} message={data.whatsappMessage || 'Hello, I found you on Kedirectory.'} />}
@@ -261,7 +272,24 @@ gallery.forEach((cat: any) => {
     )}
 
     {showBookNow && (
+      <div id="keShopSwitchBar" class="ke-shop-switch-bar" style="align-items:center; justify-content:space-between; gap:0.65rem; flex-wrap:wrap; background:#0f172a; color:#fff; padding:0.8rem 1rem; border-radius:12px; margin:0.5rem 0 0.75rem;">
+        <div style="display:flex; flex-direction:column; gap:0.12rem; min-width:0;">
+          <strong style="font-size:1rem; color:#fff;">{data.name}</strong>
+          <span style="font-size:0.76rem; color:#cbd5e1;">{nicheLabel} in {locationLabel} · 0% Commission</span>
+        </div>
+        <button
+          type="button"
+          style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.28); border-radius:999px; padding:0.4rem 0.85rem; font-size:0.78rem; font-weight:700; cursor:pointer;"
+          onclick="document.documentElement.classList.remove('ke-shop-view'); if(window.location.hash==='#shop'){try{history.replaceState(null,'',window.location.pathname+window.location.search);}catch(e){window.location.hash='';}} window.scrollTo({top:0,behavior:'smooth'});"
+        >
+          ← View Full Business Profile
+        </button>
+      </div>
+    )}
+
+    {showBookNow && (
       <BookingShowcase
+        nicheSlug={data.nicheSlug}
         title={bookingCatalogTitle}
         intro={bookingPageIntro}
         businessName={data.name}
@@ -276,6 +304,7 @@ gallery.forEach((cat: any) => {
       />
     )}
 
+    <div class="ke-profile-only">
     {data.openingHours && typeof data.openingHours === 'object' && (
       <section style="background:white; padding:1.35rem; border-radius:12px; box-shadow:0 2px 10px rgba(15,23,42,0.06); border:1px solid #e2e8f0; margin:0.9rem 0;">
         <h2 class="ke-section-heading" style="margin-bottom:0.75rem;">
@@ -447,6 +476,8 @@ gallery.forEach((cat: any) => {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
         <span>Back to Home</span>
       </a>
+    </div>
+
     </div>
 
     {showBookNow && (

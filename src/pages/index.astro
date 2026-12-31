@@ -9,7 +9,9 @@ let standaloneBusinesses: any[] = [];
 let marketplaceSummary = {
   itemCount: 0,
   shopCount: 0,
-  townHubs: [] as Array<{ locationSlug: string; locationDisplay: string; itemCount: number; shopCount: number; url: string }>
+  townHubs: [] as Array<{ locationSlug: string; locationDisplay: string; itemCount: number; shopCount: number; url: string }>,
+  nicheHubs: [] as Array<{ nicheSlug: string; nicheDisplay: string; itemCount: number; shopCount: number; url: string }>,
+  nicheTownHubs: [] as Array<{ nicheSlug: string; nicheDisplay: string; locationSlug: string; locationDisplay: string; itemCount: number; url: string }>
 };
 
 try {
@@ -34,7 +36,9 @@ try {
   marketplaceSummary = {
     itemCount: mktData.items.length,
     shopCount: mktData.shops.length,
-    townHubs: mktData.townHubs.slice(0, 8)
+    townHubs: mktData.townHubs.slice(0, 8),
+    nicheHubs: (mktData.nicheHubs || []).slice(0, 8),
+    nicheTownHubs: (mktData.nicheTownHubs || []).slice(0, 20)
   };
 } catch (e) {
   console.warn('Could not fetch directories/businesses for homepage:', e);
@@ -211,6 +215,17 @@ const FEATURED_PAGE_SIZE = 12;
         </a>
       </div>
 
+      {marketplaceSummary.nicheHubs.length > 0 && (
+        <div class="ke-mkt-towns">
+          <span class="ke-mkt-towns-label">Categories:</span>
+          {marketplaceSummary.nicheHubs.map((nh) => (
+            <a href={nh.url} class="ke-mkt-town-chip">
+              {nh.nicheDisplay} ({nh.itemCount})
+            </a>
+          ))}
+        </div>
+      )}
+
       {marketplaceSummary.townHubs.length > 0 && (
         <div class="ke-mkt-towns">
           <span class="ke-mkt-towns-label">Town Markets:</span>
@@ -319,6 +334,12 @@ const FEATURED_PAGE_SIZE = 12;
       <a href="/marketplace/">Kedirectory Local Marketplace — Kenya Products, Prices &amp; Direct Booking</a>
       {marketplaceSummary.townHubs.map((hub) => (
         <a href={hub.url}>Local Marketplace in {hub.locationDisplay}</a>
+      ))}
+      {marketplaceSummary.nicheHubs.map((nh) => (
+        <a href={nh.url}>{nh.nicheDisplay} Marketplace Kenya</a>
+      ))}
+      {marketplaceSummary.nicheTownHubs.map((nth) => (
+        <a href={nth.url}>{nth.nicheDisplay} in {nth.locationDisplay} Marketplace</a>
       ))}
       {topLocations.map(([locName, locData]) => (
         <div>

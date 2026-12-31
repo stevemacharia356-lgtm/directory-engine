@@ -1,0 +1,95 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Header from '../../../components/Header.astro';
+import Footer from '../../../components/Footer.astro';
+import ChatWidget from '../../../components/ChatWidget.astro';
+import MarketplaceHub from '../../../components/MarketplaceHub.astro';
+import { getMarketplaceData, isReservedRouteSlug } from '../../../lib/firestore';
+import { generateMarketplaceSchema } from '../../../lib/schema';
+
+export async function getStaticPaths() {
+  const mktData = await getMarketplaceData();
+  return (mktData.nicheTownHubs || [])
+    .filter((nt) => nt.itemCount >= 4 && !isReservedRouteSlug(nt.nicheSlug) && !isReservedRouteSlug(nt.locationSlug))
+    .map((nt) => {
+      const ntItems = mktData.items.filter(
+        (it) => it.nicheSlug === nt.nicheSlug && it.locationSlug === nt.locationSlug
+      );
+      const ntShopKeys = new Set(ntItems.map((it) => it.shopKey));
+      const ntShopsByKey: Record<string, any> = {};
+      ntShopKeys.forEach((k) => {
+        if (mktData.shopsByKey[k]) ntShopsByKey[k] = mktData.shopsByKey[k];
+      });
+      const ntCategories = Array.from(new Set(ntItems.map((it) => it.category))).sort((a, b) => a.localeCompare(b));
+
+      return {
+        params: { niche: nt.nicheSlug, town: nt.locationSlug },
+        props: {
+          nt,
+          ntItems,
+          ntShopsByKey,
+          ntCategories,
+          townHubs: mktData.townHubs,
+          allTowns: mktData.allTowns
+        }
+      };
+    });
+}
+
+const { nt, ntItems, ntShopsByKey, ntCategories, townHubs, allTowns } = Astro.props;
+const pageUrl = `https://kedirectory.co.ke/marketplace/${nt.nicheSlug}/${nt.locationSlug}/`;
+const pageTitle = `${nt.nicheDisplay} in ${nt.locationDisplay} | Prices & Direct Booking — Kedirectory`;
+const pageDescription = `Compare ${ntItems.length} ${nt.nicheDisplay.toLowerCase()} prices from ${nt.shopCount} verified local shops in ${nt.locationDisplay}, Kenya. Direct M-Pesa or pay on delivery.`;
+
+const schema = generateMarketplaceSchema({
+  pageUrl,
+  pageTitle,
+  pageDescription,
+  items: ntItems,
+  nicheDisplay: nt.nicheDisplay,
+  nicheSlug: nt.nicheSlug,
+  townDisplay: nt.locationDisplay,
+  townSlug: nt.locationSlug,
+  hubType: 'niche_town'
+});
+const safeSchemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalURL={pageUrl}
+  geoPlacename={`${nt.locationDisplay}, Kenya`}
+  analytics={{ targetType: 'homepage', slug: `marketplace-${nt.nicheSlug}-${nt.locationSlug}` }}
+>
+  <slot name="head">
+    <script type="application/ld+json" set:html={safeSchemaJson} />
+  </slot>
+
+  <Header
+    activeSection="marketplace"
+    breadcrumbs={[
+      { label: 'Home', url: '/' },
+      { label: 'Marketplace', url: '/marketplace/' },
+      { label: nt.nicheDisplay, url: `/marketplace/${nt.nicheSlug}/` },
+      { label: nt.locationDisplay }
+    ]}
+  />
+
+  <main>
+    <MarketplaceHub
+      items={ntItems}
+      shopsByKey={ntShopsByKey}
+      townHubs={townHubs}
+      allTowns={allTowns}
+      categories={ntCategories}
+      activeNiche={{ nicheSlug: nt.nicheSlug, nicheDisplay: nt.nicheDisplay, blueprint: nt.blueprint }}
+      activeTown={{ locationSlug: nt.locationSlug, locationDisplay: nt.locationDisplay }}
+      hubMode="niche_town"
+    />
+  </main>
+
+  <ChatWidget mode="marketplace" buyerTown={nt.locationDisplay} nicheSlug={nt.nicheSlug} nicheDisplay={nt.nicheDisplay} />
+
+  <Footer />
+</BaseLayout>
