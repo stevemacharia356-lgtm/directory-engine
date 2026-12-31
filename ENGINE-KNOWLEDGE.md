@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V3.4 (PHASE 2 COMPLETE: VERTICAL NICHE/TOWN HUBS, PRICE-LIST & SVG ICON TILES, COMPARE & ESTIMATORS, #SHOP SWITCH, ITEM SEO, SOLD LIFECYCLE, SPLIT SITEMAPS & NICHE EXPERT AI)
+# Knowledge Base — KEDIRECTORY ENGINE V3.5 (PHASE 4 COMPLETE: CUSTOMER REVIEWS, GENUINE AGGREGATE RATING & FAIR-PRICE INDICATOR)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory + Zero-Commission Local Marketplace. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, self-created `niche_location` standalone business pages, the `/marketplace/` product & service hub, and auto-generated `/marketplace/{town}/` hubs (when a town reaches 4+ active items). Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -41,6 +41,15 @@ The Engine is 100% driven by AI-generated layouts stored in Firestore (`nicheFie
 - Dynamic Listing Pages: `[slug].astro` loops through `listingPage` array (`hero`, `primary_actions`, `photos`, `decision_facts`, `details_table`, `location`, `deep_content`). This applies identically to directory listings AND self-created standalone `niche_location` pages.
 - Unknown Means No: Empty/null/false/0 fields hide that section.
 - Fallback: `defaultLayout` if AI layout is missing.
+
+PHASE 4 CUSTOMER REVIEWS, GENUINE AGGREGATE RATING & LOCAL FAIR-PRICE INDICATOR (V3.5)
+- **Milestone 4A — Customer Reviews & Genuine `AggregateRating` JSON-LD (`src/components/CustomerReviews.astro`, `src/lib/firestore.ts`, `src/lib/schema.ts`, `[directory]/[slug].astro`, `business/[business].astro`):**
+  - `getApprovedReviewsMap()` & `getApprovedReviewsForParent(parentKey)` in `src/lib/firestore.ts` query **only `status === "approved"`** reviews once per SSG build (zero N+1 reads, stripped of all phone numbers/IPs/hashes) and propagate `reviewSummary` across listings and `businesses`.
+  - `CustomerReviews.astro` renders approved reviews with gold stars + green `✓ Verified Buyer` badges, auto-prefills `bookingRef` from `?ke_ref=` / `localStorage.kedirectory_my_bookings_v1`, and offers a 2-tab `Write a Review` form (`Verified Order / Booking` instant-publish vs `Walk-In Customer` phone-checked Admin queue) calling `submitReview` directly via `fetch`.
+  - `buildAggregateRatingBlock()` in `src/lib/schema.ts` emits `AggregateRating` JSON-LD **strictly** when `!gated` and genuine approved `count >= 1` (`1 <= avgRating <= 5`) on `[directory]/[slug].astro` and `business/[business].astro`.
+- **Milestone 4C — Local Fair-Price Indicator Badge (`src/lib/fair-price.ts`, `MarketplaceHub.astro`, `src/pages/marketplace/item/[slug].astro`):**
+  - Deterministic `computeFairPriceMap(items)` normalizes `priceUnit`, matches core product & size/spec tokens within `(nicheSlug, townSlug, normalizedUnit)`, and stays **strictly hidden** until **8+ unit- & product-matched local comparables across 2+ shops** exist.
+  - Uses calm neutral Kenyan wording only (`Below typical local price`, `Within local range`, `Premium option` with `"Based on X similar items in [Town]"`) inside the Quick-Order Decision Drawer and Item SEO pages.
 
 PHASE 2 VERTICAL MARKETPLACES, MOBILE UX, ITEM SEO & NICHE EXPERT AI (V3.4)
 - **Clean Subfolder URLs & Consistent 4+ Auto-Generation Rules (No Subdomain, No Wildcard Redirects):**
@@ -136,6 +145,7 @@ ALL FILES
 - `public/pwa.js` — Public PWA manager (SW registration, calm amber offline banner, button pause, slim `< 1 MB` install bar, auto post-order/booking trust prompt via `kedirectory-bookings-updated`, `My Orders & Bookings` drawer prompt, iPhone Safari 2-step guide & `?ke_ref=` Order Ref recovery banner)
 - `public/icons/` — Branded PNG app icon set (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`)
 - `src/lib/registry.ts` — Regex patterns per niche
+- `src/lib/fair-price.ts` — Deterministic Local Fair-Price Indicator helper (strict `>= 8` unit- & product-matched local comparables across `>= 2` shops; neutral Kenyan tiers)
 - `src/lib/firestore.ts` — Firebase Admin SDK, types (`CommerceMode`, `CommerceLabels`, `BookingItem`, `MarketplaceData`, `MarketplaceProductItem`, `MarketplaceShopMeta`, `MarketplaceTownSummary`), `inferCommerceMode()`, `getCommerceLabels()`, `isEntityGated()`, `getMarketplaceData()` (no cover-photo fallback on items), `getAllNicheFieldsMap()`, `getRelatedDirectories()`, `getAllPublishedBusinesses()`, `getAllPublishedDirectoriesSummary()`, `getNicheLocationPages()`, `getCrossLinks()`, `getBookingFormFields()`, `getBookingCatalogTitle()`, strict `sanitizeHtml()`
 - `src/lib/schema.ts` — JSON-LD generators incl. `buildOfferCatalogBlock()` and `generateMarketplaceSchema()`
 - `src/layouts/BaseLayout.astro` — HTML shell (PWA meta tags, manifest, PNG icons, `<script src="/pwa.js" defer></script>`), `--booking` token, Firebase SDK init, `<MyBookingsDrawer />`, non-blocking `AnalyticsContext` tracker (`window.__keTrackAnalyticsEvent`, `ev.detail.target` support)
@@ -148,6 +158,7 @@ ALL FILES
 - `src/components/BookingModal.astro` — Commerce-aware Order/Booking modal (collapsed optional email in order/both mode, HMAC math check, honeypot, Kenya phone validation, 30-day save)
 - `src/components/MarketplaceHub.astro` — Reusable Marketplace UI: 2-column mobile grid (4 fields/card, SVG placeholder for no-photo items, single-row mobile pills, `5.5rem` bottom clearance) + Stage 2 Quick-Order Decision Drawer (1–3 item-only photos, trust badges, copy M-Pesa, same-shop cart, inline `submitBooking` checkout)
 - `src/components/MyBookingsDrawer.astro` — Floating 30-day **`My Orders & Bookings`** tracker
+- `src/components/CustomerReviews.astro` — Approved Customer Reviews list + 2-tab Verified Buyer / Walk-In review form calling `submitReview`
 - `src/components/GlobalFaq.astro`, `ListingFaqs.astro`, `BlogArticle.astro`, `TableOfContents.astro`, `MapFacade.astro`, `WrittenDirections.astro`, `PhoneButton.astro`, `WhatsAppButton.astro`
 - `src/pages/index.astro` — Protected #1 homepage (uses `BaseLayout.astro`) with 2-tab header switch, `.ke-mkt-banner`, location selector, Featured Local Businesses filter, and full SEO mesh
 - `src/pages/marketplace/index.astro` — Main Zero-Commission Marketplace hub (`/marketplace/`)
@@ -157,7 +168,7 @@ ALL FILES
 - `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with `commerceMode`, `OfferCatalog` JSON-LD, 1-tap `#shop`/`#location`/`#deep_content` jump pills, `BookingShowcase`, `BookingModal`, `ChatWidget`, progressive disclosure, Standing Gate
 - `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `commerceMode`, `OfferCatalog` JSON-LD, `#shop` jump pill, `BookingShowcase`, `BookingModal`, `ChatWidget`, Standing Gate
 - `astro.config.mjs`, `package.json` (`"type": "module"` — use `.cjs` for temporary CommonJS scripts), `firebase.json` (places `/sw.js`, `/pwa.js` `no-cache` and `/manifest.webmanifest` content-type after `**/*.@(js|css)` immutable rule), `.github/workflows/deploy.yml`
-- `ENGINE-KNOWLEDGE.md` — This file (V3.3)
+- `ENGINE-KNOWLEDGE.md` — This file (V3.5)
 
 KEY RULES
 - Only published directories, businesses, and non-gated active Marketplace items rendered.
