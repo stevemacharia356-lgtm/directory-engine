@@ -1,4 +1,4 @@
-# Knowledge Base — KEDIRECTORY ENGINE V3.3 (PHASE 1 COMPLETE: MARKETPLACEITEMS DUAL-READ, RESERVED-SLUG BLOCKLIST & NICHE BLUEPRINT SUPPORT)
+# Knowledge Base — KEDIRECTORY ENGINE V3.4 (PHASE 2 COMPLETE: VERTICAL NICHE/TOWN HUBS, PRICE-LIST & SVG ICON TILES, COMPARE & ESTIMATORS, #SHOP SWITCH, ITEM SEO, SOLD LIFECYCLE, SPLIT SITEMAPS & NICHE EXPERT AI)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory + Zero-Commission Local Marketplace. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, self-created `niche_location` standalone business pages, the `/marketplace/` product & service hub, and auto-generated `/marketplace/{town}/` hubs (when a town reaches 4+ active items). Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
@@ -41,6 +41,34 @@ The Engine is 100% driven by AI-generated layouts stored in Firestore (`nicheFie
 - Dynamic Listing Pages: `[slug].astro` loops through `listingPage` array (`hero`, `primary_actions`, `photos`, `decision_facts`, `details_table`, `location`, `deep_content`). This applies identically to directory listings AND self-created standalone `niche_location` pages.
 - Unknown Means No: Empty/null/false/0 fields hide that section.
 - Fallback: `defaultLayout` if AI layout is missing.
+
+PHASE 2 VERTICAL MARKETPLACES, MOBILE UX, ITEM SEO & NICHE EXPERT AI (V3.4)
+- **Clean Subfolder URLs & Consistent 4+ Auto-Generation Rules (No Subdomain, No Wildcard Redirects):**
+  - `/marketplace/` (`src/pages/marketplace/index.astro`): Visual Niche Lobby grouping active `nicheHubs` (`>= 4` items nationwide) into blueprint-themed tiles, grouping tiny `< 4`-item niches under `"More Local Shops"` filter pills, Buyer Town Switcher (`kedirectory_buyer_town_v1` / `kedirectory_buyer_town_slug_v1`) prioritizing saved town first, Featured Real-Photo Picks strip, and `"Newest Local Additions"` crawl strip.
+  - `/marketplace/{nicheSlug}/` (`src/pages/marketplace/[niche]/index.astro`): Dedicated Vertical Niche Hub auto-built at `>= 4` active items nationwide (guarded by `isReservedRouteSlug()`), styled with `nicheFields/{nicheSlug}.marketplaceBlueprint` theme CSS variables, linking sub-town hubs and optional collapsible `practicalGuide`.
+  - `/marketplace/{nicheSlug}/{townSlug}/` (`src/pages/marketplace/[niche]/[town].astro`): Dedicated Niche + Town Hub auto-built at `>= 4` active items.
+  - `/marketplace/town/{townSlug}/` (`src/pages/marketplace/town/[town].astro`): Mixed Town Hub (keeps `>= 4` rule; old `src/pages/marketplace/[town].astro` deleted; **67 explicit single-hop per-town 301 regex redirects** in `firebase.json`, zero wildcards, `67/850` budget).
+  - `src/pages/index.astro` & `src/pages/[directory]/index.astro` updated with Niche Hub, Niche + Town Hub, and `/marketplace/town/{townSlug}/` links (homepage #1 `<title>` & `<h1>` untouched).
+- **Mobile Card Density, Auto Price-List View & Clean HTML/SVG Icon Tiles (`src/lib/item-icons.ts`, `BookingShowcase.astro`, `MarketplaceHub.astro`):**
+  - Shared `getItemIconTile()` with 8-shade palette + strict word-boundary `\b` Kenyan keyword SVG icon matcher + niche fallback (`isVisualFirstNiche()`), zero raster placeholders and zero shop cover-photo fallback.
+  - Single-shop `#shop` mobile 2-col cards show strictly **3 fields** (Photo/Icon Tile + 2-line Title + Bold KES Price/unit); multi-shop `/marketplace/` hubs show 2-col mobile (3–4 desktop) + 1 quiet 4th line (`📍 Town` + 1 micro-anchor).
+  - Sleek 1-column **Price-List view** (`⊞ Grid` | `☰ Price List` toggle; 6–8 rows/screen at 360px) auto-defaults when `blueprint.viewMode === "price_list"`, commodity archetype, or `< 30%` real-photo items on non-visual niches. Visual niches separate real-photo items (Grid) from photo-less items (`More Priced Options` text Price List).
+  - `6.5rem` (`104px`) `.mkt-grid-section` bottom clearance; horizontal single-row pills on mobile; **360px Bottom Collision Guard** docking `#mktCompareTray` (`48px`) at `bottom: 72px` on `<= 640px` above `My Orders` & `Shop AI`.
+  - Quick-Order Drawer displays `"📷 Ask seller for photo on WhatsApp"` when an item has no photo.
+- **5-Stage Human-Brain Shopping Flow & Buyer Features (`MarketplaceHub.astro`):**
+  - **Side-by-Side Compare** (up to 3 same-niche items, amber difference highlight, green `Best Price` badge, blueprint `compareConfig.compareFields`).
+  - **Safe Arithmetic Estimators** (`nights_stay`, `bulk_qty` w/ bulk-tier pricing, `price_per_unit`, and neutral illustrative `car_deposit_guide` w/ clear non-loan disclaimer).
+  - `Price Dropped!` badge + strikethrough `originalPriceKES`, Bulk-Tier pricing display + auto-calculation in `renderCart()`, opt-in **Make an Offer / Bulk Quote** (`>= 50%` floor), Kenyan anti-scam **Buyer Safety Checklist**, and **60+ day stale-price notice** (`priceConfirmedAt`).
+- **Pre-Paint Zero-Flicker `#shop` Switch, Quality-Gated Item SEO Pages & Zero-404 Sold Lifecycle:**
+  - `BaseLayout.astro`: adds `enableShopSwitch` pre-paint `<head>` script toggling `html.ke-shop-view` before paint + `noindex` meta support + optional `ogTitle`/`ogDescription` overrides (enriched WhatsApp previews on shop-enabled `[directory]/[slug].astro` & `business/[business].astro` pages with `#keShopSwitchBar` `"← View Full Business Profile"` button).
+  - `src/pages/marketplace/item/[slug].astro`: quality-gated Item SEO pages (`/marketplace/item/{slug}-{shortId}/`) built ONLY when `seoEligible === true` (`getItemSeoData()`), separating Short Summary (Drawer) vs Full Description (Item Page), Specs table, `generateItemSeoSchema()` (`Product`/`Service` + `Offer` + `BreadcrumbList`), `BookingModal` pre-selected item, and Similar Items strip.
+  - **Zero-404 Sold Lifecycle + `src/pages/410.astro`:** Restockable stays `200 OK`; permanent Sold → Stage 1 (Day 0–30: `200 OK` + `SOLD` badge + `"See Similar in [Town]"` + `noindex, follow` + dropped from sitemap) → Stage 2 (Day 30+: stop rebuild + single-hop `301` redirect merged into `firebase.json` capped `<= 850` rules + branded `410.astro` fallback).
+  - **Live Stock & Price Check:** Quick-Order Drawer fetches public `marketplaceItems/{itemDocId}` via Firestore REST on open to flag just-sold/out-of-stock/updated KES prices immediately.
+- **Google Fast Discovery Upgrade (`scripts/postbuild-seo.mjs`, `public/robots.txt`, `package.json`, `.github/workflows/deploy.yml`):**
+  - `writeSeoBuildManifest()` writes `.astro/ke-seo-manifest.json` during build; `scripts/postbuild-seo.mjs` (chained into `postbuild`) generates split XML sitemaps (`sitemap-hubs.xml`, `sitemap-businesses.xml`, `sitemap-items.xml`, `sitemap-index.xml`, `sitemap.xml`) with real `<lastmod>` excluding Stage 1/2 Sold items, plus `rss-latest.xml`, and merges Stage-2 Sold 301s safely (`<= 850` total).
+  - `public/robots.txt` added pointing to `sitemap-index.xml` and `sitemap.xml`.
+  - `.github/workflows/deploy.yml` updates IndexNow to read `sitemap-(hubs|businesses|items).xml` and adds non-fatal **Google Search Console Sitemaps API** notify step.
+- **Dedicated Niche Expert AI & Item-Level AI (`ChatWidget.astro`):** Forwards `nicheSlug`, `nicheDisplay`, and `itemContext` in `marketplace` mode with tailored subtitles, greetings, suggestion chips, and isolated per-niche/per-item `localStorage` thread keys.
 
 PHASE 1 SCALABLE CATALOG DUAL-READ & RESERVED-SLUG PROTECTION (V3.3)
 - **True Dual-Read (`marketplaceItems` → Fallback `bookingItems`):** `src/lib/firestore.ts` adds `getAllMarketplaceItemsByParentMap()` (build-time cached, querying active docs from scalable top-level `marketplaceItems/{itemId}` grouped by `parentKey`). Used automatically inside `getMarketplaceData()`, `getDirectoryData()`, `getBusinessData()`, and `getNicheLocationPages()` — seamlessly falling back to legacy embedded `bookingItems` when a shop has not yet migrated.
