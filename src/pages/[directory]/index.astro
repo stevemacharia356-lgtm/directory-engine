@@ -6,7 +6,8 @@ import {
   getCrossLinks,
   getMarketplaceData,
   isEntityGated,
-  inferCommerceMode
+  inferCommerceMode,
+  isReservedRouteSlug
 } from '../../lib/firestore';
 import { getDirectoryConfig } from '../../lib/registry';
 import {
@@ -30,10 +31,11 @@ import ChatWidget from '../../components/ChatWidget.astro';
 import InternalLinks from '../../components/InternalLinks.astro';
 
 export async function getStaticPaths() {
-  const [slugs, mktData] = await Promise.all([
+  const [rawSlugs, mktData] = await Promise.all([
     getAllDirectorySlugs(),
     getMarketplaceData()
   ]);
+  const slugs = rawSlugs.filter(s => !isReservedRouteSlug(s));
 
   const townHubByName = new Map(
     (mktData.townHubs || []).map((h) => [h.locationDisplay.toLowerCase().trim(), h])

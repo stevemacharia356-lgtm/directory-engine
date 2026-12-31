@@ -1,10 +1,10 @@
-# Knowledge Base — KEDIRECTORY ENGINE V3.1 (PHASE 0A COMPLETE: EMPLOYEE PORTAL DOC PARITY, NO COVER-PHOTO FALLBACK ON ITEMS, SINGLE-ROW PILLS & MOBILE CLEARANCE)
+# Knowledge Base — KEDIRECTORY ENGINE V3.2 (PHASE 0B COMPLETE: PUBLIC PWA, BRANDED PNG ICONS, NETWORK-FIRST SW, < 1 MB INSTALL BAR & POST-ORDER RECOVERY)
 
 PROJECT OVERVIEW
 Astro static site engine (SSG) for Kenya Accommodation & Business Directory + Zero-Commission Local Marketplace. Reads published data from Firestore via Firebase Admin SDK at build time, generating fast static pages for unlimited business niches per location, legacy standalone business pages, self-created `niche_location` standalone business pages, the `/marketplace/` product & service hub, and auto-generated `/marketplace/{town}/` hubs (when a town reaches 4+ active items). Zero hardcoded content. Live at `https://kedirectory.co.ke`. Deployed via GitHub Actions to Firebase Hosting.
 
 STACK
-Astro SSG + TypeScript + Firebase Admin SDK (build-time) + Firebase Client SDK (ChatWidget only) + Cloud Functions HTTP/Callable endpoints + Firebase Hosting + GitHub Actions + Cloudflare (DNS & Email Routing)
+Astro SSG + TypeScript + PWA (`public/manifest.webmanifest`, `public/sw.js`, `public/pwa.js`, `public/icons/`) + Firebase Admin SDK (build-time) + Firebase Client SDK (ChatWidget only) + Cloud Functions HTTP/Callable endpoints + Firebase Hosting + GitHub Actions + Cloudflare (DNS & Email Routing)
 
 LIVE DOMAIN & ECOSYSTEM URLS
 - Public Site: `kedirectory.co.ke`
@@ -23,6 +23,17 @@ URL STRUCTURE (NEVER CHANGES)
 - Homepage: `kedirectory.co.ke/`
 - About: `kedirectory.co.ke/about/`
 - Privacy: `kedirectory.co.ke/privacy/`
+
+PROGRESSIVE WEB APP (PWA), SMART OFFLINE SHELL & BUYER TRUST (PHASE 0B — V3.2)
+- **Branded PNG Icon Set (`public/icons/`):** Generated via `sharp` — blue `#0066cc` KE badge + orange `#ea580c` shopping dot with white ring: `icon-192.png` (192×192), `icon-512.png` (512×512), `icon-maskable-512.png` (512×512 full-bleed safe zone), `apple-touch-icon.png` (180×180 opaque iOS icon).
+- **Manifest (`public/manifest.webmanifest`):** `id: '/kedirectory-app'`, `name: 'Kedirectory — Kenya Business Directory & Marketplace'`, `short_name: 'Kedirectory'`, `start_url: '/'`, `scope: '/'`, `display: 'standalone'`, `orientation: 'portrait-primary'`, `theme_color: '#0066cc'`, `background_color: '#f8fafc'`, referencing `any` + `maskable` icons.
+- **Network-First Service Worker (`public/sw.js`, cache `'ke-public-shell-v1'`):** Pre-caches `/`, `/marketplace/`, `/about/`, `/privacy/`, `/pwa.js`, `/manifest.webmanifest`, and `/icons/*.png`. Uses Stale-While-Revalidate for static reference pages (`/about/`, `/privacy/`), `/icons/`, and `/manifest.webmanifest`; uses Network-First with cached-page → `/marketplace/` or `/` → inline offline fallback HTML (never Chrome's dinosaur) for HTML navigations and same-origin CSS/JS. Explicitly bypasses `/sw.js`, `/__/`, `/api/`, POST requests, and all cross-origin Firebase/Cloud Functions/Firestore calls.
+- **Public PWA Manager (`public/pwa.js`):**
+  - Registers `/sw.js` across every page (loaded via `<script src="/pwa.js" defer></script>` in `BaseLayout.astro`).
+  - Displays calm amber top offline banner (`"You are offline — showing saved info. Turn on mobile data or Wi-Fi to load latest updates or send orders."`), pauses live submit/order/booking/Ask AI buttons (`data-ke-offline-paused="1"`), and restores them seamlessly on reconnect with green toast + `ke-back-online` event.
+  - Renders visible, non-intrusive, dismissible slim install bar right below `<header>` (`"📲 Install Kedirectory App (< 1 MB)"`, 7-day dismiss `ke_pub_install_dismissed_at`, automatically hidden when running `standalone` or installed; 1-tap `beforeinstallprompt` on Android/Chrome, 2-step guide on iOS Safari, or Chrome menu fallback).
+  - **Post-Order / Post-Booking Trust Prompt & iPhone Order Recovery (`window.__kePwa`):** Listens for `kedirectory-bookings-updated` (dispatched by both `BookingModal.astro` and `MarketplaceHub.astro`) and reads latest `bookingRef` from `localStorage.kedirectory_my_bookings_v1` to inject `"📲 Save App to Track Your Order (< 1 MB)"` (1-tap Android install + automatic 2-step iPhone Safari guide: `Tap Share (↑) → Add to Home Screen` + **`Copy Ref & Recovery Link`** with `?ke_ref=BK-...` so iOS Safari's isolated Home Screen storage never loses orders) inside the visible modal/drawer (or floating dismissible card fallback). Also injects the prompt inside `My Orders & Bookings` drawer via throttled `MutationObserver` and displays a calm recovery banner when opened via `?ke_ref=BK-...`.
+- **Layout & Hosting Updates:** `src/layouts/BaseLayout.astro` wired with `theme-color`, `apple-mobile-web-app-*`, `manifest.webmanifest`, `icon-192.png`, `apple-touch-icon.png`, and `<script src="/pwa.js" defer></script>` (covering `index.astro`, `/marketplace/`, directories, listings, standalone pages, `/about/`, `/privacy/`). `firebase.json` places explicit `/sw.js` and `/pwa.js` `Cache-Control: no-cache, no-store, must-revalidate` and `/manifest.webmanifest` `Content-Type: application/manifest+json` (`max-age=3600`) overrides **after** the `**/*.@(js|css)` 1-year `immutable` rule.
 
 AI LAYOUT ENGINE (V1.8) — THE CORE
 The Engine is 100% driven by AI-generated layouts stored in Firestore (`nicheFields/{nicheSlug}`).
@@ -54,7 +65,7 @@ ZERO-COMMISSION LOCAL MARKETPLACE HUB & AUTO TOWN HUBS (V3.0 / V3.1 — PHASE 6B
 - **`src/pages/marketplace/index.astro` & `src/pages/marketplace/[town].astro`:** Render `MarketplaceHub.astro` using `getMarketplaceData()` and `generateMarketplaceSchema()` (`CollectionPage` + `ItemList` + `Product`/`Service` + `Offer` + `BreadcrumbList`). Town pages (`/marketplace/{townSlug}/`) auto-generate whenever a town reaches **4+ active items**.
 - **`src/components/MarketplaceHub.astro` (2-Stage Cognitive UX, V3.1):**
   - **Stage 1 — Browse Grid:** Mobile 2-column visual grid (desktop 3-col), strictly 4 fields per card (Photo w/ `📷 X` multi-photo indicator or crisp SVG `.mkt-card-placeholder` when no item photo exists, Item Name, Bold KES Price, Town), Shopkeeper AI search bar + starter chips, crawlable Town Hub pills (single-row horizontally scrollable on mobile), Search/Town/Category filters, `All` / `Buy Products` / `Book Services` single-row scrollable pills, `5.5rem` `.mkt-grid-section` bottom clearance above floating pills, and 24-item pagination keeping 100% of crawlable `<a href="...?item=...#shop">` cards in DOM.
-  - **Stage 2 — Quick-Order Decision Drawer (`#mktDrawerOverlay`):** Interactive 1–3 photo gallery switcher (strictly item's own photos — hides gallery cleanly if item has no photo, never repeating `shop.thumbnail`), full item description, freshness date, shop hours, verified & payment trust badges, 1-tap `Copy Till / Paybill / M-Pesa` + anti-scam 0%-fee note, shop rules, `"More from this shop"` quick-switch chips, 3 buyer actions (`Order / Book Now`, pre-filled `💬 Ask Shop on WhatsApp`, `📍 See Full Shop Profile, Map & Reviews →`), inline checkout submitting to untouched `submitBooking` (HMAC math check, honeypot, dynamic `bookingFormFields`, optional collapsed email, rules checkbox), saves to `kedirectory_my_bookings_v1` for 30 days, sets dynamic `data-an-*` shop attribution & dispatches `kedirectory-bookings-updated` with `{ detail: { target } }`. Exposes `window.openMarketplaceItemByUrl()` so AI chat links open the drawer in-place.
+  - **Stage 2 — Quick-Order Decision Drawer (`#mktDrawerOverlay`):** Interactive 1–3 photo gallery switcher (strictly item's own photos — hides gallery cleanly if item has no photo, never repeating `shop.thumbnail`), full item description, freshness date, shop hours, verified & payment trust badges, 1-tap `Copy Till / Paybill / M-Pesa` + anti-scam 0%-fee note, shop rules, `"More from this shop"` quick-switch chips, 3 buyer actions (`Order / Book Now`, pre-filled `💬 Ask Shop on WhatsApp`, `📍 See Full Shop Profile, Map & Reviews →`), inline checkout submitting to untouched `submitBooking` (HMAC math check, honeypot, dynamic `bookingFormFields`, optional collapsed email, rules checkbox), saves to `kedirectory_my_bookings_v1` for 30 days, sets dynamic `data-an-*` shop attribution & dispatches `kedirectory-bookings-updated` with `{ detail: { target } }` (triggering `public/pwa.js` post-order install + iPhone recovery prompt). Exposes `window.openMarketplaceItemByUrl()` so AI chat links open the drawer in-place.
 
 SINGLE-LISTING DIRECTORY SEO & MARKETPLACE CARDS (V2.9.7 / V3.0)
 `src/pages/[directory]/index.astro` adapts dynamically to `listings.length` (`1 featured listing` vs `Compare All X Options`), locks `canonicalURL` to `https://kedirectory.co.ke/{dir}/`, adds a town Marketplace hub pill when `townHub` exists, passes `{ gated, canonicalUrl, locationDisplay }` to listing schemas, and displays `From KES X · Y items` pills + `🛍️ Shop & Order` / `Prices & Book` (`#shop`) buttons on active catalog cards.
@@ -69,9 +80,9 @@ HOMEPAGE UX & #1 RANKING PROTECTION (V2.7 / V2.9.5 / V2.9.9 / V3.0)
 3-WAY INTERNAL LINKING ARCHITECTURE (V2.9.5 / V3.0)
 - Top-Down (`index.astro`), Bottom-Up (safe `hasParentDirectory` breadcrumbs), and Sideways (`InternalLinks.astro` + `getCrossLinks()`).
 
-PRIMARY ACTIONS, BOOKING MODAL & 30-DAY TRACKER (V2.6 / V2.9 / V3.0)
-- **`BookingModal.astro`:** Adapts labels to `commerceMode`, hides `Email (optional)` behind `"+ Add email (optional)"` in `order`/`both` mode for faster mobile checkout, keeps 100% of HMAC math security challenge, honeypot, min 2s fill time, IP rate limit, Kenya phone validation, optional direct payment choices, rules checkbox, and 30-day save.
-- **`MyBookingsDrawer.astro`:** Floating bottom-left **`📋 My Orders & Bookings`** pill (hidden when empty), 30-day live status tracker via `checkBookingStatus`, 1-tap `Copy` M-Pesa details, Call, WhatsApp follow-up, and `View Shop`.
+PRIMARY ACTIONS, BOOKING MODAL & 30-DAY TRACKER (V2.6 / V2.9 / V3.0 / V3.2)
+- **`BookingModal.astro`:** Adapts labels to `commerceMode`, hides `Email (optional)` behind `"+ Add email (optional)"` in `order`/`both` mode for faster mobile checkout, keeps 100% of HMAC math security challenge, honeypot, min 2s fill time, IP rate limit, Kenya phone validation, optional direct payment choices, rules checkbox, and 30-day save (triggering `public/pwa.js` post-order install + iPhone recovery prompt via `kedirectory-bookings-updated`).
+- **`MyBookingsDrawer.astro`:** Floating bottom-left **`📋 My Orders & Bookings`** pill (hidden when empty), 30-day live status tracker via `checkBookingStatus`, 1-tap `Copy` M-Pesa details, Call, WhatsApp follow-up, and `View Shop` (receives compact `"Save App to Track Your Order (< 1 MB)"` card from `public/pwa.js` when opened).
 
 VISITOR & LEAD ANALYTICS TRACKING (V2.9.8 / V3.0)
 - `BaseLayout.astro` dispatches non-blocking `sendBeacon`/`fetch` events to `trackAnalyticsEvent` (`view`, `call`, `whatsapp`, `map`, `website`, `book_open`, `chat_open`, `chat_message`, `booking_submit`).
@@ -87,10 +98,14 @@ SECURITY, STANDING GATE & JSON-LD SCHEMAS (V2.9.3 / V3.0)
 - JSON-LD (`src/lib/schema.ts`): `buildOfferCatalogBlock()` attaches `OfferCatalog` / `Offer` (`priceCurrency: "KES"`, omitting `0` prices & hiding `telephone` when gated) onto business schemas; `generateMarketplaceSchema()` outputs `CollectionPage` + `ItemList` + `Product`/`Service` + `Offer` + `BreadcrumbList` for `/marketplace/` and `/marketplace/{town}/`.
 
 ALL FILES
+- `public/manifest.webmanifest` — Kedirectory Public PWA manifest (`#0066cc`, `start_url: '/'`)
+- `public/sw.js` — Network-First Service Worker (`ke-public-shell-v1`, offline fallback HTML, bypasses Firebase/Cloud Functions/APIs)
+- `public/pwa.js` — Public PWA manager (SW registration, calm amber offline banner, button pause, slim `< 1 MB` install bar, auto post-order/booking trust prompt via `kedirectory-bookings-updated`, `My Orders & Bookings` drawer prompt, iPhone Safari 2-step guide & `?ke_ref=` Order Ref recovery banner)
+- `public/icons/` — Branded PNG app icon set (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`)
 - `src/lib/registry.ts` — Regex patterns per niche
 - `src/lib/firestore.ts` — Firebase Admin SDK, types (`CommerceMode`, `CommerceLabels`, `BookingItem`, `MarketplaceData`, `MarketplaceProductItem`, `MarketplaceShopMeta`, `MarketplaceTownSummary`), `inferCommerceMode()`, `getCommerceLabels()`, `isEntityGated()`, `getMarketplaceData()` (no cover-photo fallback on items), `getAllNicheFieldsMap()`, `getRelatedDirectories()`, `getAllPublishedBusinesses()`, `getAllPublishedDirectoriesSummary()`, `getNicheLocationPages()`, `getCrossLinks()`, `getBookingFormFields()`, `getBookingCatalogTitle()`, strict `sanitizeHtml()`
 - `src/lib/schema.ts` — JSON-LD generators incl. `buildOfferCatalogBlock()` and `generateMarketplaceSchema()`
-- `src/layouts/BaseLayout.astro` — HTML shell, `--booking` token, Firebase SDK init, `<MyBookingsDrawer />`, non-blocking `AnalyticsContext` tracker (`window.__keTrackAnalyticsEvent`, `ev.detail.target` support)
+- `src/layouts/BaseLayout.astro` — HTML shell (PWA meta tags, manifest, PNG icons, `<script src="/pwa.js" defer></script>`), `--booking` token, Firebase SDK init, `<MyBookingsDrawer />`, non-blocking `AnalyticsContext` tracker (`window.__keTrackAnalyticsEvent`, `ev.detail.target` support)
 - `src/components/Header.astro` — Sticky header with `Businesses` | `Marketplace` 2-tab switch & safe `BreadcrumbList`
 - `src/components/Footer.astro` — Dynamic footer (gated-aware + owner guide link)
 - `src/components/InternalLinks.astro` — 3-way internal linking accordion
@@ -101,21 +116,21 @@ ALL FILES
 - `src/components/MarketplaceHub.astro` — Reusable Marketplace UI: 2-column mobile grid (4 fields/card, SVG placeholder for no-photo items, single-row mobile pills, `5.5rem` bottom clearance) + Stage 2 Quick-Order Decision Drawer (1–3 item-only photos, trust badges, copy M-Pesa, same-shop cart, inline `submitBooking` checkout)
 - `src/components/MyBookingsDrawer.astro` — Floating 30-day **`My Orders & Bookings`** tracker
 - `src/components/GlobalFaq.astro`, `ListingFaqs.astro`, `BlogArticle.astro`, `TableOfContents.astro`, `MapFacade.astro`, `WrittenDirections.astro`, `PhoneButton.astro`, `WhatsAppButton.astro`
-- `src/pages/index.astro` — Protected #1 homepage with 2-tab header switch, `.ke-mkt-banner`, location selector, Featured Local Businesses filter, and full SEO mesh
+- `src/pages/index.astro` — Protected #1 homepage (uses `BaseLayout.astro`) with 2-tab header switch, `.ke-mkt-banner`, location selector, Featured Local Businesses filter, and full SEO mesh
 - `src/pages/marketplace/index.astro` — Main Zero-Commission Marketplace hub (`/marketplace/`)
 - `src/pages/marketplace/[town].astro` — Auto-generated Town Marketplace hubs (`/marketplace/{town}/` when town has 4+ active items)
 - `src/pages/about.astro`, `src/pages/privacy.astro`
 - `src/pages/[directory]/index.astro` — Directory page with `From KES X · Y items` pills, `#shop` buttons, town hub pill, single-listing SEO adaptation, `data-an-*` attribution
 - `src/pages/[directory]/[slug].astro` — Listing & standalone `niche_location` page with `commerceMode`, `OfferCatalog` JSON-LD, 1-tap `#shop`/`#location`/`#deep_content` jump pills, `BookingShowcase`, `BookingModal`, `ChatWidget`, progressive disclosure, Standing Gate
 - `src/pages/business/[business].astro` — Legacy Standalone Business page (`/business/{slug}/`) with `commerceMode`, `OfferCatalog` JSON-LD, `#shop` jump pill, `BookingShowcase`, `BookingModal`, `ChatWidget`, Standing Gate
-- `astro.config.mjs`, `firebase.json`, `.github/workflows/deploy.yml`
-- `ENGINE-KNOWLEDGE.md` — This file (V3.1)
+- `astro.config.mjs`, `package.json` (`"type": "module"` — use `.cjs` for temporary CommonJS scripts), `firebase.json` (places `/sw.js`, `/pwa.js` `no-cache` and `/manifest.webmanifest` content-type after `**/*.@(js|css)` immutable rule), `.github/workflows/deploy.yml`
+- `ENGINE-KNOWLEDGE.md` — This file (V3.2)
 
 KEY RULES
 - Only published directories, businesses, and non-gated active Marketplace items rendered.
 - Existing URLs never change; Marketplace lives on subfolder `kedirectory.co.ke/marketplace/` (never subdomain); owner share link is `/{dir}/{slug}/#shop`.
 - Markdown parsed & strictly sanitized at build/data-fetch time.
-- Geo meta tags on all pages; HTML cache `public, max-age=0, must-revalidate`.
+- Geo meta tags on all pages; HTML cache `public, max-age=0, must-revalidate`; `/sw.js` & `/pwa.js` cache `no-cache, no-store, must-revalidate`.
 
 OPERATIONAL NOTES
 - Pushing to `main` automatically triggers GitHub Actions Astro SSG build & Firebase Hosting deploy.

@@ -5,7 +5,8 @@ import {
   getNicheLocationPages,
   getCrossLinks,
   inferCommerceMode,
-  getCommerceLabels
+  getCommerceLabels,
+  isReservedRouteSlug
 } from '../../lib/firestore';
 import { getDirectoryConfig } from '../../lib/registry';
 import {
@@ -40,6 +41,7 @@ export async function getStaticPaths() {
   const generatedKeys = new Set<string>();
 
   for (const dirSlug of slugs) {
+    if (isReservedRouteSlug(dirSlug)) continue;
     const data = await getDirectoryData(dirSlug);
     if (data && data.directory && data.nicheSlug && data.listings) {
       for (const listing of data.listings) {
@@ -75,6 +77,7 @@ export async function getStaticPaths() {
   }
 
   for (const sp of standalonePages) {
+    if (isReservedRouteSlug(sp.routeDirectory) || isReservedRouteSlug(sp.slug)) continue;
     const pathKey = `${sp.routeDirectory}::${sp.slug}`;
     if (generatedKeys.has(pathKey)) continue;
     generatedKeys.add(pathKey);
