@@ -6,26 +6,29 @@ import ChatWidget from '../../../components/ChatWidget.astro';
 import BookingModal from '../../../components/BookingModal.astro';
 import { getItemSeoData, getMarketplaceData } from '../../../lib/firestore';
 import { generateItemSeoSchema } from '../../../lib/schema';
+import { computeFairPriceMap, type FairPriceBadge } from '../../../lib/fair-price';
 
 export async function getStaticPaths() {
   const [seoData, mktData] = await Promise.all([
     getItemSeoData(),
     getMarketplaceData()
   ]);
+  const fairMap = computeFairPriceMap(mktData.items || []);
 
   return (seoData.pages || []).map((item) => {
     const similarItems = mktData.items
       .filter((it) => it.id !== item.localId && (it.nicheSlug === item.nicheSlug || it.locationSlug === item.townSlug))
       .slice(0, 6);
+    const fairBadge: FairPriceBadge | null = fairMap[`${item.parentKey}::${item.localId}`] || null;
 
     return {
       params: { slug: item.urlSlug },
-      props: { item, similarItems }
+      props: { item, similarItems, fairBadge }
     };
   });
 }
 
-const { item, similarItems } = Astro.props;
+const { item, similarItems, fairBadge } = Astro.props as { item: any; similarItems: any[]; fairBadge: FairPriceBadge | null };
 const isSoldStage1 = item.lifecycleStage === 'sold_stage1';
 const isOutOfStock = item.lifecycleStage === 'out_of_stock';
 const isAvailable = item.lifecycleStage === 'active';
@@ -157,6 +160,12 @@ breadcrumbs.push({ label: item.name });
           {hasDrop && <s class="itp-orig-price">KES {item.originalPriceKES.toLocaleString('en-KE')}</s>}
           {item.priceKES > 0 && item.priceUnit && <span class="itp-unit">{item.priceUnit}</span>}
         </div>
+        {fairBadge && (
+          <div class={`itp-fair-pill tier-${fairBadge.tier}`}>
+            <span>{fairBadge.label}</span>
+            <span class="itp-fair-sub">{fairBadge.hint}</span>
+          </div>
+        )}
 
         {item.fullDescription && (
           <div class="itp-desc">
@@ -314,6 +323,11 @@ breadcrumbs.push({ label: item.name });
     .itp-price { font-size: 1.55rem; font-weight: 800; color: #ea580c; }
     .itp-orig-price { font-size: 1rem; color: #94a3b8; }
     .itp-unit { font-size: 0.9rem; color: #64748b; font-weight: 600; }
+    .itp-fair-pill { display: inline-flex; flex-direction: column; gap: 1px; padding: 0.36rem 0.7rem; border-radius: 9px; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.85rem; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; }
+    .itp-fair-pill.tier-below { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .itp-fair-pill.tier-within { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+    .itp-fair-pill.tier-premium { background: #f8fafc; border-color: #cbd5e1; color: #334155; }
+    .itp-fair-sub { font-size: 0.72rem; font-weight: 500; opacity: 0.88; }
     .itp-subhead { font-size: 1.02rem; margin: 0 0 0.45rem; color: #0f172a; }
     .itp-desc p { margin: 0 0 1rem; color: #334155; line-height: 1.65; }
     .itp-specs-box, .itp-bulk-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; }
