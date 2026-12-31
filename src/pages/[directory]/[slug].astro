@@ -6,7 +6,8 @@ import {
   getCrossLinks,
   inferCommerceMode,
   getCommerceLabels,
-  isReservedRouteSlug
+  isReservedRouteSlug,
+  getApprovedReviewsForParent
 } from '../../lib/firestore';
 import { getDirectoryConfig } from '../../lib/registry';
 import {
@@ -30,6 +31,7 @@ import TableOfContents from '../../components/TableOfContents.astro';
 import BookingModal from '../../components/BookingModal.astro';
 import BookingShowcase from '../../components/BookingShowcase.astro';
 import InternalLinks from '../../components/InternalLinks.astro';
+import CustomerReviews from '../../components/CustomerReviews.astro';
 
 export async function getStaticPaths() {
   const [slugs, standalonePages] = await Promise.all([
@@ -241,7 +243,11 @@ const shopOgDescription = (showBookNow && !isGated && activeBookingItems.length 
   ? `${shopMinKES > 0 ? 'From KES ' + shopMinKES.toLocaleString('en-KE') + ' · ' : ''}Order or book directly via M-Pesa or pay on delivery (0% fee). ${listing.summary || ''}`.trim().slice(0, 200)
   : undefined;
 
-const schemaOpts = { gated: isGated, canonicalUrl, locationDisplay };
+const reviewParentKey = isStandalone
+  ? `biz__${resolvedBusinessId}`
+  : `dir__${directoryData.directory}__${listing.id || listing.slug}`;
+const { reviews: approvedReviews, summary: reviewSummary } = await getApprovedReviewsForParent(reviewParentKey);
+const schemaOpts = { gated: isGated, canonicalUrl, locationDisplay, reviewSummary };
 let schema = null;
 if (directoryData.nicheSlug === 'guesthouse') schema = generateLocalBusinessSchema(listing, directoryData.directory, schemaOpts);
 else if (directoryData.nicheSlug === 'hotel') schema = generateHotelSchema(listing, directoryData.directory, schemaOpts);
@@ -266,7 +272,8 @@ const tocSections = [
   { id: 'decision_facts', label: 'Quick Facts' },
   { id: 'details_table', label: 'Details' },
   { id: 'location', label: 'How to Get There' },
-  { id: 'deep_content', label: 'FAQs & Review' }
+  { id: 'deep_content', label: 'FAQs & Review' },
+  { id: 'reviews', label: reviewSummary.count > 0 ? `Reviews (${reviewSummary.count})` : 'Reviews' }
 ];
 
 const breadcrumbs = (isStandalone && !hasParentDirectory)
@@ -429,6 +436,7 @@ const INITIAL_DETAILS_LIMIT = 5;
                 )}
                 <a href="#location" class="ke-jump-pill">📍 Map &amp; Directions</a>
                 <a href="#deep_content" class="ke-jump-pill">💬 FAQs &amp; Review</a>
+                <a href="#reviews" class="ke-jump-pill">⭐ {reviewSummary.count > 0 ? `${reviewSummary.avgRating.toFixed(1)} (${reviewSummary.count})` : 'Reviews'}</a>
               </div>
             </div>
 
@@ -696,6 +704,17 @@ const INITIAL_DETAILS_LIMIT = 5;
       }
       return null;
     })}
+
+    <CustomerReviews
+      businessName={listing.name}
+      targetType={isStandalone ? 'business' : 'listing'}
+      directoryId={isStandalone ? '__business__' : directoryData.directory}
+      listingId={isStandalone ? '' : (listing.id || listing.slug)}
+      businessId={isStandalone ? resolvedBusinessId : ''}
+      reviews={approvedReviews}
+      summary={reviewSummary}
+      gated={isGated}
+    />
 
     <div class="ke-profile-only">{/* 3-Way Internal Linking (Sideways + Bottom-Up) */}
     <InternalLinks

@@ -10,14 +10,16 @@ import BookingModal from '../../components/BookingModal.astro';
 import BookingShowcase from '../../components/BookingShowcase.astro';
 import ChatWidget from '../../components/ChatWidget.astro';
 import InternalLinks from '../../components/InternalLinks.astro';
+import CustomerReviews from '../../components/CustomerReviews.astro';
 import {
   getAllBusinessSlugs,
   getBusinessData,
   getCrossLinks,
   inferCommerceMode,
-  getCommerceLabels
+  getCommerceLabels,
+  getApprovedReviewsForParent
 } from '../../lib/firestore';
-import { buildOfferCatalogBlock } from '../../lib/schema';
+import { buildOfferCatalogBlock, buildAggregateRatingBlock } from '../../lib/schema';
 
 export async function getStaticPaths() {
   const slugs = await getAllBusinessSlugs();
@@ -110,6 +112,11 @@ const shopOgDescription = (showBookNow && activeBookingItems.length > 0)
   ? `${shopMinKES > 0 ? 'From KES ' + shopMinKES.toLocaleString('en-KE') + ' · ' : ''}Order or book directly via M-Pesa or pay on delivery (0% fee). ${pageDescription}`.trim().slice(0, 200)
   : undefined;
 
+const { reviews: approvedReviews, summary: reviewSummary } = await getApprovedReviewsForParent(`biz__${business}`);
+const aggregateRatingBlock = buildAggregateRatingBlock(
+  { id: business!, name: data.name } as any,
+  { gated: isGated, reviewSummary }
+);
 const offerCatalogBlock = buildOfferCatalogBlock(
   {
     id: business!,
@@ -145,7 +152,8 @@ const localBusinessSchema = {
     data.openingHours.sunday ? 'Su ' + data.openingHours.sunday : null
   ].filter(Boolean) : undefined,
   priceRange: data.priceRange || undefined,
-  ...offerCatalogBlock
+  ...offerCatalogBlock,
+  ...aggregateRatingBlock
 };
 
 const faqSchema = data.faqs && data.faqs.length > 0 ? {
@@ -461,6 +469,16 @@ gallery.forEach((cat: any) => {
         </div>
       </details>
     )}
+
+    <CustomerReviews
+      businessName={data.name}
+      targetType="business"
+      directoryId="__business__"
+      businessId={business!}
+      reviews={approvedReviews}
+      summary={reviewSummary}
+      gated={isGated}
+    />
 
     <InternalLinks
       locationDisplay={locationLabel}

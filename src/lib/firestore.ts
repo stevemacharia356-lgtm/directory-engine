@@ -25,6 +25,21 @@ export interface CommerceLabels {
 }
 
 export interface Photo { src: string; alt: string; }
+export interface ReviewSummary {
+  count: number;
+  avgRating: number;
+  verifiedCount?: number;
+  lastReviewAt?: string;
+}
+export interface PublicReviewItem {
+  id: string;
+  reviewerName: string;
+  rating: number;
+  comment: string;
+  verifiedBuyer: boolean;
+  reviewType: 'verified_order' | 'walk_in';
+  createdAt: string;
+}
 export interface Faq { question: string; answer: string; }
 export interface Blog { title: string; slug: string; excerpt: string; body: string; bodyHtml?: string; lastModified: string; }
 export interface Coordinates { lat: number; lng: number; }
@@ -127,6 +142,7 @@ export interface Listing {
   actionsLocked?: boolean | null;
   actionsUnlockedUntil?: string;
   trialEndsAt?: string;
+  reviewSummary?: ReviewSummary;
 }
 
 export interface DirectoryData {
@@ -210,6 +226,7 @@ export interface BusinessData {
   bookingCatalogTitle?: string;
   priceRange?: string;
   source?: string;
+  reviewSummary?: ReviewSummary;
 }
 
 export interface RelatedDirectories {
@@ -600,6 +617,7 @@ let cachedNicheFieldsMap: Record<string, any> | null = null;
 let cachedPublishedDirectoriesFull: DirectoryData[] | null = null;
 let cachedMarketplaceData: MarketplaceData | null = null;
 let cachedMarketplaceItemsByParent: Map<string, any[]> | null = null;
+let cachedApprovedReviewsByParent: Map<string, PublicReviewItem[]> | null = null;
 
 export const RESERVED_ROUTE_SLUGS = new Set([
   'town', 'item', 'shop', 'search', 'marketplace', 'business',
@@ -1050,7 +1068,8 @@ export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> 
       bookingCatalogUpdatedAt: b.bookingCatalogUpdatedAt || b.lastEditedAt || '',
       actionsLocked: b.actionsLocked,
       actionsUnlockedUntil: b.actionsUnlockedUntil,
-      trialEndsAt: b.trialEndsAt
+      trialEndsAt: b.trialEndsAt,
+      reviewSummary: b.reviewSummary
     };
 
     const directoryData: DirectoryData = {
@@ -1087,6 +1106,56 @@ export async function getNicheLocationPages(): Promise<NicheLocationPageItem[]> 
   }
 
   return pages;
+}
+
+export async function getApprovedReviewsMap(): Promise<Map<string, PublicReviewItem[]>> {
+  if (cachedApprovedReviewsByParent) return cachedApprovedReviewsByParent;
+  const map = new Map<string, PublicReviewItem[]>();
+  try {
+    const snap = await db.collection('reviews').where('status', '==', 'approved').get();
+    snap.forEach((doc) => {
+      const d = doc.data() || {};
+      const parentKey = String(d.parentKey || "").trim();
+      if (!parentKey || !d.comment) return;
+      const rating = Math.max(1, Math.min(5, Math.round(Number(d.rating) || 5)));
+      if (!map.has(parentKey)) map.set(parentKey, []);
+      map.get(parentKey)!.push({
+        id: doc.id,
+        reviewerName: String(d.reviewerName || 'Customer').trim(),
+        rating,
+        comment: String(d.comment || '').trim(),
+        verifiedBuyer: Boolean(d.verifiedBuyer),
+        reviewType: d.verifiedBuyer ? 'verified_order' : 'walk_in',
+        createdAt: String(d.createdAt || '')
+      });
+    });
+    for (const list of map.values()) {
+      list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    }
+  } catch (err) {
+    console.warn('getApprovedReviewsMap fallback:', err);
+  }
+  cachedApprovedReviewsByParent = map;
+  return map;
+}
+
+export async function getApprovedReviewsForParent(parentKey: string): Promise<{ reviews: PublicReviewItem[]; summary: ReviewSummary }> {
+  const cleanKey = String(parentKey || "").trim();
+  if (!cleanKey) return { reviews: [], summary: { count: 0, avgRating: 0, verifiedCount: 0 } };
+  const map = await getApprovedReviewsMap();
+  const reviews = map.get(cleanKey) || [];
+  const count = reviews.length;
+  const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
+  const verifiedCount = reviews.filter((r) => r.verifiedBuyer).length;
+  return {
+    reviews,
+    summary: {
+      count,
+      avgRating: count > 0 ? Math.round((sum / count) * 10) / 10 : 0,
+      verifiedCount,
+      lastReviewAt: count > 0 ? reviews[0].createdAt : ''
+    }
+  };
 }
 
 export async function getMarketplaceData(): Promise<MarketplaceData> {

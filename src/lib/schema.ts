@@ -3,10 +3,18 @@ import { getDirectoryConfig } from './registry';
 
 const BASE_SITE_URL = 'https://kedirectory.co.ke';
 
+export interface ReviewSummaryData {
+  count: number;
+  avgRating: number;
+  verifiedCount?: number;
+  lastReviewAt?: string;
+}
+
 export interface SchemaEntityOptions {
   gated?: boolean;
   canonicalUrl?: string;
   locationDisplay?: string;
+  reviewSummary?: ReviewSummaryData | null;
 }
 
 // GEO GUARD (V2.4): a listing without a valid pin must never crash the build.
@@ -82,10 +90,29 @@ export function buildOfferCatalogBlock(listing: Listing, options: SchemaEntityOp
   };
 }
 
+export function buildAggregateRatingBlock(listing: Listing, options: SchemaEntityOptions = {}) {
+  if (options.gated) return {};
+  const src = options.reviewSummary || (listing as any).reviewSummary;
+  const count = Math.floor(Number(src?.count || 0));
+  const avg = Number(src?.avgRating || 0);
+  if (!Number.isFinite(count) || count < 1) return {};
+  if (!Number.isFinite(avg) || avg < 1 || avg > 5) return {};
+  return {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Math.round(avg * 10) / 10,
+      reviewCount: count,
+      bestRating: 5,
+      worstRating: 1
+    }
+  };
+}
+
 function buildCommonEntityFields(listing: Listing, directory: string, options: SchemaEntityOptions = {}) {
   const geo = validCoordinates(listing);
   const locality = options.locationDisplay || directory.split('-').slice(1).join(' ');
   const catalogBlock = buildOfferCatalogBlock(listing, options);
+  const ratingBlock = buildAggregateRatingBlock(listing, options);
 
   return {
     name: listing.name,
@@ -99,7 +126,8 @@ function buildCommonEntityFields(listing: Listing, directory: string, options: S
       addressCountry: 'KE'
     },
     ...(geo ? { geo } : {}),
-    ...catalogBlock
+    ...catalogBlock,
+    ...ratingBlock
   };
 }
 
