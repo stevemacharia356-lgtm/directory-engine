@@ -93,18 +93,13 @@
     ],
     "redirects": [
       {
-        "source": "/wifi-cctv-installation-and-accessories--mpeketoni",
+        "regex": "^/wifi-cctv-installation-and-accessories-{2,}mpeketoni/?$",
         "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/",
         "type": 301
       },
       {
-        "source": "/wifi-cctv-installation-and-accessories--mpeketoni/",
-        "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/",
-        "type": 301
-      },
-      {
-        "source": "/wifi-cctv-installation-and-accessories--mpeketoni/**",
-        "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/",
+        "regex": "^/wifi-cctv-installation-and-accessories-{2,}mpeketoni/(?P<rest>.+)$",
+        "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/:rest",
         "type": 301
       },
       {
