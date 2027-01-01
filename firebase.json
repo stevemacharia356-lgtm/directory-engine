@@ -93,6 +93,21 @@
     ],
     "redirects": [
       {
+        "source": "/wifi-cctv-installation-and-accessories--mpeketoni",
+        "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/",
+        "type": 301
+      },
+      {
+        "source": "/wifi-cctv-installation-and-accessories--mpeketoni/",
+        "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/",
+        "type": 301
+      },
+      {
+        "source": "/wifi-cctv-installation-and-accessories--mpeketoni/**",
+        "destination": "/wifi-cctv-installation-and-accessories-mpeketoni/",
+        "type": 301
+      },
+      {
         "regex": "^/marketplace/hindi/?$",
         "destination": "/marketplace/town/hindi/",
         "type": 301
