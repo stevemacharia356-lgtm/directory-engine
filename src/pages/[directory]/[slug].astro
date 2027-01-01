@@ -287,19 +287,37 @@ const breadcrumbs = (isStandalone && !hasParentDirectory)
       { label: listing.name }
     ];
 
+// KE_ALL_NICHE_FIELDS_V1
 function formatLabel(str: string) {
   if (!str) return '';
-  const result = str.replace(/([A-Z])/g, ' $1');
-  return result.charAt(0).toUpperCase() + result.slice(1);
+  const spaced = String(str).replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim();
+  return spaced.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bCctv\b/g, 'CCTV').replace(/\bWifi\b/g, 'WiFi').replace(/\bPoe\b/g, 'PoE').replace(/\bDvr\b/g, 'DVR').replace(/\bNvr\b/g, 'NVR').replace(/\bUps\b/g, 'UPS').replace(/\bId\b/g, 'ID');
 }
 
 function hasValue(v: any): boolean {
   if (v === undefined || v === null) return false;
-  if (typeof v === 'boolean') return false;
-  if (v === '') return false;
+  if (v === false) return false;
+  if (typeof v === 'string' && v.trim() === '') return false;
   if (v === 0) return false;
-  if (Array.isArray(v) && v.length === 0) return false;
+  if (Array.isArray(v) && v.filter((x) => x !== null && x !== undefined && String(x).trim() !== '').length === 0) return false;
   return true;
+}
+
+function collectOrderedNicheFields(preferred: string[], obj: any): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (k: string) => {
+    if (!k || seen.has(k)) return;
+    if (obj && hasValue(obj[k])) {
+      seen.add(k);
+      out.push(k);
+    }
+  };
+  (Array.isArray(preferred) ? preferred : []).forEach(add);
+  if (obj && typeof obj === 'object') {
+    Object.keys(obj).forEach(add);
+  }
+  return out;
 }
 
 const INITIAL_FACTS_LIMIT = 8;
@@ -522,19 +540,24 @@ const INITIAL_DETAILS_LIMIT = 5;
       // 4. DECISION FACTS
       if (section.section === 'decision_facts') {
         const fields = section.fields || [];
-        let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
-        if (validFields.length === 0 && niche) {
-          validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
-        }
+        const validFields = collectOrderedNicheFields(fields, niche);
         const factItems: string[] = [];
+        const seenFacts = new Set<string>();
+        const pushFact = (txt: string) => {
+          const clean = String(txt || '').trim();
+          const key = clean.toLowerCase();
+          if (!clean || seenFacts.has(key)) return;
+          seenFacts.add(key);
+          factItems.push(clean);
+        };
         validFields.forEach((fieldKey: string) => {
           const value = niche[fieldKey];
           if (Array.isArray(value)) {
-            value.forEach((v: any) => {
-              if (hasValue(v)) factItems.push(String(v));
-            });
-          } else if (hasValue(value)) {
-            factItems.push(String(value));
+            value.forEach((v: any) => { if (hasValue(v)) pushFact(String(v)); });
+          } else if (value === true) {
+            pushFact(formatLabel(fieldKey));
+          } else if (fields.includes(fieldKey) && hasValue(value)) {
+            pushFact(String(value));
           }
         });
         if (factItems.length === 0) return null;
@@ -581,10 +604,7 @@ const INITIAL_DETAILS_LIMIT = 5;
       // 5. DETAILS TABLE
       if (section.section === 'details_table') {
         const fields = section.fields || [];
-        let validFields = fields.filter((f: string) => hasValue(niche?.[f]));
-        if (validFields.length === 0 && niche) {
-          validFields = Object.keys(niche).filter((f: string) => hasValue(niche[f]));
-        }
+        const validFields = collectOrderedNicheFields(fields, niche);
         const hasHours = hasValue(listing.hours);
         const detailRows: { label: string; value: string; isHours?: boolean }[] = [];
 
@@ -593,9 +613,12 @@ const INITIAL_DETAILS_LIMIT = 5;
         }
         validFields.forEach((fieldKey: string) => {
           const value = niche[fieldKey];
+          const displayVal = Array.isArray(value)
+            ? value.filter((x: any) => x !== null && x !== undefined && String(x).trim() !== '').join(', ')
+            : (value === true ? 'Yes' : String(value));
           detailRows.push({
             label: formatLabel(fieldKey),
-            value: Array.isArray(value) ? value.join(', ') : String(value)
+            value: displayVal
           });
         });
 
